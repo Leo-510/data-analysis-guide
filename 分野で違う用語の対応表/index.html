@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分野で違う用語の対応表：同じものの別の名前と、同じ名前の別のもの</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、統計学・計量経済学・機械学習・実験・最適化で呼び方や意味が違う用語を整理した解説ページです。目的変数と被説明変数、説明変数と特徴量、注目する説明変数と統制変数、外生・内生の2つの意味、パラメータ、サンプル、検証とテスト、誤差と残差などを、同じ電気代の式と電力価格の例で比べます。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  .callout { background: #eef5fb; border-left: 4px solid #0072B2; border-radius: 6px; padding: 8px 12px; margin: 10px 0; font-size: .95rem; }
+  ul.check { list-style: none; padding-left: 0; }
+  ul.check li { padding-left: 1.6em; text-indent: -1.6em; margin-bottom: 4px; }
+  ul.check li::before { content: "□ "; color: #0072B2; font-weight: 700; }
+  .terms td:first-child { min-width: 6.5em; }
+  #f1eq { line-height: 2.1; white-space: normal; overflow-x: visible; }
+  #f1eq .tm { white-space: nowrap; padding: 1px 4px; border-radius: 4px; }
+  #f1eq .tm.on { background: #fff3d6; outline: 2px solid #E69F00; }
+  #f1tab tr.hit td { background: #fff3d6; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 用語の整理</nav>
+<h1>分野で違う用語の対応表：同じものの別の名前と、同じ名前の別のもの</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。統計学・計量経済学・機械学習・最適化を行き来して論文を読むための、用語の整理</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">y と x は、分野によって何と呼ばれるか</a></li>
+  <li><a href="#s3">同じ説明変数でも、研究の目的で役割が違う</a></li>
+  <li><a href="#s4">統計学と機械学習で対応する用語</a></li>
+  <li><a href="#s5">回帰と最適化：「目的変数」と「目的関数」は別のもの</a></li>
+  <li><a href="#s6">同じ言葉でも、文脈で意味が違うもの</a></li>
+  <li><a href="#s7">誤差・残差・予測誤差</a></li>
+  <li><a href="#s8">論文を読むとき・卒論を書くとき</a></li>
+  <li><a href="#s9">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p>データ分析の用語は、分野ごとに育ってきたため、<b>同じものを違う名前で呼ぶ</b>ことがあります（目的変数と被説明変数、説明変数と特徴量など）。反対に、<b>同じ名前で違うものを指す</b>こともあります（外生・内生、パラメータ、サンプルなど）。</p>
+  <p>このページでは、論文を読むときに取り違えやすいものを、<b>呼び方の違い</b>（2節・4節）、<b>研究の中での役割の違い</b>（3節）、<b>意味の違い</b>（5〜7節）の3つに分けて整理します。</p>
+  <p>表にあるのは、よく見る代表的な呼び方です。同じ分野の中でも、教科書や論文によって使い方が違うことがあります。迷ったら、その論文が最初にどう定義しているかを確かめてください。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. y と x は、分野によって何と呼ばれるか</h2>
+<p>回帰分析や機械学習では、ある変数 <i>y</i> を、ほかの変数 <i>x</i> を使って説明したり予測したりします。たとえば、断熱改修をしたか・床面積・世帯人数から家の電気代を説明するなら、電気代が <i>y</i>、残りの3つが <i>x</i> です。</p>
+<div class="tablewrap"><table class="terms">
+  <thead><tr><th>変数</th><th>統計学</th><th>計量経済学</th><th>機械学習</th><th>実験（心理学）・医学</th></tr></thead>
+  <tbody>
+    <tr><td><b><i>y</i></b><br>説明・予測したい変数</td><td>目的変数、応答変数、従属変数</td><td>被説明変数、従属変数、目的変数</td><td>目的変数、ターゲット、ラベル（特に分類の正解）</td><td>従属変数、アウトカム（結果変数）、応答変数</td></tr>
+    <tr><td><b><i>x</i></b><br>説明・予測に使う変数</td><td>説明変数、予測変数、独立変数、共変量</td><td>説明変数、独立変数、回帰変数（regressor）</td><td>説明変数、特徴量、入力変数</td><td>独立変数、要因、共変量</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>説明変数と特徴量</b>：表の形のデータを使う機械学習では、ほぼ同じ意味で使います。元の変数を加工して作ったもの（月から作った季節のダミー変数、気温の2乗、過去7日の平均需要など）も特徴量と呼びます。</li>
+  <li><b>独立変数と従属変数</b>：この「独立」は、確率の「独立」（互いに関係しない）とは別の意味です。説明変数どうしが無関係だという意味ではなく、<i>x</i> が <i>y</i> の原因であることも保証しません。</li>
+  <li><b>共変量（covariate）</b>：説明変数全般を指すこともあれば、実験や医学のように「調べたい処置とは別に、調整に使う背景の変数」を指すこともあります。論文ごとに範囲を確かめます。</li>
+  <li><b>要因</b>：実験で条件として変えるもの（冷房の設定温度など）です。その中の 24℃・26℃・28℃ を<b>水準</b>と呼びます。</li>
+</ul>
+<p>このページでは、<i>y</i> を<b>目的変数</b>、<i>x</i> を<b>説明変数</b>と呼びます。</p>
+
+<h3>図1：同じ式の部品に、分野ごとの名前を付ける</h3>
+<p>電気代を説明する同じ式です。上のボタンで分野を選ぶと、部品の呼び方が変わります。下のボタンで研究の目的を選ぶと、それぞれの説明変数の役割が変わります（3節）。</p>
+<div class="fig">
+  <div class="lab2">分野</div>
+  <div class="steps" id="f1fld">
+    <button type="button" data-f="stat">統計学</button><button type="button" data-f="eco">計量経済学</button><button type="button" data-f="ml">機械学習</button><button type="button" data-f="med">実験・医学</button>
+  </div>
+  <div class="lab2">研究の目的</div>
+  <div class="steps" id="f1pur">
+    <button type="button" data-p="eff">断熱改修の効果を知りたい</button><button type="button" data-p="area">床面積との関連を知りたい</button><button type="button" data-p="pred">来月の電気代を予測したい</button>
+  </div>
+  <div class="eq" id="f1eq"></div>
+  <div class="tablewrap"><table id="f1tab"><thead><tr><th>部品</th><th>この分野での呼び方</th><th>この目的での役割</th></tr></thead><tbody id="f1body"></tbody></table></div>
+  <div class="explain" id="f1msg" aria-live="polite"></div>
+</div>
+</section>
+
+<section>
+<h2 id="s3">3. 同じ説明変数でも、研究の目的で役割が違う</h2>
+<p>図1の式では、断熱改修・床面積・世帯人数の3つは、どれも<b>説明変数</b>です。式の上では区別がありません。ただし、ある説明変数が目的変数に与える影響を知りたい研究では、説明変数を<b>研究の中での役割</b>で2つに分けて呼びます。</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>役割</th><th>よく使う呼び方</th><th>例（断熱改修の効果を知りたいとき）</th></tr></thead>
+  <tbody>
+    <tr><td>目的変数との関連や、目的変数への効果を主に調べたい説明変数</td><td>注目する説明変数、関心のある説明変数、主な説明変数</td><td>断熱改修をしたか</td></tr>
+    <tr><td>ほかの条件の違いをそろえて比べるために加える説明変数</td><td>統制変数（コントロール変数）、調整変数</td><td>改修前の床面積、世帯人数、地域</td></tr>
+  </tbody>
+</table></div>
+<p>「注目する説明変数」は、このページでの呼び方です。分野をまたいで決まった専門用語ではなく、論文では「主な説明変数」「関心のある変数」などとも書かれます。</p>
+
+<h3>問いを変えると、役割が入れかわる</h3>
+<div class="tablewrap"><table>
+  <thead><tr><th>研究の問い</th><th>注目する説明変数</th><th>ほかの説明変数の扱い</th></tr></thead>
+  <tbody>
+    <tr><td>断熱改修で、電気代はどれだけ変わるか</td><td>断熱改修</td><td>床面積・世帯人数は、条件をそろえるための統制変数</td></tr>
+    <tr><td>改修の有無と人数が同じ家どうしで、広い家ほど電気代は高いか</td><td>床面積</td><td>断熱改修・世帯人数が統制変数</td></tr>
+    <tr><td>断熱改修と高効率エアコンの、それぞれの効果は</td><td>断熱改修と高効率エアコン（2つ）</td><td>床面積・世帯人数が統制変数</td></tr>
+    <tr><td>来月の電気代を、できるだけ正確に当てたい</td><td>特に決めない</td><td>予測するときに手に入る変数を、特徴量としてまとめて使う</td></tr>
+  </tbody>
+</table></div>
+<p>床面積は、ある研究では統制変数、別の研究では注目する説明変数です。<b>「統制変数」という種類の変数があるのではなく、役割は何を知りたいかで決まります</b>。注目する説明変数は1つとは限りません。</p>
+
+<h3>因果を調べる研究や医学での呼び方</h3>
+<div class="tablewrap"><table>
+  <thead><tr><th>役割</th><th>呼び方</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><td>効果を調べたい介入や条件</td><td>処置変数、処置（treatment）、介入。疫学では曝露（exposure）</td><td>断熱改修をしたか</td></tr>
+    <tr><td>結果として調べたい変数</td><td>アウトカム（outcome）、結果変数</td><td>電気代</td></tr>
+    <tr><td>調整するかを検討する背景の変数</td><td>共変量、交絡因子の候補</td><td>改修前の住宅や世帯の特徴</td></tr>
+  </tbody>
+</table></div>
+<p>ただの関連を調べる研究で、注目する説明変数を「処置」と呼ぶ必要はありません。</p>
+
+<h3>予測が目的のとき</h3>
+<p>予測が目的なら、説明変数を「注目する変数」と「統制変数」に分けないのがふつうです。<b>予測する時点で手に入る</b>変数を特徴量として使い、まだ見ていないデータでよく当たるかを重視します。答えを先に知っているような変数（その月の請求額から作った変数など）は、当たりやすくても使えません（データの漏れ）。</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>分析の目的</th><th>説明変数の扱い</th><th>よい分析の基準</th></tr></thead>
+  <tbody>
+    <tr><td>ある変数と目的変数の関連を知る</td><td>注目する説明変数と統制変数を分ける</td><td>比べる条件がそろっているか</td></tr>
+    <tr><td>ある変数の因果効果を知る</td><td>処置と、因果のつながりを考えて選んだ調整変数を分ける</td><td>交絡が除かれているか</td></tr>
+    <tr><td>目的変数を予測する</td><td>使える特徴量としてまとめて扱う</td><td>新しいデータでよく当たるか</td></tr>
+  </tbody>
+</table></div>
+<p>計量経済学の実証研究は、特定の変数の効果に注目することが多く、機械学習は予測を目的にすることが多いため、この区別の有無が分野の違いに見えます。けれども本当の違いは<b>目的</b>です（Shmueli, 2010）。統計学でも予測をしますし、機械学習を因果効果の推定に使う研究もあります。</p>
+<div class="callout">予測に役立つ変数が、目的変数の原因とは限りません。<a href="../ランダムフォレスト/index.html">ランダムフォレスト</a>などの変数重要度は、そのモデルの予測にどれだけ役立ったかを表すもので、因果効果ではありません。統制変数の選び方は、<a href="../回帰分析の基本/index.html#ctrl">回帰分析の基本</a>の「注目する説明変数と統制変数」で説明しています。</div>
+</section>
+
+<section>
+<h2 id="s4">4. 統計学と機械学習で対応する用語</h2>
+<p>同じ考え方を、違う言葉で呼んでいるものです。完全に同じ意味のものと、特定の場面（線形のモデルなど）でだけ対応するものがあるので、右の列の注意も読んでください。</p>
+<div class="tablewrap"><table class="terms">
+  <thead><tr><th>統計学・計量経済学</th><th>機械学習</th><th>注意</th></tr></thead>
+  <tbody>
+    <tr><td>推定、当てはめ（フィット）</td><td>学習、訓練、フィット</td><td>モデルをデータに合わせること。機械学習の学習には、木の形を決めるなど、係数を求める以外の処理も含まれる</td></tr>
+    <tr><td>回帰係数</td><td>重み</td><td>線形のモデルで対応する。ニューラルネットワークの重み1つ1つは、回帰係数のようには読めない</td></tr>
+    <tr><td>切片（定数項）</td><td>バイアス項</td><td>線形のモデルで対応する。推定の「バイアス（偏り）」とは別のもの（6節）</td></tr>
+    <tr><td>最小二乗法（残差平方和を最小にする）</td><td>平均二乗誤差（MSE）を損失関数として最小にする</td><td>平方和を件数で割るかだけの違いで、同じデータとモデルなら、求まる係数は同じ</td></tr>
+    <tr><td>ダミー変数</td><td>ワンホットエンコーディング</td><td>ワンホットは、カテゴリを0か1の列に分ける方法で、できた各列がダミー変数。切片のある回帰では、全部の列を入れるとそれぞれの係数を1つに決められないので、1つを基準として省く。これは分野の違いではなく、モデルの作り方の違い</td></tr>
+    <tr><td>交差項（交互作用項）</td><td>交互作用の特徴量（2つの積など）</td><td>ただ2つの特徴量を一緒に使うだけでは、交互作用にならない（<a href="../交差項/index.html">交差項</a>）</td></tr>
+    <tr><td>リッジ回帰、ラッソ回帰（縮小推定）</td><td>L2正則化、L1正則化を加えた線形回帰</td><td>リッジやラッソは正則化の例。正則化には、学習を早めに止める方法なども含まれ、もっと広い</td></tr>
+    <tr><td>過適合、過剰適合</td><td>過学習（overfitting）</td><td>同じ意味。統計学でも「過学習」と言う</td></tr>
+    <tr><td>標本外での予測の性能</td><td>汎化性能</td><td>汎化性能は、まだ見ていないデータでの性能そのもの。テストデータで測った値は、その推定値</td></tr>
+    <tr><td>決定係数（<i>R</i>²）</td><td>R² スコア</td><td>同じ式。どのデータで計算したかを必ず見る。機械学習では RMSE などほかの評価指標もよく使う。学習に使ったデータでの <i>R</i>² が高くても、新しいデータでよく当たるとは限らない（<a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>）</td></tr>
+  </tbody>
+</table></div>
+<p>線形のモデルなら、次の2つの式は同じものです（上が統計学、下が機械学習の書き方）。</p>
+<div class="eq"><i>ŷ</i> = <i>β̂</i><sub>0</sub> + <i>β̂</i><sub>1</sub><i>x</i><sub>1</sub> + <i>β̂</i><sub>2</sub><i>x</i><sub>2</sub><br><i>ŷ</i> = <i>b</i> + <i>w</i><sub>1</sub><i>x</i><sub>1</sub> + <i>w</i><sub>2</sub><i>x</i><sub>2</sub></div>
+<details><summary>ダミー変数とワンホットの例（地域が3つのとき）</summary>
+  <div class="tablewrap"><table class="num">
+    <thead><tr><th>地域</th><th>北海道</th><th>東京</th><th>大阪</th><th></th><th>東京ダミー</th><th>大阪ダミー</th></tr></thead>
+    <tbody>
+      <tr><td>北海道</td><td>1</td><td>0</td><td>0</td><td></td><td>0</td><td>0</td></tr>
+      <tr><td>東京</td><td>0</td><td>1</td><td>0</td><td></td><td>1</td><td>0</td></tr>
+      <tr><td>大阪</td><td>0</td><td>0</td><td>1</td><td></td><td>0</td><td>1</td></tr>
+    </tbody>
+  </table></div>
+  <p>左の3列がワンホットの表し方です。切片のある回帰では、右のように北海道を基準にして2列だけ入れます。東京ダミーの係数は「北海道と比べて、東京はどれだけ違うか」を表します。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s5">5. 回帰と最適化：「目的変数」と「目的関数」は別のもの</h2>
+<p>エネルギーの研究では、回帰分析と、費用を最小にする最適化モデル（<a href="../数理モデルとシミュレーションの基本/index.html">数理モデルとシミュレーションの基本</a>）の両方を読みます。名前が似ていて、中身が違うものがあります。</p>
+<div class="tablewrap"><table class="terms">
+  <thead><tr><th>用語</th><th>回帰分析・機械学習</th><th>数理最適化</th></tr></thead>
+  <tbody>
+    <tr><td>目的変数</td><td>説明・予測したい変数（電力需要など）</td><td>ふつう、この言葉は使わない</td></tr>
+    <tr><td>目的関数</td><td>学習のときに小さくするもの（二乗誤差などの損失）</td><td>小さく（または大きく）したいもの（1日の総費用など）</td></tr>
+    <tr><td>値を決める変数</td><td>係数や重みを、データから求める</td><td>決定変数（各発電所の発電量など）を、計算で決める</td></tr>
+    <tr><td>パラメータ</td><td>データから推定・学習する量</td><td>計算の前に与える値（燃料費、設備費など）</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li>電力需要を<b>予測する</b>とき：気温は説明変数、電力需要は目的変数です。</li>
+  <li>発電費用を<b>最小にする</b>とき：各発電所の発電量は決定変数、総費用は目的関数です。</li>
+</ul>
+<p>つながってもいます。機械学習の「学習」も最適化の問題で、そのときは重みが決定変数、損失が目的関数にあたります。</p>
+</section>
+
+<section>
+<h2 id="s6">6. 同じ言葉でも、文脈で意味が違うもの</h2>
+<h3>外生・内生（いちばん取り違えやすい）</h3>
+<div class="tablewrap"><table class="terms">
+  <thead><tr><th>文脈</th><th>外生</th><th>内生</th></tr></thead>
+  <tbody>
+    <tr><td>経済モデル・エネルギーシステムモデルを作るとき</td><td>モデルの外から与える値（燃料価格、需要の見通しなど）</td><td>モデルの中で決まる値（設備の量、発電量、総費用など）</td></tr>
+    <tr><td>回帰分析（計量経済学）で推定するとき</td><td>説明変数が、誤差（式に入れていない要因）と関係していない。最小二乗法で、知りたい係数を偏りなく推定するための条件の1つ</td><td>説明変数が誤差と関係している（<b>内生性</b>）。交絡、逆因果、測定の誤りなどで起き、係数がずれる（<a href="../内生性と逆因果/index.html">内生性と逆因果</a>）</td></tr>
+  </tbody>
+</table></div>
+<p>計量経済学でも、需要と供給を同時に表すモデルでは「モデルの中で決まる変数」という意味で内生変数と言います。つまり2つの意味は、計量経済学の中にもあります。回帰で問題になる「外生」には、誤差と相関しないことのほかに、誤差の平均が説明変数の値によらず0であること、など強さの違う条件があります。学部の卒論では「ほかの説明変数をそろえても、注目する説明変数と、式に入れていない要因との関係が残っていないか」と考えれば十分です（Wooldridge, 2020）。</p>
+
+<h3>図2：同じ電力価格が、片方では外生、もう片方では内生</h3>
+<p>エネルギーモデルでは、電力価格をモデルの外から与えれば外生です。ところが、電力価格で電力需要を説明する回帰では、話が別です。下は<b>作った仮のデータ</b>（200日分）です。「本当の関係」は、価格が1円上がると需要が2単位減る、としています。暑さのように、式に入れていない要因（誤差）も需要を動かします。つまみで、その要因と価格がどれだけ一緒に動くか（相関）を変えてください。</p>
+<div class="fig">
+  <div class="steps" id="f2mode"><button type="button" data-m="sys">エネルギーモデルとして見る</button><button type="button" data-m="reg">回帰分析として見る</button></div>
+  <div id="f2sysbox">
+    <svg id="f2sys" viewBox="0 0 440 210" role="img" aria-label="エネルギーモデルの外から与える値とモデルの中で決まる値"></svg>
+  </div>
+  <div id="f2regbox">
+    <div class="slider"><label for="f2k">価格と、式に入れていない要因（暑さなど）の相関：<b id="f2kv"></b></label><br><input type="range" id="f2k" min="0" max="0.9" step="0.1" value="0"></div>
+    <svg id="f2reg" viewBox="0 0 440 280" role="img" aria-label="電力価格と電力需要の散布図と回帰直線"></svg>
+    <div class="legend"><span style="--c:#8c959f">本当の関係（傾き −2）</span><span style="--c:#D55E00">データから引いた回帰直線</span></div>
+    <div class="readout"><span>回帰の傾き：<b id="f2b"></b></span><span>本当の傾き：<b>−2.00</b></span><span>このデータでの、価格と誤差の相関：<b id="f2r"></b></span></div>
+  </div>
+  <div class="explain" id="f2msg" aria-live="polite"></div>
+</div>
+<p>暑い日は需要が増え、それに合わせて価格も上がる、という仕組みがあると、価格と「式に入れていない要因」が一緒に動きます。すると回帰の傾きは、本当の傾き（−2）より0に近くなり、強いときは正にもなります。<b>モデルに外から与える値であることと、回帰で外生であることは、別の問題です</b>。直し方は<a href="../操作変数法/index.html">操作変数法</a>で説明しています。</p>
+
+<h3>ほかの、意味がずれる言葉</h3>
+<div class="tablewrap"><table class="terms">
+  <thead><tr><th>言葉</th><th>こちらの意味</th><th>あちらの意味</th></tr></thead>
+  <tbody>
+    <tr><td>パラメータ</td><td>統計学：分布やモデルを特徴づける量（母数）。平均、分散、回帰係数など</td><td>機械学習：学習で決まる量（重み）。分析者が学習の前に決める設定（木の深さ、正則化の強さ）は<b>ハイパーパラメータ</b>。最適化：計算の前に与える値</td></tr>
+    <tr><td>サンプル</td><td>統計学：母集団から取り出した観測の集まり（標本）。「大きさ100の標本」</td><td>機械学習のソフトや教材：1件（1行）を指すことが多い。「100サンプル」</td></tr>
+    <tr><td>回帰</td><td>統計学：目的変数と説明変数の関係（平均など）を式で表すこと。木を使う回帰もある</td><td>機械学習：数値を当てる問題のこと。「分類」と対になる。ロジスティック回帰は、統計学では回帰モデルの1つ、機械学習では分類に使う手法</td></tr>
+    <tr><td>バイアス</td><td>推定のバイアス：推定値の平均と本当の値のずれ。データのバイアス：選ばれ方や測り方による偏り</td><td>バイアス項：式に足す定数（切片）。同じ言葉だが、推定のバイアスとは指しているものが違う</td></tr>
+    <tr><td>検定・検証・テスト</td><td>統計学の検定（test）：仮説を判断する手続き</td><td>機械学習の検証データ（validation）：モデルや設定を選ぶためのデータ。テストデータ（test）：選び終わった後の性能を測るために取っておくデータ。交差検証は、分け方を変えて性能を測る方法</td></tr>
+    <tr><td>推論（inference）</td><td>統計学：標本から母集団について推定・検定すること（統計的推論）</td><td>機械学習（学習済みのモデルを使う場面）：モデルに入力を与えて、予測を出すこと。機械学習でも、統計的推論の意味で使うことはある</td></tr>
+    <tr><td>モデル</td><td>統計学：データの生まれ方や、変数の関係についての仮定と式</td><td>機械学習：入力から出力を出す仕組み（学習の前の形も、学習済みのものも指す）。最適化：決定変数・目的関数・制約条件で表した問題</td></tr>
+  </tbody>
+</table></div>
+</section>
+
+<section>
+<h2 id="s7">7. 誤差・残差・予測誤差</h2>
+<p>回帰を習いはじめたときに混ざりやすい3つです。外生・内生の話にも関わります。</p>
+<div class="tablewrap"><table class="terms">
+  <thead><tr><th>用語</th><th>意味</th><th>見えるか</th></tr></thead>
+  <tbody>
+    <tr><td>誤差（誤差項、<i>u</i>）</td><td>本当の式で説明しきれない部分。式に入れていない要因と偶然のばらつき</td><td>見えない</td></tr>
+    <tr><td>残差（<i>e</i>）</td><td>実際の値 − データから求めた式による当てはめ値</td><td>計算できる</td></tr>
+    <tr><td>予測誤差</td><td>予測した値と、後で分かった実際の値の差。新しいデータで測る</td><td>計算できる</td></tr>
+  </tbody>
+</table></div>
+<p>切片を含む最小二乗法の残差は、計算の仕組みから、手元のデータでは説明変数と相関0になります。だから「残差と説明変数の相関が0だったので、外生性は成り立つ」とは言えません。確かめたいのは、見えない誤差との関係です。</p>
+</section>
+
+<section>
+<h2 id="s8">8. 論文を読むとき・卒論を書くとき</h2>
+<ul class="check">
+  <li><b>1本の論文の中で、呼び方をそろえる</b>。最初に出たところで「電気代（目的変数）」のように定義し、途中で「被説明変数」「従属変数」と言いかえない</li>
+  <li>読む論文の分野を見て、<b>外生・内生、パラメータ、サンプル、検証</b>の意味を確かめる</li>
+  <li>「サンプル数」より、<b>何の数か</b>を書く。100世帯を12か月追ったなら「100世帯、1,200世帯・月」。1,200行が1,200件の独立な観測とは限らない（<a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>）</li>
+  <li>注目する説明変数と統制変数を、<b>分析の前に</b>決めて書く。統制変数は、何を統制したかを本文か表の注に必ず書く</li>
+  <li>「統計的に有意」は「重要」とは違う。有意でも、電気代が月に数円しか違わないなら、実際の意味は小さい（<a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>）</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s9">9. よくある質問</h2>
+<details><summary>卒論では「目的変数」と「被説明変数」のどちらを使えばよいですか？</summary>
+  <p>どちらでもかまいません。ゼミの先輩の論文や、主に引用する分野の論文に合わせ、1本の中でそろえてください。経済学の論文に合わせるなら「被説明変数・説明変数」、機械学習の手法が中心なら「目的変数・説明変数（特徴量）」がなじみます。</p></details>
+<details><summary>機械学習のモデルに、統制変数を入れる必要はありますか？</summary>
+  <p>予測が目的なら、統制という考え方は要りません。予測の時点で手に入る特徴量を使います。ただし、機械学習の結果から「この変数が効いている」と言いたくなったら、それは因果の問いです。そのときは交絡を考える必要があり、予測の精度が高いことはその根拠になりません。</p></details>
+<details><summary>統制変数は、説明変数とは別のものですか？</summary>
+  <p>いいえ。統制変数も説明変数の1つで、式の上では同じように入ります。違いは研究の中での役割だけです。注目する説明変数の比べ方をそろえるために入れる説明変数を、統制変数と呼びます。</p></details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../内生性と逆因果/index.html">内生性と逆因果</a>
+  <a href="../操作変数法/index.html">操作変数法</a>
+  <a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>
+  <a href="../ランダムフォレスト/index.html">ランダムフォレスト</a>
+  <a href="../数理モデルとシミュレーションの基本/index.html">数理モデルとシミュレーションの基本</a>
+  <a href="../交差項/index.html">交差項</a>
+</p>
+<ul class="note">
+  <li>Wooldridge, J. M. (2020). <i>Introductory Econometrics: A Modern Approach</i> (7th ed.). Cengage.（計量経済学の用語。被説明変数、外生性・内生性）</li>
+  <li>James, G., Witten, D., Hastie, T., &amp; Tibshirani, R. (2021). <i>An Introduction to Statistical Learning: With Applications in R</i> (2nd ed.). Springer.（統計学と機械学習の両方の言葉で書かれた入門書。予測と推論の違い）</li>
+  <li>Breiman, L. (2001). Statistical modeling: The two cultures. <i>Statistical Science</i>, 16(3), 199–231.（データの生まれ方を確率モデルで仮定する考え方と、アルゴリズムで関係を学ぶ考え方の対比）</li>
+  <li>Shmueli, G. (2010). To explain or to predict? <i>Statistical Science</i>, 25(3), 289–310.（説明と予測で、よいモデルの基準が違うこと）</li>
+  <li>Hillier, F. S., &amp; Lieberman, G. J. (2021). <i>Introduction to Operations Research</i> (11th ed.). McGraw-Hill.（決定変数・目的関数・制約条件）</li>
+</ul>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-21：作成。分野ごとの呼び方を切りかえる図と、外生・内生の2つの意味をくらべる図を入れた。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+</body>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+  // ---- 図1：同じ式の部品に、分野ごとの名前を付ける ----
+  var NAMES = {
+    stat: { y: "目的変数（応答変数）", b0: "切片", D: "説明変数", A: "説明変数", N: "説明変数", beta: "回帰係数", u: "誤差" },
+    eco:  { y: "被説明変数（従属変数）", b0: "定数項（切片）", D: "説明変数", A: "説明変数", N: "説明変数", beta: "係数（パラメータ）", u: "誤差項" },
+    ml:   { y: "目的変数（ターゲット）。式の左は予測値", b0: "バイアス項", D: "特徴量（説明変数）", A: "特徴量（説明変数）", N: "特徴量（説明変数）", beta: "重み", u: "（予測の式には書かない）" },
+    med:  { y: "アウトカム（従属変数、結果変数）", b0: "切片", D: "独立変数", A: "共変量（背景の変数）", N: "共変量（背景の変数）", beta: "係数", u: "誤差" }
+  };
+  var FLD = { stat: "統計学", eco: "計量経済学", ml: "機械学習", med: "実験・医学" };
+  var ROLE = {
+    eff:  { y: "結果として調べたい変数", b0: "ふつうは読まない", D: "注目する説明変数（処置）", A: "統制変数", N: "統制変数", beta: "断熱改修の係数を読む。ほかの2つは因果としては読まない", u: "式に入れていない要因。断熱改修と関係していないことが大事（6節）" },
+    area: { y: "結果として調べたい変数", b0: "ふつうは読まない", D: "統制変数", A: "注目する説明変数", N: "統制変数", beta: "床面積の係数を読む（改修の有無と人数をそろえたときの関連）", u: "式に入れていない要因。関連を知りたいだけなら、どの条件をそろえた関連かをはっきり書く" },
+    pred: { y: "当てたい変数", b0: "ふつうは読まない", D: "特徴量（役割は分けない）", A: "特徴量（役割は分けない）", N: "特徴量（役割は分けない）", beta: "1つずつの意味より、新しいデータでよく当たるかを見る", u: "予測では、実際の値と予測値の差（予測誤差）を、新しいデータで別に測る" }
+  };
+  var PART = [["y", "電気代"], ["b0", "定数"], ["D", "断熱改修をしたか"], ["A", "床面積"], ["N", "世帯人数"], ["beta", "各説明変数に掛かる数"], ["u", "残りの部分"]];
+  var f1 = { f: "stat", p: "eff" };
+  function term(sym, sub, name, key) {
+    var on = (f1.p === "eff" && key === "D") || (f1.p === "area" && key === "A");
+    return '<span class="tm' + (on ? " on" : "") + '">' + sym + (sub !== "" ? "<sub>" + sub + "</sub>" : "") + "×" + name + "</span>";
+  }
+  function drawF1() {
+    press("data-f", f1.f); press("data-p", f1.p);
+    var ml = f1.f === "ml", w = ml ? "<i>w</i>" : "<i>β</i>";
+    $("f1eq").innerHTML = (ml ? "<i>ŷ</i>（電気代の予測）" : "電気代") + " = " + (ml ? "<i>b</i>" : "<i>β</i><sub>0</sub>") + " + " +
+      term(w, 1, "断熱改修", "D") + " + " + term(w, 2, "床面積", "A") + " + " + term(w, 3, "世帯人数", "N") + (ml ? "" : " + <i>u</i>");
+    var tb = $("f1body"); clear(tb);
+    PART.forEach(function (p) {
+      var tr = row(tb, [p[1], NAMES[f1.f][p[0]], ROLE[f1.p][p[0]]]);
+      if ((f1.p === "eff" && p[0] === "D") || (f1.p === "area" && p[0] === "A")) tr.className = "hit";
+    });
+    var m = FLD[f1.f] + "の呼び方では、電気代は「" + NAMES[f1.f].y.replace(/（.*$/, "").replace(/。.*$/, "") + "」、断熱改修は「" + NAMES[f1.f].D.replace(/（.*$/, "").replace(/、.*$/, "") + "」です。";
+    m += f1.p === "pred" ? "予測が目的なので、3つの説明変数に役割の違いはありません。"
+      : "この目的では、" + (f1.p === "eff" ? "断熱改修" : "床面積") + "が注目する説明変数（色の付いた部品）で、残りの2つが統制変数です。式は同じで、変わったのは役割だけです。";
+    if (ml) m += "機械学習では、観測された値を表す式（誤差を含む）ではなく、予測値を計算する式として書くことが多いので、誤差の項が消えています。";
+    $("f1msg").textContent = m;
+  }
+  onAll("data-f", function (v) { f1.f = v; drawF1(); });
+  onAll("data-p", function (v) { f1.p = v; drawF1(); });
+  drawF1();
+
+  // ---- 図2：外生・内生の2つの意味 ----
+  var r2 = rng(59), N2 = 200, ZE = [], ZV = [];
+  for (var i = 0; i < N2; i++) { ZE.push(randn(r2)); ZV.push(randn(r2)); }
+  var SE = 6, SP = 2.5, TRUE_B = -2;                      // 誤差の標準偏差、価格の標準偏差、本当の傾き
+  function data2(rho) {
+    return ZE.map(function (ze, k) {
+      var e = SE * ze, p = 20 + SP * (rho * ze + Math.sqrt(1 - rho * rho) * ZV[k]);
+      return { p: p, q: 100 + TRUE_B * p + e, e: e };
+    });
+  }
+  function fit2(d) {
+    var mp = sum(d.map(function (o) { return o.p; })) / d.length, mq = sum(d.map(function (o) { return o.q; })) / d.length,
+        me = sum(d.map(function (o) { return o.e; })) / d.length, spq = 0, spp = 0, see = 0, spe = 0;
+    d.forEach(function (o) { spq += (o.p - mp) * (o.q - mq); spp += (o.p - mp) * (o.p - mp); spe += (o.p - mp) * (o.e - me); see += (o.e - me) * (o.e - me); });
+    var b = spq / spp; return { b: b, a: mq - b * mp, r: spe / Math.sqrt(spp * see) };
+  }
+  var f2 = { m: "sys", k: 0 };
+  function box(s, x, y, w, h, txt, col) {
+    el(s, "rect", { x: x, y: y, width: w, height: h, rx: 6, fill: "#fff", stroke: col, "stroke-width": 2 });
+    el(s, "text", { x: x + w / 2, y: y + h / 2 + 5, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, txt);
+  }
+  function arrow(s, x1, y1, x2, y2) {
+    el(s, "line", { x1: x1, y1: y1, x2: x2, y2: y2, stroke: "#57606a", "stroke-width": 1.6 });
+    var a = Math.atan2(y2 - y1, x2 - x1), L = 8;
+    el(s, "path", { d: "M" + x2 + "," + y2 + " L" + (x2 - L * Math.cos(a - 0.4)) + "," + (y2 - L * Math.sin(a - 0.4)) + " L" + (x2 - L * Math.cos(a + 0.4)) + "," + (y2 - L * Math.sin(a + 0.4)) + " Z", fill: "#57606a" });
+  }
+  function drawSys() {
+    var s = $("f2sys"); clear(s);
+    el(s, "text", { x: 10, y: 22, "text-anchor": "start", "font-size": 14, fill: "#0072B2", "font-weight": 700 }, "外生（外から与える）");
+    el(s, "text", { x: 425, y: 22, "text-anchor": "end", "font-size": 14, fill: "#D55E00", "font-weight": 700 }, "内生（中で決まる）");
+    ["電力価格", "燃料価格", "設備費"].forEach(function (t, j) { box(s, 10, 40 + j * 55, 100, 38, t, "#0072B2"); arrow(s, 110, 59 + j * 55, 160, 105); });
+    box(s, 162, 80, 116, 50, "最適化モデル", "#57606a");
+    ["設備の量", "発電量", "総費用"].forEach(function (t, j) { arrow(s, 278, 105, 323, 59 + j * 55); box(s, 325, 40 + j * 55, 100, 38, t, "#D55E00"); });
+    el(s, "text", { x: 220, y: 200, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "電力価格は、モデルの外から与えるので外生");
+  }
+  function drawReg() {
+    var d = data2(f2.k), F = fit2(d), s = $("f2reg"); clear(s);
+    var L = 54, R = 430, T = 12, B = 236, X0 = 12, X1 = 28, Y0 = 30, Y1 = 90;
+    var sx = function (v) { return L + (v - X0) / (X1 - X0) * (R - L); }, sy = function (v) { return B - (v - Y0) / (Y1 - Y0) * (B - T); };
+    for (var g = X0; g <= X1; g += 4) el(s, "text", { x: sx(g), y: B + 18, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, g);
+    for (var v = 30; v <= 90; v += 15) { el(s, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef0f2" }); el(s, "text", { x: L - 6, y: sy(v) + 5, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v); }
+    el(s, "text", { x: (L + R) / 2, y: B + 38, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "電力価格（円）　縦軸：電力需要");
+    d.forEach(function (o) { el(s, "circle", { cx: sx(Math.max(X0, Math.min(X1, o.p))), cy: sy(Math.max(Y0, Math.min(Y1, o.q))), r: 3, fill: "#0072B2", "fill-opacity": 0.55 }); });
+    el(s, "line", { x1: sx(X0), x2: sx(X1), y1: sy(100 + TRUE_B * X0), y2: sy(100 + TRUE_B * X1), stroke: "#8c959f", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
+    el(s, "line", { x1: sx(X0), x2: sx(X1), y1: sy(F.a + F.b * X0), y2: sy(F.a + F.b * X1), stroke: "#D55E00", "stroke-width": 2.5 });
+    $("f2kv").textContent = f2.k.toFixed(1); $("f2b").textContent = mi(F.b, 2); $("f2r").textContent = mi(F.r, 2);
+    return F;
+  }
+  function drawF2() {
+    press("data-m", f2.m);
+    $("f2sysbox").style.display = f2.m === "sys" ? "" : "none"; $("f2regbox").style.display = f2.m === "reg" ? "" : "none";
+    if (f2.m === "sys") { drawSys(); $("f2msg").textContent = "エネルギーモデルでは、電力価格は計算の前に与える値なので外生、設備の量や発電量は計算で決まるので内生です。「回帰分析として見る」を押してください。"; return; }
+    var F = drawReg();
+    $("f2msg").textContent = f2.k === 0
+      ? "価格が、式に入れていない要因と関係していないので、回帰の傾き " + mi(F.b, 2) + " は本当の傾き −2 に近くなっています。この意味で価格は外生です。つまみを右に動かしてください。"
+      : "価格が、暑さなど式に入れていない要因と一緒に動くので（相関 " + mi(F.r, 2) + "）、回帰の傾きは " + mi(F.b, 2) + " になり、本当の傾き −2 からずれました。この意味で価格は内生です。エネルギーモデルでは外から与えていた同じ価格です。";
+  }
+  onAll("data-m", function (v) { f2.m = v; drawF2(); });
+  $("f2k").addEventListener("input", function () { f2.k = +this.value; drawF2(); });
+  drawF2();
+})();
+</script>
+</body>
+</html>
