@@ -210,6 +210,7 @@
 
 <section>
 <h2 id="s6">6. ランダムフォレスト</h2>
+<p class="note">ここでは考え方だけを説明します。重回帰との使い分け、設定、論文での書き方は、<a href="../ランダムフォレスト/index.html">ランダムフォレスト</a>のページにあります。</p>
 <p><b>決定木</b>は、「床面積が80m²以上か」「電気暖房か」のような質問をくり返して、予測を出す方法です。分かりやすい反面、<b>データが少し変わるだけで形が大きく変わり</b>、過学習しやすい弱点があります。<b>ランダムフォレスト</b>は、少しずつ違う木をたくさん作り、その予測を<b>平均</b>（区分なら多数決など）して、この弱点をおさえます。</p>
 <div class="fig">
   <div class="slider"><label for="nt">木の数：<b id="ntv"></b></label><br><input type="range" id="nt" min="0" max="7" step="1" value="0"></div>
@@ -327,6 +328,7 @@ sort(fit$variable.importance, decreasing = TRUE)   # 各木が学習に使わな
 <section>
 <h2>12. 関連するページと参考文献</h2>
 <p class="related">
+  <a href="../ランダムフォレスト/index.html">ランダムフォレスト</a>
   <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
   <a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>
   <a href="../勾配ブースティング/index.html">勾配ブースティング</a>

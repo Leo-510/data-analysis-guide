@@ -216,7 +216,7 @@ print(scipy.__version__, statsmodels.__version__)   # 論文に書く版</code><
     <tr><td><a href="../ウォード法/index.html">階層型クラスタリング</a></td><td><code>hclust</code>：<b>最長距離法</b></td><td><code>linkage</code>：<b>最短距離法</b></td><td>「ウォード法（ward.D2）、ユークリッド距離」</td></tr>
     <tr><td><a href="../k-means法/index.html">k-means 法</a></td><td><code>kmeans</code>：初期値は<b>1組だけ</b>（計算は1回）</td><td><code>KMeans</code>：初期値は<b>1組だけ</b>（k-means++）</td><td>「初期値を変えて50回」</td></tr>
     <tr><td><a href="../AUCとROC/index.html">AUC</a></td><td><code>pROC::roc</code>：点数の<b>向きを自動で決める</b></td><td><code>roc_auc_score</code>：点数が高いほど陽性とする</td><td>「点数が高いほど陽性とした」</td></tr>
-    <tr><td><a href="../機械学習の評価の基本/index.html">ランダムフォレスト</a>（数値の予測）</td><td>候補にする変数の数は、<code>randomForest</code> が全体の3分の1、<code>ranger</code> が平方根</td><td>scikit-learn：<b>すべての変数</b></td><td>木の数、候補の変数の数、乱数の種</td></tr>
+    <tr><td><a href="../ランダムフォレスト/index.html">ランダムフォレスト</a>（数値の予測）</td><td>候補にする変数の数は、<code>randomForest</code> が全体の3分の1、<code>ranger</code> が平方根</td><td>scikit-learn：<b>すべての変数</b></td><td>木の数、候補の変数の数、乱数の種</td></tr>
     <tr><td><a href="../機械学習の評価の基本/index.html">交差検証</a></td><td>パッケージによる</td><td><code>cross_val_score</code>：5分割、<b>並べ替えなし</b>（データの順のまま）。区分の予測では、区分の割合をそろえて分ける</td><td>「無作為に並べ替えた5分割」</td></tr>
     <tr><td><a href="../バスケット分析/index.html">バスケット分析</a></td><td><code>arules::apriori</code>：支持度0.1以上、信頼度0.8以上、10商品まで</td><td><code>mlxtend</code> の <code>apriori</code>：支持度0.5以上</td><td>「支持度3%以上、信頼度30%以上」</td></tr>
     <tr><td><a href="../頻度分析とTF-IDF/index.html">TF-IDF</a></td><td><code>tidytext</code>：平滑化なし、長さをそろえない</td><td>scikit-learn：平滑化あり、長さを1にそろえる。分かち書きした文字列を渡すと、<b>1文字の語を数えない</b></td><td>使ったパッケージと式</td></tr>
@@ -256,6 +256,7 @@ print(scipy.__version__, statsmodels.__version__)   # 論文に書く版</code><
 <section>
 <h2>10. 関連するページ</h2>
 <p class="related">
+  <a href="../ランダムフォレスト/index.html">ランダムフォレスト</a>
   <a href="../AICとBIC/index.html">AIC と BIC</a>
   <a href="../統計の結果の書き方/index.html">統計の結果の書き方</a>
   <a href="../検定の選び方/index.html">検定の選び方</a>

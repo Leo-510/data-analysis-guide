@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>はじめての頑健性の確認 ― その結論は、決め方を変えても同じか</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、頑健性の確認の基本を説明する入門ページです。区切りの値を変える図と、1人を除く図で、決め方によって結論が変わる様子を確かめます。3つの手順、手法別にまず確かめること、結果の読み方、結論が変わったときの書き方、追加の計算ができないときの限界の書き方、書き込んで使える確認シートをのせています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  .sheet textarea { width: 100%; min-height: 4.6em; font: inherit; font-size: .9rem; border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; resize: vertical; }
+  .sheet td { vertical-align: top; } .sheet td:first-child { white-space: normal; min-width: 130px; } .sheet table { min-width: 720px; }
+  .dot { cursor: pointer; }
+  @media print { body.only main > * { display: none; } body.only main > #sheetsec { display: block; } body.only #sheetsec .noprint { display: none; } .sheet table { min-width: 0; } .sheet textarea { border: none; } }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 因果推論・研究設計</nav>
+<h1>はじめての頑健性の確認 ― その結論は、決め方を変えても同じか</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。検定やアンケートだけの論文でも使える入門ページ</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">なぜ必要か</a></li>
+  <li><a href="#s3">図で見る：区切りを変える</a></li>
+  <li><a href="#s4">図で見る：1人を除く</a></li>
+  <li><a href="#s5">3つの手順</a></li>
+  <li><a href="#s6">手法別の「まずこれ」</a></li>
+  <li><a href="#s7">結果の読み方</a></li>
+  <li><a href="#s8">変わったときの書き方</a></li>
+  <li><a href="#s9">よくある誤り</a></li>
+  <li><a href="#s10">できないときの書き方</a></li>
+  <li><a href="#sheetsec">確認シート</a></li>
+  <li><a href="#s12">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>頑健性の確認</b>は、分析で<b>自分が決めたことを1つ変えて、結論が変わらないかを見る</b>ことです。</p>
+  <p>たとえるなら、体重計を替えて量り直すことです。別の体重計でも同じくらいの値なら、安心して人に言えます。大きく違えば、どちらかの体重計のくせかもしれません。</p>
+  <p><b>全部を確かめる必要はありません。</b>結論を左右しそうなものを、1つか2つ選べば、はじめの一歩として十分です。</p>
+</div>
+<p class="note">回帰分析を何通りも並べる方法や、調べていない要因の影響を計算する方法は、くわしい版の<a href="../頑健性の確認/index.html">頑健性の確認</a>にあります。</p>
+</section>
+
+<section>
+<h2 id="s2">2. なぜ必要か</h2>
+<p>分析には、自分で決めることがたくさんあります。たとえば、アンケートで「満足した人の割合」をくらべるだけでも、次のことを決めています。</p>
+<ul>
+  <li><b>どこで区切るか</b>：何点からを「満足」とするか</li>
+  <li><b>だれを除くか</b>：途中でやめた人や、極端な答えの人をどうするか</li>
+  <li><b>どの期間か</b>：いつからいつまでのデータを使うか</li>
+</ul>
+<p>どれも、まちがいではない決め方がいくつもあります。だから、論文を読む人は「<b>別の決め方をしたら、どうなりますか？</b>」と考えます。先に自分で確かめて、答えを書いておくのが、頑健性の確認です。</p>
+</section>
+
+<section>
+<h2 id="s3">3. 図で見る：区切りを変える</h2>
+<p>2つの食堂 A・B で、60人ずつに満足度を100点満点（5点きざみ）で聞いた、<b>作った仮のデータ</b>です。区切りの点以上の人（または、区切りの点を超えた人）を「満足」として、割合をくらべます。<b>「80点以上」と「80点超」を切り替えてみてください。</b></p>
+<div class="fig">
+  <div class="steps"><span class="lab">データ</span><button type="button" data-d1="0">例1</button><button type="button" data-d1="1">例2</button></div>
+  <div class="steps"><span class="lab">区切り方</span><button type="button" data-inc="1"><span class="cutv"></span>点以上</button><button type="button" data-inc="0"><span class="cutv"></span>点超</button></div>
+  <div class="slider"><label for="cut">区切りの点：<b id="vcut"></b></label><br><input type="range" id="cut" min="65" max="95" step="5" value="80"></div>
+  <svg id="f1" viewBox="0 0 620 330" role="img" aria-label="食堂Aと食堂Bの満足度の分布。区切りより上の人を青で表す"></svg>
+  <div class="legend"><span style="--c:#0072B2">「満足」とした人</span><span style="--c:#c4cad1">そうでない人</span></div>
+  <div class="readout"><span>満足の割合　A：<b id="pa"></b></span><span>B：<b id="pb"></b></span><span>差（A − B）：<b id="pd"></b></span><span>95%信頼区間：<b id="pc"></b></span></div>
+  <div class="readout"><span>区切らずに平均でくらべると　A：<b id="ma"></b></span><span>B：<b id="mb"></b></span><span>差：<b id="md"></b></span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p class="note">割合の差の信頼区間は、ニューカムの方法（ウィルソンの区間を組み合わせる方法）で計算しています。</p>
+<ul>
+  <li><b>例1では、区切りを少し変えただけで、差の向きまで変わります。</b>ちょうど80点の人が、A には20人、B には3人います。この人たちを「満足」に入れるかどうかで、結果が決まっていました。</li>
+  <li><b>例2では、図で試せる範囲なら、どこで区切っても A の方が高いままです。</b>差の大きさは変わりますが、「A の方が満足した人が多い」という結論は変わりません。</li>
+  <li><b>きりのよい点には、答えが集まりやすいので注意します。</b>区切りの点にちょうど何人いるかを、先に数えます。できれば、区切らずに平均などでもくらべます（Altman・Royston, 2006）。ただし、「満足した人の割合」と「平均点」は、少し違う問いです。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">4. 図で見る：1人を除く</h2>
+<p>「図書館をよく使う人」8人と「使わない人」9人の、小テストの点をくらべた<b>作った仮のデータ</b>です。<b>点を押すと、その人を除いて計算し直します。</b>もう一度押すと戻ります。p値と信頼区間は、ウェルチの <a href="../t検定/index.html">t検定</a>（両側）によるものです。</p>
+<div class="fig">
+  <div class="steps"><span class="lab">データ</span><button type="button" data-d2="0">例1</button><button type="button" data-d2="1">例2</button><button type="button" id="back">全員に戻す</button></div>
+  <svg id="f2" style="max-width:500px" viewBox="0 0 440 130" role="img" aria-label="2つのグループの点数。点を押すとその人を除く"></svg>
+  <div class="steps" style="margin-top:6px"><label for="who" class="lab">除く人を選ぶ：</label><select id="who"></select></div>
+  <div class="readout"><span>平均の差：<b id="t1"></b></span><span>95%信頼区間：<b id="t2"></b></span><span>p値：<b id="t3"></b></span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+  <h3>全員の結果と、1人ずつ除いた結果</h3>
+  <svg id="f3" style="max-width:480px" viewBox="0 0 440 400" role="img" aria-label="1人ずつ除いたときの、平均の差と95%信頼区間"></svg>
+  <div class="figcap">丸は平均の差（点）、横の線は95%信頼区間。線が点線（差0）をまたぐと、5%水準で有意ではない</div>
+  <div class="legend"><span style="--c:#0072B2">5%水準で有意</span><span style="--c:#D55E00">有意でない</span></div>
+</div>
+<ul>
+  <li><b>人数が少ないと、1人で「有意」が入れかわることがあります。</b>例1では、全員なら有意です。しかし、<span id="nf"></span>人は、その1人がいないだけで、有意でなくなります。</li>
+  <li><b>でも、差の大きさはどうでしょうか。</b>例1で1人ずつ除いた差は、<span id="rg"></span>点の範囲です。向きは変わっていません。「有意でなくなったから、差はない」ではなく、「差がありそうだが、人数が少なくて、はっきり言えない」と読みます。</li>
+  <li><b>結果を一番動かす人が、有意かどうかを変える人とは限りません。</b>例1で95点の人を除くと、差は一番小さくなりますが、有意のままです。だから、p値だけでなく、差の大きさを見ます。</li>
+</ul>
+<div class="oneline" style="margin-top:12px"><p><b>人を除くときの約束</b>：除く決まりと理由（入力の誤り、対象の条件に合わないなど）、人数を、必ず書きます。<b>除くかどうかに迷う人なら、除く前の結果も載せます</b>。「結果に合わないから」は、除く理由になりません。1人ずつ除くのは、影響を調べるためで、除いたままにするためではありません。</p></div>
+</section>
+
+<section>
+<h2 id="s5">5. 3つの手順</h2>
+<ol>
+  <li><b>決めたことを書き出す。</b>区切り、除いた人、期間、使った質問、まとめ方など、「自分が決めたこと」を並べます。</li>
+  <li><b>結論を左右しそうなものを、1つか2つ選ぶ。</b>「なぜそうしたのですか」と聞かれそうなものが目安です。<b>できれば、結果を見る前に選びます。</b></li>
+  <li><b>1つずつ変えて、表に並べる。</b>ほかは同じまま、1つだけ変えます。はじめから一度にいくつも変えると、何が効いたのか分かりません。組み合わせたときだけ結果が変わることもあるので、慣れてきたら<a href="../頑健性の確認/index.html">くわしい版</a>の方法に進みます。</li>
+</ol>
+<p>できあがりは、次のような表です。数値は、3節の例1から計算しています。</p>
+<div class="tablewrap"><table class="num">
+  <thead><tr><th>決め方</th><th>A の満足</th><th>B の満足</th><th>差</th><th>95%信頼区間</th></tr></thead>
+  <tbody id="tb"></tbody>
+</table></div>
+<p class="note">主な分析を一番上に置き、変えたところだけを書きます。この例では、区切り方で向きが変わるので、8節の書き方に進みます。</p>
+</section>
+
+<section>
+<h2 id="s6">6. 手法別の「まずこれ」</h2>
+<div class="tablewrap"><table class="wide2 pick">
+  <thead><tr><th>使った方法</th><th>まず確かめること</th><th>くわしいページ</th></tr></thead>
+  <tbody>
+    <tr><td>群の比較・検定</td><td>区切りの値を変える。外れた値を入れた場合と除いた場合をくらべる</td><td><a href="../検定の選び方/index.html">検定の選び方</a>、<a href="../効果量/index.html">効果量</a></td></tr>
+    <tr><td>回帰分析</td><td>理由のある変数を1つ足す・外す。影響の大きい数件を除く</td><td><a href="../頑健性の確認/index.html">頑健性の確認（くわしい版）</a></td></tr>
+    <tr><td>時系列</td><td>期間をずらす。特別な年（災害、感染症の流行など）を除く</td><td><a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a></td></tr>
+    <tr><td>分類（クラスター）</td><td>グループの数を変える。最初の値を変える（k-means 法の場合）</td><td><a href="../k-means法/index.html">k-means 法</a>、<a href="../ウォード法/index.html">ウォード法</a></td></tr>
+    <tr><td>テキスト分析</td><td>除く語、表記のそろえ方、出てくる回数の下限を変える</td><td><a href="../共起分析/index.html">共起分析</a>、<a href="../頻度分析とTF-IDF/index.html">頻度分析と TF-IDF</a></td></tr>
+    <tr><td>得点を付けて順位を出す</td><td>重みの付け方を変える（たとえば、全部を同じ重みにする）</td><td>—</td></tr>
+    <tr><td>係数を掛ける推計</td><td>結果を一番左右する係数を、ありそうな範囲の上限と下限にする</td><td>—</td></tr>
+    <tr><td>シミュレーション</td><td>乱数の種（シード）を変える。主な設定の値を変える</td><td><a href="../数理モデルとシミュレーションの基本/index.html">数理モデルとシミュレーションの基本</a></td></tr>
+  </tbody>
+</table></div>
+<p class="note">この中から1つか2つで始めます。対象や区切りを変えると、問いそのものも少し変わることがあるので、「何についての結果か」も書きます。回帰で変数を足すときは、「原因として調べるものより先に決まっていて、その原因と結果の両方に関わる要因か」を考えます。原因と結果の間にある要因を足すと、調べたい効果を消してしまうことがあります（<a href="../交絡/index.html">交絡</a>、<a href="../媒介/index.html">媒介</a>）。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 結果の読み方</h2>
+<p><b>「有意のままか」ではなく、「向きと大きさが、大きく変わらないか」を見ます。</b>次は、主な分析の差が10点（95%信頼区間 2〜18点）だったときの、<b>作った仮の例</b>です。</p>
+<div class="tablewrap"><table class="wide2 pick">
+  <thead><tr><th>決め方を変えた結果</th><th>読み方</th></tr></thead>
+  <tbody>
+    <tr><td><b>9点（1〜17点）</b></td><td>向きも大きさも、ほぼ同じ。試した範囲では、この決め方に大きく左右されていない</td></tr>
+    <tr><td><b>9点（−1〜19点）</b></td><td>有意ではなくなったが、向きと大きさはほぼ同じ。人数が減ったか、ばらつきが大きくなって、幅が広がっただけかもしれない。<b>「結論が逆になった」とは書かない</b></td></tr>
+    <tr><td><b>3点（0.5〜5.5点）</b></td><td>有意のままだが、大きさは3分の1以下。<b>「変わらなかった」とは書かない</b></td></tr>
+    <tr><td><b>−4点（−12〜4点）</b></td><td>計算した差の向きが変わった。ただし、区間は0をまたぐので、逆向きの差があるとも言い切れない。「差がある」という結論は、決め方しだいだと分かる。理由を調べて、8節のように書く</td></tr>
+  </tbody>
+</table></div>
+<p>「どのくらいなら同じと言えるか」に、決まった数値はありません。<b>その差に、実際の意味があるか</b>で考えます。たとえば、売上の差が10万円から9万円になっても、すすめる店が変わらないなら、結論は同じと言えます。主な分析の信頼区間がとても広いときは、決め方を変えても同じに見えることだけで、安心はできません。</p>
+</section>
+
+<section>
+<h2 id="s8">8. 変わったときの書き方</h2>
+<p><b>結論が変わっても、失敗ではありません。</b>「どの条件のときに言えるのか」が分かった、ということです。隠さずに書くと、論文の信頼は上がります。</p>
+<h3>結論を弱める</h3>
+<div class="ok">満足を80点以上とした場合は、食堂 A の満足の割合が B より高かった。しかし、80点超とした場合は B の方が高く、平均点の差も小さかった（表○）。したがって、どちらの食堂で満足した人が多いかは、区切り方によって変わり、本調査からは言い切れない。</div>
+<h3>条件を付ける</h3>
+<div class="ok">感染症の流行した年を除くと、気温と売上の関係は弱くなった（表○）。したがって、本研究の結果は、流行期の特別な動きを含む期間についてのものであり、ふだんの年にも同じ関係があるかは、分からない。</div>
+<h3>変わらなかったとき</h3>
+<p>3節の例2なら、次のように書けます。</p>
+<div class="ok">満足を80点以上とした場合、A の割合は B より○ポイント高かった。区切りを75点以上、85点以上に変えても、A の割合が B より高い傾向は同じで、差は○〜○ポイントだった（付録の表○）。</div>
+<p class="note">○には実際の値を入れます。「頑健だった」の一言だけで終わらせず、<b>何を変えて、結果がどの範囲だったか</b>を書きます。</p>
+</section>
+
+<section>
+<h2 id="s9">9. よくある誤り</h2>
+<div class="ng">いくつかの区切りを試したところ、80点以上で有意になったので、80点以上を採用した。</div>
+<p><b>有意になる方法を探すのは、頑健性の確認ではありません。</b>たくさん試すほど、本当は差がなくても、偶然に有意になるものを見つけやすくなります（Simmons ほか, 2011、<a href="../多重比較/index.html">多重比較</a>）。主な決め方を先に決め、ほかの決め方は「確かめるため」に使います。</p>
+<div class="ng">区切りを変えて確かめ、結論が変わらないことを確認した。（本当は、変わった結果もあったが、書いていない）</div>
+<p><b>都合のよい結果だけを載せてはいけません。</b>確かめたものは、全部載せます（Steegen ほか, 2016）。</p>
+<div class="ng">どの条件でも同じ結果だったので、図書館を使うと成績が上がることが証明された。</div>
+<p><b>決め方を変えても同じでも、原因だと証明したことにはなりません。</b>もともと勉強に熱心な人が、図書館も使っているのかもしれません。この問題は、区切りや人数を変えても残ります（<a href="../交絡/index.html">交絡</a>）。同じように、答えてくれた人の偏りも、残ったままです（<a href="../妥当性と標本の偏り/index.html">妥当性と標本の偏り</a>）。</p>
+</section>
+
+<section>
+<h2 id="s10">10. できないときの書き方</h2>
+<p>時間がない、元のデータが手元にないなど、計算をし直せないこともあります。そのときは、<b>確かめていないことを、限界として具体的に書きます</b>。新しい計算をしなくても、次の3つは書けます。</p>
+<ol>
+  <li><b>何を、どう決めたか</b>（とその理由）</li>
+  <li><b>別の決め方では確かめていないこと</b></li>
+  <li><b>変わるとしたら、どう変わりそうか</b>（分かる範囲で。分からなければ、分からないと書く）</li>
+</ol>
+<div class="ng">本研究には限界がある。今後はより詳しい分析が必要である。</div>
+<div class="ok">本研究では、満足度80点以上を「満足」とした。これは先行研究（○○, 20○○）の区切りに合わせたものである。ほかの区切りでは確かめておらず、ちょうど80点の回答が○人いたため、区切りによって割合の差が変わる可能性がある。</div>
+<div class="ok">比較した人数は8人と9人で少なく、1人の回答が結果に与える影響は確かめていない。そのため、平均点の差が、特定の回答者にどの程度左右されているかは分からない。</div>
+<p>あわせて、結論の言葉も弱めます。「明らかになった」を「傾向がみられた」「可能性がある」にします。<b>していない確認を、したように書かない</b>ことが、一番大事です。</p>
+</section>
+
+<section id="sheetsec">
+<h2>11. 確認シート</h2>
+<p class="noprint">そのまま書き込んで使えます。<b>テーマ発表のときは、左の3列だけ</b>を埋めておくと、後で「結果を見てから決めた」にならずにすみます。書いた内容は、このページの中だけにあり、どこにも送られません。<b>ページを閉じると消える</b>ので、印刷するか、表をコピーして Word などに貼り付けてください。</p>
+<div class="steps noprint"><button type="button" id="ex">記入例を入れる</button><button type="button" id="clr">空にする</button><button type="button" id="cp">表をコピーする</button><button type="button" id="pr">この表だけ印刷する</button><span class="lab" id="msg" aria-live="polite"></span></div>
+<div class="tablewrap sheet"><table>
+  <thead><tr><th>自分が決めたこと</th><th>そう決めた理由</th><th>確かめる別の決め方<br>（1〜2つ）</th><th>結果<br>（向き・大きさ・区間）</th><th>結論は変わるか。<br>論文にどう書くか</th></tr></thead>
+  <tbody id="sh"></tbody>
+</table></div>
+<p class="note">書くときの確認：主な分析を先に決めたか。変えたのは1つだけか。確かめた結果を全部書いたか。できなかったことを、限界に書いたか。</p>
+</section>
+
+<section>
+<h2 id="s12">12. よくある質問</h2>
+<details><summary>いくつ確かめればよいですか？</summary>
+  <p>決まった数はありません。はじめは1つか2つで十分です。数を増やすより、結論を左右しそうなものを選ぶことが大事です。確かめた数だけ「何回も証明した」ことにはなりません。同じデータを使っているからです。</p></details>
+<details><summary>結果を見た後に、思いついた確認をしてもよいですか？</summary>
+  <p>かまいません。ただし、「結果を見た後に行った」と書きます。主な分析を、後から思いついた方に入れかえるのは避けます。どうしても変えるなら、変えた理由と、元の結果も書きます。</p></details>
+<details><summary>先生や審査の人に「頑健性は？」と聞かれたら、何を答えればよいですか？</summary>
+  <p>「一番迷った決め方は○○です。△△に変えても、差の向きは同じで、大きさは○から○でした」と答えられれば十分です。確かめていなければ、「○○は確かめていません。変わるとしたら、こう変わる可能性があります」と答えます。</p></details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>13. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../頑健性の確認/index.html">頑健性の確認（くわしい版）</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
+  <a href="../数理モデルとシミュレーションの基本/index.html">数理モデルとシミュレーションの基本</a>
+  <a href="../統計の結果の書き方/index.html">統計の結果の書き方</a>
+</p>
+<ul class="note">
+  <li>Altman, D. G., &amp; Royston, P. (2006). The cost of dichotomising continuous variables. <i>BMJ</i>, 332(7549), 1080.（数値を2つに区切ることの問題）</li>
+  <li>Simmons, J. P., Nelson, L. D., &amp; Simonsohn, U. (2011). False-positive psychology: Undisclosed flexibility in data collection and analysis allows presenting anything as significant. <i>Psychological Science</i>, 22(11), 1359–1366.（決め方を変えて試すうちに、偶然の結果が有意になること）</li>
+  <li>Steegen, S., Tuerlinckx, F., Gelman, A., &amp; Vanpaemel, W. (2016). Increasing transparency through a multiverse analysis. <i>Perspectives on Psychological Science</i>, 11(5), 702–712.（もっともな決め方の結果を、全部見せる考え方）</li>
+</ul>
+</section>
+
+<section>
+<h2>14. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-21：作成。区切りを変える図、1人を除く図、手法別にまず確かめることの表、結論が変わったときとできないときの文例、書き込める確認シートを入れた。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function mean(a) { return sum(a) / a.length; }
+  function va(a) { var m = mean(a); return sum(a.map(function (v) { return (v - m) * (v - m); })) / (a.length - 1); }
+  function expand(o) { var a = []; Object.keys(o).forEach(function (k) { for (var i = 0; i < o[k]; i++) a.push(+k); }); return a.sort(function (x, y) { return x - y; }); }
+
+  // ---- t分布（不完全ベータ関数の連分数） ----
+  function lgam(x) { var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.001208650973866179, -0.000005395239384953], t = x + 5.5, s = 1.000000000190015; t -= (x + 0.5) * Math.log(t); for (var i = 0; i < 6; i++) s += c[i] / (x + 1 + i); return -t + Math.log(2.5066282746310005 * s / x); }
+  function bcf(a, b, x) { var c = 1, d = 1 - (a + b) * x / (a + 1), h; d = 1 / d; h = d; for (var m = 1; m < 300; m++) { var k = m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)); d = 1 / (1 + k * d); c = 1 + k / c; h *= d * c; k = -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1)); d = 1 / (1 + k * d); c = 1 + k / c; h *= d * c; if (Math.abs(d * c - 1) < 1e-13) break; } return h; }
+  function ibeta(x, a, b) { if (x <= 0) return 0; if (x >= 1) return 1; var f = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)); return x < (a + 1) / (a + b + 2) ? f * bcf(a, b, x) / a : 1 - f * bcf(b, a, 1 - x) / b; }
+  function pT(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }
+  function tCrit(df) { var lo = 0, hi = 50; for (var i = 0; i < 80; i++) { var m = (lo + hi) / 2; if (pT(m, df) > 0.05) lo = m; else hi = m; } return hi; }
+  function welch(x, y) { var a = va(x) / x.length, b = va(y) / y.length, se = Math.sqrt(a + b), df = (a + b) * (a + b) / (a * a / (x.length - 1) + b * b / (y.length - 1)), d = mean(x) - mean(y), k = tCrit(df) * se; return { d: d, lo: d - k, hi: d + k, p: pT(d / se, df), df: df }; }
+
+  // ---- 図1：区切りを変える ----
+  var FOOD = [[{ 60: 4, 65: 5, 70: 7, 75: 6, 80: 20, 85: 8, 90: 6, 95: 3, 100: 1 }, { 55: 3, 60: 6, 65: 7, 70: 8, 75: 9, 80: 3, 85: 11, 90: 8, 95: 4, 100: 1 }],
+    [{ 60: 2, 65: 3, 70: 5, 75: 8, 80: 12, 85: 13, 90: 10, 95: 5, 100: 2 }, { 50: 3, 55: 4, 60: 7, 65: 9, 70: 11, 75: 9, 80: 8, 85: 5, 90: 3, 95: 1 }]].map(function (q) { return q.map(expand); });
+  var d1 = 0, inc = 1;
+  function share(D, c, i) { function f(a) { return a.filter(function (v) { return i ? v >= c : v > c; }).length / a.length; } function w(q, n) { var z = 1.959964, m = (q + z * z / 2 / n) / (1 + z * z / n), h = z / (1 + z * z / n) * Math.sqrt(q * (1 - q) / n + z * z / 4 / n / n); return [m - h, m + h]; }   // ウィルソンの区間
+    var a = f(D[0]), b = f(D[1]), u = w(a, D[0].length), v = w(b, D[1].length); return { a: a, b: b, d: a - b, lo: a - b - Math.hypot(a - u[0], v[1] - b), hi: a - b + Math.hypot(u[1] - a, b - v[0]) }; }   // ニューカムの方法
+  function pt(v) { return sg(v * 100, 0) || "0"; }
+  function ci(r) { return pt(r.lo) + " 〜 " + pt(r.hi); }
+  function draw1() {
+    press("data-d1", d1); press("data-inc", inc); var c = +$("cut").value, D = FOOD[d1], r = share(D, c, inc), s = $("f1"); clear(s); $("vcut").textContent = c + "点";
+    Array.prototype.forEach.call(document.querySelectorAll(".cutv"), function (x) { x.textContent = c; });
+    var sx = function (v) { return 60 + (v - 50) * 10.6; };
+    D.forEach(function (a, g) { var y0 = 145 + g * 150, n = {}; el(s, "text", { x: 12, y: y0 - 60, "font-size": 16, fill: "#1f2328" }, "AB".charAt(g)); el(s, "line", { x1: 45, x2: 605, y1: y0 + 3, y2: y0 + 3, stroke: "#c4cad1" });
+      a.forEach(function (v) { n[v] = (n[v] || 0) + 1; var k = n[v] - 1; el(s, "circle", { cx: sx(v) - 11 + (k % 2) * 13 + 4, cy: y0 - 6 - Math.floor(k / 2) * 12.5, r: 5.4, fill: (inc ? v >= c : v > c) ? "#0072B2" : "#c4cad1" }); }); });
+    var xc = sx(c) + (inc ? -26 : 26); el(s, "line", { x1: xc, x2: xc, y1: 8, y2: 300, stroke: "#D55E00", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    for (var v = 50; v <= 100; v += 10) el(s, "text", { x: sx(v), y: 318, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, v + "点");
+    $("pa").textContent = pct(r.a, 0); $("pb").textContent = pct(r.b, 0); $("pd").textContent = pt(r.d) + " ポイント"; $("pc").textContent = ci(r) + " ポイント";
+    $("ma").textContent = mean(D[0]).toFixed(1) + "点"; $("mb").textContent = mean(D[1]).toFixed(1) + "点"; $("md").textContent = sg(mean(D[0]) - mean(D[1]), 1) + "点";
+    var o = share(D, c, 1 - inc), at = D.map(function (a) { return a.filter(function (x) { return x === c; }).length; }), q = function (z) { return z.d * 100 >= 0.5 ? "A の方が高い" : z.d * 100 <= -0.5 ? "B の方が高い" : "差がない"; };
+    $("e1").textContent = "「" + c + "点" + (inc ? "以上" : "超") + "」では、" + q(r) + "。「" + c + "点" + (inc ? "超" : "以上") + "」にすると、" + q(o) + "（差は " + pt(o.d) + " ポイント）。ちょうど" + c + "点の人は、A に" + at[0] + "人、B に" + at[1] + "人います。";
+  }
+  onAll("data-d1", function (v) { d1 = +v; draw1(); }); onAll("data-inc", function (v) { inc = +v; draw1(); }); $("cut").addEventListener("input", draw1);
+
+  // ---- 図2：1人を除く ----
+  var LIB = [[[58, 64, 67, 70, 72, 75, 79, 95], [52, 55, 58, 60, 62, 63, 66, 68, 71]], [[68, 70, 72, 73, 75, 77, 78, 80], [55, 57, 59, 61, 62, 63, 65, 66, 69]]], d2 = 0, out = -1;
+  function drop(D, k) { var n = D[0].length; return welch(D[0].filter(function (_, i) { return i !== k; }), D[1].filter(function (_, i) { return i + n !== k; })); }
+  function lab(D, k) { var n = D[0].length; return k < 0 ? "全員" : (k < n ? "使う人 " + D[0][k] : "使わない人 " + D[1][k - n]) + "点"; }
+  function loo(D) { var a = []; for (var k = 0; k < D[0].length + D[1].length; k++) a.push(drop(D, k)); return a; }
+  function draw2() {
+    press("data-d2", d2); var D = LIB[d2], n = D[0].length, r = drop(D, out), s = $("f2"), sx = function (v) { return 90 + (v - 50) * 6.6; }; clear(s);
+    for (var v = 50; v <= 100; v += 10) { el(s, "line", { x1: sx(v), x2: sx(v), y1: 8, y2: 100, stroke: "#e5e8eb" }); el(s, "text", { x: sx(v), y: 120, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, v + "点"); }
+    D.forEach(function (a, g) { var y = 30 + g * 46; el(s, "text", { x: 78, y: y + 5, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, g ? "使わない人" : "使う人"); var m = mean(a.filter(function (_, i) { return i + g * n !== out; })); el(s, "line", { x1: sx(m), x2: sx(m), y1: y - 17, y2: y + 17, stroke: "#1f2328", "stroke-width": 2.5 });
+      a.forEach(function (v, i) { var k = i + g * n, c = el(s, "circle", { cx: sx(v), cy: y, r: 8.5, "class": "dot", fill: k === out ? "#fff" : g ? "#E69F00" : "#0072B2", "fill-opacity": 0.8, stroke: k === out ? "#D55E00" : "#fff", "stroke-width": 2 }); c.addEventListener("click", function () { out = out === k ? -1 : k; draw2(); }); }); });
+    var w = $("who"); clear(w); for (var k = -1; k < n + D[1].length; k++) { var op = document.createElement("option"); op.value = String(k); op.textContent = k < 0 ? "だれも除かない" : lab(D, k); w.appendChild(op); } w.value = String(out);
+    $("t1").textContent = sg(r.d, 1) + "点"; $("t2").textContent = sg(r.lo, 1) + " 〜 " + sg(r.hi, 1) + "点"; $("t3").textContent = fmtP(r.p);
+    var L = loo(D), A = drop(D, -1), ns = L.filter(function (z) { return z.p >= 0.05; }).length;
+    $("e2").textContent = out < 0 ? (d2 ? "全員の結果です。だれか1人を除いても、すべて有意のままで、差の大きさもあまり変わりません。" : "全員では、差は" + A.d.toFixed(1) + "点で有意です。しかし、" + L.length + "人のうち" + ns + "人は、その人を除くだけで有意でなくなります。") :
+      "「" + lab(D, out) + "」を除くと、差は" + A.d.toFixed(1) + "点から" + r.d.toFixed(1) + "点になり、" + (r.p < 0.05 ? "5%水準で有意のままです。" : "5%水準で有意ではなくなりました。差の向きは同じです。");
+    s = $("f3"); clear(s); var x = function (v) { return 152 + (v + 4) / 28 * 280; }; [0, 5, 10, 15, 20].forEach(function (v) { el(s, "line", { x1: x(v), x2: x(v), y1: 6, y2: 372, stroke: v ? "#e5e8eb" : "#1f2328", "stroke-width": v ? 1 : 1.5, "stroke-dasharray": v ? "none" : "5 4" }); el(s, "text", { x: x(v), y: 392, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, v + "点"); });
+    [A].concat(L).forEach(function (z, i) { var y = 16 + i * 20.4, c = z.p < 0.05 ? "#0072B2" : "#D55E00"; if (i - 1 === out) el(s, "rect", { x: 2, y: y - 9, width: 436, height: 19, fill: "#fff3d6" }); el(s, "text", { x: 146, y: y + 5, "text-anchor": "end", "font-size": 13, style: "font-size:13px", "font-weight": i ? 400 : 700, fill: "#1f2328" }, i ? lab(D, i - 1) + "を除く" : "全員"); el(s, "line", { x1: x(z.lo), x2: x(z.hi), y1: y, y2: y, stroke: c, "stroke-width": i ? 2 : 3.5 }); el(s, "circle", { cx: x(z.d), cy: y, r: i ? 4 : 6, fill: c }); });
+  }
+  onAll("data-d2", function (v) { d2 = +v; out = -1; draw2(); }); $("back").addEventListener("click", function () { out = -1; draw2(); }); $("who").addEventListener("change", function () { out = +$("who").value; draw2(); });
+  (function () { var L = loo(LIB[0]), d = L.map(function (z) { return z.d; }); $("nf").textContent = L.length + "人のうち" + L.filter(function (z) { return z.p >= 0.05; }).length; $("rg").textContent = Math.min.apply(null, d).toFixed(1) + "〜" + Math.max.apply(null, d).toFixed(1); })();
+
+  // ---- 5節の表 ----
+  [["主な分析：80点以上", 80, 1], ["80点超に変える", 80, 0], ["75点以上に変える", 75, 1]].forEach(function (q) { var r = share(FOOD[0], q[1], q[2]); row($("tb"), [q[0], pct(r.a, 0), pct(r.b, 0), pt(r.d), ci(r)]); });
+
+  // ---- 確認シート ----
+  var HEAD = ["自分が決めたこと", "そう決めた理由", "確かめる別の決め方", "結果（向き・大きさ・区間）", "結論は変わるか・論文にどう書くか"], TA = [];
+  var EX = [["満足を「80点以上」とした", "先行研究に合わせた", "80点超にする", "A − B は +18（+1〜+35）から −10（−26〜+7）ポイントに変わり、向きが逆になった", "変わる。「どちらが高いかは、区切り方によって変わる」と書く"], ["回答時間が1分未満の3人を除いた", "質問を読んでいないと考えた", "除かずに計算する", "差は +18 から +17 ポイントで、ほぼ同じ。区間も大きく変わらない", "変わらない。除く前の結果を付録に載せる"], ["1つの大学だけで調査した", "協力してもらえる先が限られた", "（確かめられない）", "—", "分からない。限界に「ほかの大学では確かめていない」と書く"]];
+  for (var i0 = 0; i0 < 3; i0++) { var tr = document.createElement("tr"); HEAD.forEach(function (h, j) { var td = document.createElement("td"), a = document.createElement("textarea"); a.setAttribute("aria-label", (i0 + 1) + "行目：" + h); td.appendChild(a); tr.appendChild(td); TA.push(a); }); $("sh").appendChild(tr); }
+  function fit() { TA.forEach(function (a) { a.style.height = "auto"; a.style.height = (a.scrollHeight + 4) + "px"; }); }
+  $("ex").addEventListener("click", function () { if (TA.some(function (a) { return a.value.trim(); }) && !window.confirm("書いた内容が、記入例に置きかわります。よいですか？")) return; TA.forEach(function (a, i) { a.value = EX[Math.floor(i / 5)][i % 5]; }); fit(); $("msg").textContent = "記入例は、説明のために作った仮のものです。"; });
+  $("clr").addEventListener("click", function () { if (TA.some(function (a) { return a.value.trim(); }) && !window.confirm("書いた内容を消します。よいですか？")) return; TA.forEach(function (a) { a.value = ""; }); fit(); $("msg").textContent = ""; });
+  $("cp").addEventListener("click", function () {          // 見えない表を作って選び、表のままコピーする（Word や Excel に、そのまま貼れる）
+    var b = document.createElement("div"), tb = document.createElement("table"), ok = false; b.style.cssText = "position:absolute;left:-9999px;top:0"; tb.setAttribute("border", "1");
+    [HEAD].concat([0, 1, 2].map(function (k) { return TA.slice(k * 5, k * 5 + 5).map(function (a) { return a.value.trim(); }); })).forEach(function (c) { row(tb, c); }); b.appendChild(tb); document.body.appendChild(b);
+    var g = window.getSelection(), q = document.createRange(); q.selectNode(tb); g.removeAllRanges(); g.addRange(q); try { ok = document.execCommand("copy"); } catch (e) { ok = false; } g.removeAllRanges(); document.body.removeChild(b);
+    $("msg").textContent = ok ? "コピーしました。Word や Excel に貼り付けると、表になります。" : "コピーできませんでした。印刷するか、欄ごとにコピーしてください。";
+  });
+  $("pr").addEventListener("click", function () { fit(); document.body.className = "only"; window.print(); document.body.className = ""; });
+
+  draw1(); draw2();
+})();
+</script>
+</body>
+</html>

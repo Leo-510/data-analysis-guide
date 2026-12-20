@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数理モデルとシミュレーションの基本：現実を簡単な形にして、計算で調べる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、数理モデルとシミュレーションの全体像を説明する解説ページです。線形計画法、システムダイナミクス、離散事象シミュレーション、エージェントベース、モンテカルロの違いを3つの問いで整理し、小さなエネルギー需給の例と太陽光パネルの広まりの例を動かしながら、手法の選び方、進め方、くらべ方、論文での書き方を説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  .map tr.hit td { background: #fff3d6; }
+  .map tr.hit td:first-child::before { content: "● "; color: #D55E00; }
+  .map td:first-child { min-width: 130px; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 数理モデル・シミュレーション</nav>
+<h1>数理モデルとシミュレーションの基本：現実を簡単な形にして、計算で調べる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。線形計画法、モンテカルロ、エージェントベースの全体像と、論文での書き方</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">全体像：3つの問いと手法の地図</a></li>
+  <li><a href="#s3">数理モデルの例：小さなエネルギー需給</a></li>
+  <li><a href="#s4">偶然を入れる：モンテカルロ</a></li>
+  <li><a href="#s5">個々の動きから全体を見る：エージェントベース</a></li>
+  <li><a href="#s6">どの手法を選ぶか</a></li>
+  <li><a href="#s7">共通の進め方</a></li>
+  <li><a href="#s8">くらべるときの注意</a></li>
+  <li><a href="#s9">言えること・言えないこと</a></li>
+  <li><a href="#s10">論文に書くこと</a></li>
+  <li><a href="#s11">分析ソフトでの書き方</a></li>
+  <li><a href="#s12">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>数理モデル</b>は、現実の大事なところだけを取り出し、式やルールで表したものです。<b>シミュレーション</b>は、そのモデルを計算で動かし、「こうしたらどうなるか」を調べることです。</p>
+  <p>たとえるなら、地図です。地図は道や川だけを残し、ほかは省いています。省いているから使いやすく、<b>何を省いたかを知らないと、使い方を誤ります</b>。</p>
+  <p>手法は1つではありません。乱数を使うモンテカルロや、人を1人ずつ動かすエージェントベースだけでなく、<b>式を解いて一番よい案を求める方法（線形計画法など）</b>もあります。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 全体像：3つの問いと手法の地図</h2>
+<p>手法の名前を覚える前に、次の3つを考えると、自分の研究がどこに当たるかが分かります。ボタンで選んでみてください。</p>
+<div class="fig">
+  <div class="lab2">① 何を知りたいか</div>
+  <div class="steps"><button type="button" data-qa="how">こうしたらどうなるか</button><button type="button" data-qa="best">どうするのが一番よいか</button></div>
+  <div class="lab2">② どう表すか</div>
+  <div class="steps"><button type="button" data-qb="eq">全体を式で表す</button><button type="button" data-qb="ev">出来事の順番で表す</button><button type="button" data-qb="ag">一人ひとりのルールで表す</button></div>
+  <div class="lab2">③ 偶然を入れるか</div>
+  <div class="steps"><button type="button" data-qc="no">入れない</button><button type="button" data-qc="yes">入れる</button></div>
+  <div class="explain" aria-live="polite"><b id="qn"></b><br><span id="qt"></span></div>
+</div>
+<div class="tablewrap"><table class="wide2 map">
+  <thead><tr><th>手法</th><th>① 知りたいこと</th><th>② 表し方</th><th>③ 偶然</th><th>例</th></tr></thead>
+  <tbody>
+    <tr data-row="lp"><td>線形計画法などの最適化</td><td>一番よい案</td><td>式（小さくしたいものと、守る条件）</td><td>ふつうは入れない</td><td>費用が一番小さい電源の組み合わせ</td></tr>
+    <tr data-row="ode"><td>微分方程式、<br>システムダイナミクス</td><td>どうなるか</td><td>式（時間とともにどう変わるか）</td><td>ふつうは入れない</td><td>感染症の広がり、人口の変化</td></tr>
+    <tr data-row="des"><td>離散事象<br>シミュレーション</td><td>どうなるか</td><td>出来事の順番（来る、待つ、終わる）</td><td>入れることが多い</td><td>レジや病院の待ち行列</td></tr>
+    <tr data-row="abm"><td>エージェントベース</td><td>どうなるか</td><td>一人ひとりのルール</td><td>入れることが多い</td><td>会場の人の流れ、製品の広まり</td></tr>
+    <tr data-row="mc"><td>モンテカルロ</td><td colspan="2">上のどのモデルとも組み合わせられる</td><td>入れる</td><td>燃料の価格を何通りも変えて、費用の幅を見る</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>モンテカルロは、モデルの種類ではなく、計算のやり方です。</b>乱数でたくさんの場合を作り、その平均や幅を見ます。だから、ほかの手法と組み合わせて使えます。</li>
+  <li><b>最適化を「シミュレーション」に含めるかは、分野で違います。</b>最適化の計算も含めて、広くシミュレーションと呼ぶことがあります。一方、エネルギーの分野などでは、一番よい案を求める「最適化型」と、決めた条件でどうなるかを見る「シミュレーション型」を区別することがあります（Lund ほか, 2017）。論文では「線形計画法による最適化モデル」のように、手法の名前まで書けば誤解されません。</li>
+  <li>表は大まかな分け方です。実際の研究では、いくつかを組み合わせることもよくあります。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s3">3. 数理モデルの例：小さなエネルギー需給</h2>
+<p>ある町の1日（24時間）の電気を、石炭火力・ガス火力・太陽光・蓄電池でまかないます（<b>数値はすべて作った仮のもの</b>）。どれをどれだけ建て、何時にどれだけ動かすと、<b>1日の費用が一番小さくなる</b>でしょうか。つまみを動かすと、計算し直します。</p>
+<div class="fig">
+  <div class="slider"><label for="iG">ガスの燃料費：<b id="vG"></b></label><br><input type="range" id="iG" min="4" max="20" step="1" value="10"></div>
+  <div class="slider"><label for="iC">CO₂ を出すことの費用：<b id="vC"></b></label><br><input type="range" id="iC" min="0" max="12" step="1" value="6"></div>
+  <div class="slider"><label for="iR">太陽光と蓄電池の設備費（最初の設定を100%として）：<b id="vR"></b></label><br><input type="range" id="iR" min="50" max="150" step="10" value="100"></div>
+  <div class="slider"><label for="iE">夕方（17〜22時）の需要の増え方：<b id="vE"></b></label><br><input type="range" id="iE" min="0" max="40" step="10" value="0"></div>
+  <div class="steps" style="margin-top:8px"><button type="button" id="r2">最初の設定に戻す</button></div>
+  <svg id="f2" viewBox="0 0 620 250" role="img" aria-label="時刻ごとに、どの電源で需要をまかなうかの積み上げ棒グラフ。黒い線は需要"></svg>
+  <div class="figcap">縦は電力（MW）。黒い線が需要。線より上の部分は、蓄電池にためている分</div>
+  <div class="legend"><span style="--c:#8c959f">石炭</span><span style="--c:#0072B2">ガス</span><span style="--c:#E69F00">太陽光</span><span style="--c:#009E73">蓄電池から出した分</span></div>
+  <div class="readout"><span>建てる設備　石炭：<b id="kC"></b></span><span>ガス：<b id="kG"></b></span><span>太陽光：<b id="kS"></b></span><span>蓄電池：<b id="kB"></b></span></div>
+  <div class="readout"><span>1日の費用：<b id="kY"></b></span><span>1日の CO₂：<b id="kO"></b></span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<p>この計算は、次の3つを式にしたものです。</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>部品</th><th>意味</th><th>この例では</th></tr></thead>
+  <tbody>
+    <tr><td>決めるもの<br>（決定変数）</td><td>計算で答えを出すもの</td><td>4つの設備の大きさと、時刻ごとの発電・充電・放電の量</td></tr>
+    <tr><td>小さくするもの<br>（目的関数）</td><td>よい・悪いを決めるものさし</td><td>1日の費用 ＝ 設備費 ＋ 燃料費 ＋ CO₂ の費用</td></tr>
+    <tr><td>守ること<br>（制約条件）</td><td>破ってはいけない条件</td><td>どの時刻も、需要をまかなう。設備の大きさを超えて動かせない。太陽光は日が出ている分だけ。蓄電池は、ためた分しか出せない</td></tr>
+  </tbody>
+</table></div>
+<p>決めるものが小数もとれ、目的関数と制約条件がどれも「決めるもの × 決まった数」の足し算（1次式）で書けるとき、<b>線形計画法</b>（LP）で解けます。<b>条件を守る案が無数にあっても、その中で費用が一番小さい案</b>を、1つずつ試さずに求められます。「何台」「建てるか建てないか」のように整数で決めるときは、<b>整数計画法</b>という別の解き方になります。</p>
+<ul>
+  <li><b>答えは、なめらかに変わるとは限りません。</b>ガスの燃料費を1円ずつ上げると、あるところでガスが石炭に置きかわり、蓄電池も入ります。</li>
+  <li><b>乱数は使っていません。</b>同じ設定なら、何度計算しても同じ費用になります。</li>
+  <li><b>「一番よい」は、決めたものさしの中での話です。</b>ここでは停電のしにくさや、地域の意見は入っていません。</li>
+</ul>
+<details><summary>仮の数値と、省いたことの一覧</summary>
+  <div class="tablewrap"><table class="num">
+    <thead><tr><th>電源</th><th>設備費（円／kW・日）</th><th>燃料費（円/kWh）</th><th>CO₂（kg/kWh）</th></tr></thead>
+    <tbody><tr><td>石炭</td><td>70</td><td>5</td><td>0.85</td></tr><tr><td>ガス</td><td>35</td><td>10（つまみ）</td><td>0.40</td></tr><tr><td>太陽光</td><td>45（つまみ）</td><td>0</td><td>0</td></tr><tr><td>蓄電池（4時間分）</td><td>70（つまみ）</td><td>—</td><td>—</td></tr></tbody>
+  </table></div>
+  <p>需要は54〜100 MW（夕方を増やす前）。太陽光は6〜18時に山の形で発電し、一番多いときで設備の8割弱です。蓄電池は、ためた電気の85%を取り出せます。1日の終わりには、始まりと同じ量をためた状態に戻します。</p>
+  <p><b>省いたこと</b>：くもりの日や季節の違い、故障に備えた余裕、送電線、すでにある設備、火力の出力を急に変えられないこと。<b>晴れた1日だけの計算なので、太陽光に有利です。</b>実際の研究では、1年分や代表的な何日分かのデータを使います。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s4">4. 偶然を入れる：モンテカルロ</h2>
+<p>3節では、ガスの燃料費を1つの値に決めて計算しました。しかし、設備を建てるときに、将来の燃料費は分かりません。そこで、<b>同じモデルのまま、燃料費だけを乱数で何通りも変えて</b>、費用がどのくらいの幅になるかを見ます。これが<b>モンテカルロ</b>です。</p>
+<p>くらべるのは、先に決めておいた2つの案です。燃料費が分かった後は、その設備の中で一番安い動かし方を、毎回計算し直します。</p>
+<ul>
+  <li><b>案A</b>：燃料費10円と考えて、一番安くなる案（ガスが多め）</li>
+  <li><b>案B</b>：燃料費13円と考えて、一番安くなる案（ガスはほとんどなく、石炭と、太陽光・蓄電池が多め）</li>
+</ul>
+<div class="fig">
+  <div class="steps"><span class="lab">設備の案</span><button type="button" data-mp="A">案A</button><button type="button" data-mp="B">案B</button></div>
+  <div class="steps"><span class="lab">回数</span><button type="button" data-mn="1">1回</button><button type="button" data-mn="10">10回</button><button type="button" data-mn="100">100回</button><button type="button" data-mn="1000">1,000回</button><button type="button" id="r3">引き直す</button></div>
+  <svg id="f3" viewBox="0 0 620 244" role="img" aria-label="燃料費を何通りも変えたときの、1日の費用の分布"></svg>
+  <div class="legend"><span style="--c:#D55E00">平均（実線）</span><span style="--c:#1f2328">燃料費を10円と決めて計算した値（点線）</span></div>
+  <div class="readout"><span>10円と決めたとき：<b id="m1"></b></span><span>平均：<b id="m2"></b></span><span>真ん中の90%が入る範囲：<b id="m3"></b></span></div>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+<p class="note">燃料費は、真ん中が10円で、約3分の2が7.4〜13.5円に入る分布（対数正規分布）から引いています。この分布も仮に決めたものです。1,800万円より下と2,900万円より上の分は、両端の棒に入れています。燃料費の平均は、真ん中の値（10円）より少し高い約10.5円です。</p>
+<ul>
+  <li><b>平均でくらべるなら案A、費用が高くなる側（上から5%の所など）でくらべるなら案B。</b>1,000回で見ると、案Aは平均が安い代わりに、費用の幅がずっと大きくなります。どちらを選ぶかは、何を重く見るかで決まります。</li>
+  <li><b>回数を増やしても、幅は0にはなりません。</b>回数を増やすと正確になるのは、平均や幅の「見積もり」です。燃料費が変わることによる幅そのものは残ります。</li>
+  <li><b>結果は、仮に決めた分布で変わります。</b>燃料費の変わり方を大きくすれば、幅も大きくなります。分布の根拠（過去の価格など）を書く必要があります。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s5">5. 個々の動きから全体を見る：エージェントベース</h2>
+<p>3節と4節は、町全体を式で表しました。今度は、<b>1軒ずつの家にルールを与え</b>、全体がどうなるかを見ます。20×20の400軒のうち、最初に16軒が太陽光パネルを付けています。ほかの家は毎月、次の確率で付けます（<b>作った仮のルール</b>）。</p>
+<div class="eq">付ける確率 ＝ 近所の影響の強さ × まわりの家（最大8軒）のうち、付けている割合</div>
+<div class="fig">
+  <div class="steps"><span class="lab">最初の16軒</span><button type="button" data-ap="s">町に散らす</button><button type="button" data-ap="c">1か所に固める</button></div>
+  <div class="slider"><label for="iQ">近所の影響の強さ：<b id="vQ"></b></label><br><input type="range" id="iQ" min="0" max="40" step="5" value="15"></div>
+  <div class="slider"><label for="iT">時間を進める：<b id="vT"></b></label><br><input type="range" id="iT" min="0" max="60" step="1" value="0"></div>
+  <div class="steps" style="margin-top:8px"><button type="button" id="r4">別の乱数で1回</button><button type="button" id="g4">200回くり返す</button></div>
+  <div class="twofig">
+    <div><svg id="f4" viewBox="0 0 300 300" role="img" aria-label="400軒の家のうち、太陽光パネルを付けた家"></svg></div>
+    <div><svg id="f5" viewBox="0 0 304 300" role="img" aria-label="月ごとの、太陽光パネルを付けた軒数"></svg></div>
+  </div>
+  <div class="legend"><span style="--c:#D55E00">最初から付けている家</span><span style="--c:#E69F00">後から付けた家と、この1回の線</span><span style="--c:#0072B2">200回の平均と、真ん中の90%の範囲</span></div>
+  <div class="readout"><span>この1回で付けた軒数：<b id="a1"></b></span><span>200回の平均（範囲）：<b id="a2"></b></span></div>
+  <div class="explain" id="e4" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>最初の軒数は同じ16軒でも、置き方で広まり方が変わります。</b>近所の影響があるとき、このモデルでは、平均すると散らした方が速く広まります。散らすと、まわりに「まだ付けていない家」がたくさんあるからです。全体の軒数だけを式で追うモデルでは、この違いは見えません。</li>
+  <li><b>1回ごとに結果が違います。</b>だから、1回だけ動かして結論を出さず、何度もくり返して平均と幅を見ます。これは4節のモンテカルロと同じ考え方です。</li>
+  <li><b>「散らすと速い」は、このルールから出た結果です。</b>「まわりの3軒以上が付けたら付ける」のようなルールにすると、固めた方が広まる場合もあります。ルールの根拠と、ルールを変えたときの結果が大事になります。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s6">6. どの手法を選ぶか</h2>
+<p><b>手法から選ばず、知りたいことから選びます。</b></p>
+<div class="tablewrap"><table class="wide2 pick">
+  <thead><tr><th>知りたいこと</th><th>向いている手法</th><th>用意するもの</th></tr></thead>
+  <tbody>
+    <tr><td>限られた予算や設備の中で、一番よい配分・組み合わせ</td><td>線形計画法などの最適化</td><td>小さく（大きく）したいもの、守る条件、費用や能力の数値</td></tr>
+    <tr><td>全体の量が、時間とともにどう変わるか</td><td>微分方程式、システムダイナミクス</td><td>増える・減るしくみの式と、その速さ</td></tr>
+    <tr><td>待ち時間や混み具合、窓口の数</td><td>離散事象シミュレーション</td><td>到着の間隔と、処理にかかる時間の分布</td></tr>
+    <tr><td>人の判断や場所の違いが、全体にどう表れるか</td><td>エージェントベース</td><td>一人ひとりのルールと、その根拠</td></tr>
+    <tr><td>入れる値がはっきりしないとき、結果がどのくらいの幅になるか</td><td>上の手法 × モンテカルロ</td><td>はっきりしない値の分布と、その根拠</td></tr>
+    <tr><td>統計の方法が、件数の少ないデータでもうまく働くか</td><td>答えの分かっている仮想データを作る、モンテカルロ実験</td><td>データの作り方と、正しい答え</td></tr>
+    <tr><td>実際に起きたことの、原因や効果</td><td>くらべ方をよく考えた、実際のデータの分析（<a href="../回帰分析の基本/index.html">回帰分析</a>、<a href="../差の差法/index.html">差の差法</a>など）</td><td>観察や調査のデータ</td></tr>
+  </tbody>
+</table></div>
+<p><b>簡単な手法で答えられるなら、簡単な方を選びます。</b>複雑なモデルほど、決める値とルールが増え、根拠を示すのも誤りを見つけるのも難しくなります。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 共通の進め方</h2>
+<ol>
+  <li><b>問いを決める。</b>何と何をくらべ、どの数値で判断するかを、1文で書きます。</li>
+  <li><b>仮定を書き出す。</b>何を入れ、何を省くか。なぜ省いてよいかも書きます。</li>
+  <li><b>モデルを作る。</b>式やルールと、入れる値を決めます。値には、出典か根拠を付けます。</li>
+  <li><b>作ったとおりに動くかを確かめる（検証）。</b>答えの分かる簡単な条件で計算し、合うかを見ます。</li>
+  <li><b>現実と合うかを確かめる（妥当性の確認）。</b>実際のデータや先行研究の値と、モデルの結果をくらべます。</li>
+  <li><b>計算する。</b>変える条件、範囲、くり返しの回数を、結果を見る前に決めておきます。</li>
+  <li><b>仮定を変えて、結論が変わるかを見る（感度分析）。</b>結論を左右する仮定がどれかが分かります（<a href="../頑健性の確認/index.html">頑健性の確認</a>）。</li>
+</ol>
+<details><summary>4の例：3節のモデルを、手計算で確かめる</summary>
+  <p>3節の図を最初の設定に戻してから、「CO₂ を出すことの費用」だけを0円にすると、太陽光と蓄電池は入らず、石炭とガスだけになります。この場合は、手でも答えが出せます。</p>
+  <ul>
+    <li>石炭は、ガスより設備費が1日 70 − 35 ＝ 35円高く、燃料費が1kWh あたり 10 − 5 ＝ 5円安い。</li>
+    <li>だから、1日に 35 ÷ 5 ＝ <b>7時間より長く使う設備は石炭、短い設備はガス</b>の方が安い。</li>
+    <li>需要が92 MW を超えるのは5時間だけです。90 MW を超えるのは10時間あります。だから、92 MW までを石炭、残りの8 MW をガスにするのが一番安い。</li>
+  </ul>
+  <p>図の答えも、石炭 92 MW、ガス 8 MW になります。このように、<b>答えの分かる条件で合うことを確かめてから</b>、答えの分からない条件に進みます。</p>
+</details>
+<p>感度分析とモンテカルロは、目的が少し違います。<b>感度分析</b>は「どの値が結論を左右するか」を調べます。<b>モンテカルロ</b>は、値がどのくらい変わりそうか（分布）まで決めて、「結果がどのくらいの幅になるか」を調べます。後の方を<b>不確実性分析</b>と呼ぶこともあります。モンテカルロは計算のやり方なので、感度分析に使うこともあります。</p>
+</section>
+
+<section>
+<h2 id="s8">8. くらべるときの注意</h2>
+<h3>くらべたいもの以外は、そろえる</h3>
+<p>2つの案をくらべるときに、案のほかに需要や期間まで違っていると、差がどちらから来たのか分かりません。<b>変えるのは、くらべたいところだけ</b>にします。いくつも変えるときは、1つずつ変えた結果と、一緒に変えた結果の両方を見ます。組み合わさって初めて効くことがあるからです。</p>
+<h3>偶然を入れるなら、くり返して、乱数もそろえる</h3>
+<p>4節の案Aと、案Aに太陽光 15 MW と蓄電池 10 MW を足した<b>案C</b>をくらべます。下の図は、「決めた回数だけ燃料費を引いて、費用の平均の差を出す」実験を、200回行った結果です。</p>
+<div class="fig">
+  <div class="steps"><span class="lab">1つの実験での回数</span><button type="button" data-cn="10">10回</button><button type="button" data-cn="30">30回</button><button type="button" data-cn="100">100回</button><button type="button" data-cn="1000">1,000回</button></div>
+  <div class="steps"><span class="lab">乱数</span><button type="button" data-cm="i">案ごとに別の乱数</button><button type="button" data-cm="c">同じ乱数</button><button type="button" id="r6">実験をやり直す</button></div>
+  <svg id="f6" viewBox="0 0 620 244" role="img" aria-label="案Cと案Aの費用の差の見積もりの分布"></svg>
+  <div class="figcap">−150より下と150より上の分は、両端の棒に入れています</div>
+  <div class="legend"><span style="--c:#1f2328">本当の差（実線）</span><span style="--c:#8c959f">差が0（点線）</span></div>
+  <div class="readout"><span>本当の差（仮に決めた分布での平均の差）：<b id="c1"></b></span><span>見積もりの真ん中の90%：<b id="c2"></b></span><span>200回のうち、逆の結論になった実験：<b id="c3"></b></span></div>
+  <div class="explain" id="e6" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>1回や少ない回数の結果で、どちらがよいかを決めない。</b>たまたまの燃料費の違いを、案の違いと取り違えます。</li>
+  <li><b>同じ乱数でくらべる（共通乱数法）。</b>「燃料費がこの値だった日」に、両方の案を当てはめます。同じ日に2つの案を試すのと同じなので、差がはっきり見えます。役立つのは、2つの案の結果が同じ向きに動くときです。逆向きに動くと、かえってぶれが大きくなります（Law, 2015）。</li>
+  <li><b>回数は、知りたい差から決めます。</b>1回ごとの計算が互いに独立なら、平均のぶれ（標準誤差）は「1回ごとの結果の標準偏差 ÷ √回数」です。同じ乱数で2つの案をくらべるときは、<b>1回ごとの「差」の標準偏差</b>を使います。ぶれを半分にするには、4倍の回数が要ります。差のぶれが、知りたい差より十分に小さくなる回数にします。</li>
+  <li><b>シミュレーションでは、意味のない小さな差でも、回数を増やすと「有意」になりやすくなります。</b>回数を自分で増やせるからです。<a href="../p値と統計的に有意/index.html">p値</a>で判断せず、差の大きさが現実に意味を持つかで判断します。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s9">9. 言えること・言えないこと</h2>
+<p><b>結果は、置いた仮定の中での答えです。</b>モデルに入れたことは、モデルから「分かったこと」にはなりません。</p>
+<div class="ng">シミュレーションの結果、太陽光パネルは近所の影響で広まることが明らかになった。これは先行研究とも整合する。</div>
+<div class="ok">近所の影響で付ける確率が上がると仮定したモデルでは、最初の16軒を散らして置いた場合の方が、固めて置いた場合より速く広まった。近所の影響があること自体は仮定であり、このモデルで確かめたものではない。</div>
+<p>5節のモデルには、「近所が付けると付けやすくなる」というルールを最初から入れています。だから「近所の影響で広まる」は、結果ではなく仮定です。</p>
+<div class="tablewrap"><table class="pick">
+  <thead><tr><th>言えること</th><th>言えないこと</th></tr></thead>
+  <tbody>
+    <tr><td>この仮定の下では、案Aの費用の平均は案Bより安い</td><td>現実でも、案Aの方が安くなる</td></tr>
+    <tr><td>ガスの燃料費が上がると、一番安い組み合わせが石炭や太陽光・蓄電池に移る（このモデルの中で）</td><td>燃料費が上がれば、電力会社はそう行動する</td></tr>
+    <tr><td>仮定を○○に変えても、案の順位は変わらなかった</td><td>どんな場合でも、この順位になる</td></tr>
+  </tbody>
+</table></div>
+<p>現実について言いたいときは、入れる値を実際のデータから決め、過去の出来事をモデルで再現できるかを確かめます。確かめられなければ、それを限界として書きます。再現できても、条件が大きく変わった将来にそのまま当てはまるとは限りません。</p>
+</section>
+
+<section>
+<h2 id="s10">10. 論文に書くこと</h2>
+<div class="tablewrap"><table class="pick">
+  <thead><tr><th>書くこと</th><th>中身</th></tr></thead>
+  <tbody>
+    <tr><td>モデル</td><td>式またはルール、何を省いたか。エージェントベースなら、ODD という決まった書き方があります（Grimm ほか, 2020）</td></tr>
+    <tr><td>入れた値と根拠</td><td>すべての値の一覧表と、出典。仮に決めた値は、仮に決めたと書く</td></tr>
+    <tr><td>変えた条件</td><td>何を、どの範囲で、どう組み合わせて変えたか。結果を見てから足した条件は、そう書く</td></tr>
+    <tr><td>くり返しの回数</td><td>回数と、その決め方。平均の標準誤差か、信頼区間</td></tr>
+    <tr><td>図の帯や棒の意味</td><td>1回ごとの結果の幅か、平均の確かさ（信頼区間）か。この2つは別のものです</td></tr>
+    <tr><td>乱数の種（シード）</td><td>値と、条件の間で同じ乱数を使ったか</td></tr>
+    <tr><td>ソフトと版</td><td>言語、ソルバー（最適化を解く部品）、使ったパッケージの名前と版。コードは付録か公開の場所に</td></tr>
+    <tr><td>確かめたこと</td><td>答えの分かる条件で合ったか。実際のデータや先行研究の値とくらべたか</td></tr>
+  </tbody>
+</table></div>
+<div class="ok">1日24時間の電力需給を線形計画問題として表し、設備費・燃料費・CO₂ 費用の合計を最小にする電源構成を求めた（式は付録A、入力値と出典は表1）。計算には Python ○ と scipy ○（HiGHS）を用いた。CO₂ 費用を0円とした場合の解が、手計算の結果と一致することを確かめた。次に、ガスの燃料費を対数正規分布（中央値10円/kWh、対数の標準偏差0.3。○年〜○年の価格から設定）から1,000回引き、各案の費用の平均と、5〜95パーセンタイルの範囲を求めた。案の比較には同じ乱数を用いた（シードは1）。</div>
+<p class="note">○には実際の値を入れます。行っていない確認は書きません。</p>
+</section>
+
+<section>
+<h2 id="s11">11. 分析ソフトでの書き方</h2>
+<h3>Python（scipy）：3節と4節のモデル</h3>
+<pre><code>import numpy as np
+from scipy.optimize import linprog
+
+demand = np.array([62,58,55,54,55,60,68,78,86,90,92,92,90,92,93,92,93,97,100,98,92,84,75,68.])
+h = np.arange(24)
+sun = np.where((h &gt;= 6) &amp; (h &lt; 18), 0.8 * np.sin(np.pi * (h - 5.5) / 12), 0)   # 設備1に対する発電の割合
+I, O = np.eye(24), np.zeros((24, 24))
+one, zero = np.ones((24, 1)), np.zeros((24, 1))
+prev = np.roll(I, -1, axis=1)                          # 1つ前の時刻を指す（0時の前は23時）
+
+# 決めるもの：設備［太陽光, ガス, 石炭, 蓄電池］、時刻ごとの［ガス, 石炭, 充電, 放電, たまっている量］
+A = np.block([
+    [-sun[:, None], zero, zero, zero, -I,  -I,  I,  -I, O],          # 需要をまかなう
+    [zero, -one, zero, zero,           I,   O,  O,   O, O],          # ガスは設備の大きさまで
+    [zero, zero, -one, zero,           O,   I,  O,   O, O],          # 石炭も同じ
+    [zero, zero, zero, -one,           O,   O,  I,   I, O],          # 充電と放電
+    [zero, zero, zero, -4 * one,       O,   O,  O,   O, I]])         # ためられるのは4時間分
+b = np.r_[-demand, np.zeros(24 * 4)]
+# 等しくする条件：たまっている量 ＝ 1つ前の量 ＋ 充電×0.85 − 放電
+Aeq = np.block([zero, zero, zero, zero, O, O, -0.85 * I, I, I - prev])
+
+def solve(gas, co2=6, cap=None):
+    c = np.r_[45, 35, 70, 70, np.full(24, gas + 0.4 * co2), np.full(24, 5 + 0.85 * co2), np.zeros(72)]
+    bounds = [(0, None)] * 4 if cap is None else [(k, k) for k in cap]   # cap を渡すと、設備は決めたまま
+    r = linprog(c, A_ub=A, b_ub=b, A_eq=Aeq, b_eq=np.zeros(24), bounds=bounds + [(0, None)] * 120, method="highs")
+    assert r.status == 0, r.message                    # 解けたことを必ず確かめる
+    return r.fun / 10, r.x[:4]                         # 費用（万円/日）と、設備（MW）
+
+cost, capA = solve(10)
+print(round(cost, 1), capA.round(1))                   # 3節の最初の設定
+_, capB = solve(13)
+rng = np.random.default_rng(1)                         # 乱数の種を決める
+gas = 10 * np.exp(0.3 * rng.standard_normal(1000))     # 中央値10円の対数正規分布
+for name, cap in [("案A", capA), ("案B", capB)]:        # 同じ燃料費で、両方の案を計算する
+    y = np.array([solve(g, cap=cap)[0] for g in gas])
+    print(name, y.mean().round(1), np.percentile(y, [5, 95]).round(1), "標準誤差", (y.std(ddof=1) / 1000 ** 0.5).round(1))</code></pre>
+<h3>Python（numpy）：5節のモデル</h3>
+<pre><code>import numpy as np
+
+def spread(seed, q=0.15, months=24, scatter=True, n=20):
+    rng = np.random.default_rng(seed)
+    on = np.zeros((n, n), bool)
+    if scatter:
+        on.flat[rng.choice(n * n, 16, replace=False)] = True    # 散らす
+    else:
+        on[8:12, 8:12] = True                                   # 固める
+    def around(a):                                              # まわり8軒の合計
+        p = np.pad(a.astype(float), 1)
+        return sum(p[1 + i:n + 1 + i, 1 + j:n + 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j)
+    size = around(np.ones((n, n)))                              # 端の家は、まわりが少ない
+    for _ in range(months):
+        on = on | (rng.random((n, n)) &lt; q * around(on) / size)  # 全員が同時に決める
+    return on.sum()
+
+for s in (True, False):
+    y = np.array([spread(k, scatter=s) for k in range(200)])
+    print("散らす" if s else "固める", y.mean(), np.percentile(y, [5, 95]))</code></pre>
+<p class="note">乱数の作り方が図とは違うので、モンテカルロとエージェントベースの値は、図と少し違います。線形計画法の答えは、図と同じになります。</p>
+<h3>よく使われるソフト</h3>
+<div class="tablewrap"><table class="pick">
+  <thead><tr><th>手法</th><th>Python</th><th>R・そのほか</th></tr></thead>
+  <tbody>
+    <tr><td>最適化</td><td>scipy、PuLP、Pyomo</td><td>R の lpSolve、ompr、Excel のソルバー、GAMS</td></tr>
+    <tr><td>微分方程式、システムダイナミクス</td><td>scipy の solve_ivp、PySD</td><td>R の deSolve、Vensim</td></tr>
+    <tr><td>離散事象シミュレーション</td><td>SimPy</td><td>R の simmer、Arena</td></tr>
+    <tr><td>エージェントベース</td><td>Mesa</td><td>NetLogo</td></tr>
+  </tbody>
+</table></div>
+</section>
+
+<section>
+<h2 id="s12">12. よくある質問</h2>
+<details><summary>シミュレーションの結果に、検定は要りますか？</summary>
+  <p>ふつうは要りません。平均に少しでも差があれば、回数を増やすほど p値は小さくなりやすく、差の大切さを表さないからです。平均の差と、その信頼区間（くり返しによるぶれ）を示し、差の大きさが実際に意味を持つかを述べてください。</p></details>
+<details><summary>くり返しは何回すればよいですか？</summary>
+  <p>決まった回数はありません。まず少なめ（たとえば50回）で1回ごとの結果の標準偏差を見て、「標準偏差 ÷ √回数」（案をくらべるなら、1回ごとの差の標準偏差を使う）が、知りたい差より十分に小さくなる回数を計算します。めったに起きない場合（上位1%など）を知りたいときは、平均を知りたいときよりずっと多くの回数が要ります。</p></details>
+<details><summary>入れる値の根拠になるデータがありません。</summary>
+  <p>仮に決めた値でも、モデルのしくみを調べる研究はできます。その場合は、仮の値であると書き、値を広めの範囲で変えても結論が同じかを示します。結論が変わるなら、「この値がどちら側かで結論が分かれる」こと自体が、大事な結果になります。</p></details>
+<details><summary>最適化で出た答えは、そのまま提案してよいですか？</summary>
+  <p>「この仮定とものさしの中での一番」として書きます。費用が一番安い案より1%高いだけで、中身がずいぶん違う案があることもあります。そうした案がないかも見ておくと、提案に厚みが出ます。</p></details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>13. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../はじめての頑健性の確認/index.html">はじめての頑健性の確認</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認（感度分析）</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+  <a href="../直交表/index.html">直交表（条件の組み合わせ方）</a>
+  <a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>
+  <a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>
+  <a href="../妥当性と標本の偏り/index.html">妥当性と標本の偏り</a>
+</p>
+<ul class="note">
+  <li>Hillier, F. S., &amp; Lieberman, G. J. (2021). <i>Introduction to Operations Research</i> (11th ed.). McGraw-Hill.（線形計画法など、最適化の教科書）</li>
+  <li>Law, A. M. (2015). <i>Simulation Modeling and Analysis</i> (5th ed.). McGraw-Hill.（シミュレーションの教科書。くり返しの回数、共通乱数法、検証と妥当性の確認）</li>
+  <li>Metropolis, N., &amp; Ulam, S. (1949). The Monte Carlo method. <i>Journal of the American Statistical Association</i>, 44(247), 335–341.（モンテカルロの初期の論文）</li>
+  <li>Bonabeau, E. (2002). Agent-based modeling: Methods and techniques for simulating human systems. <i>Proceedings of the National Academy of Sciences</i>, 99(suppl. 3), 7280–7287.（エージェントベースの考え方と使いどころ）</li>
+  <li>Grimm, V., et al. (2020). The ODD protocol for describing agent-based and other simulation models: A second update to improve clarity, replication, and structural realism. <i>Journal of Artificial Societies and Social Simulation</i>, 23(2), 7.（モデルの書き方。論文で引用するときは、著者19人の書き方を、使う書式で確かめる）</li>
+  <li>Lund, H., Arler, F., Østergaard, P. A., Hvelplund, F., Connolly, D., Mathiesen, B. V., &amp; Karnøe, P. (2017). Simulation versus optimisation: Theoretical positions in energy system modelling. <i>Energies</i>, 10(7), 840.（エネルギーの分野で、最適化型とシミュレーション型を区別した議論）</li>
+  <li>Pfenninger, S., Hawkes, A., &amp; Keirstead, J. (2014). Energy systems modeling for twenty-first century energy challenges. <i>Renewable and Sustainable Energy Reviews</i>, 33, 74–86.（エネルギーモデルの種類の整理）</li>
+</ul>
+</section>
+
+<section>
+<h2>14. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-21：作成。3つの問いで手法を選ぶ図、費用が最小の電源の組み合わせを解く図、燃料費を何通りも変える図、太陽光パネルの広まりの図、同じ乱数でくらべる図を入れた。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  // ---- 線形計画法（双対シンプレックス法）：費用 c・x を最小に、A x ≦ b、x ≧ 0、c ≧ 0 ----
+  function lpMin(A0, b0, c0) {
+    var m = A0.length, n = c0.length, i, j, A = A0.map(function (r) { return Float64Array.from(r); }), b = Float64Array.from(b0);
+    var c = Float64Array.from(c0, function (v, k) { return v + 1e-7 * (1 + k % 7); }), B = [], N = [];    // ごく小さな費用を足し、同点で止まるのを防ぐ
+    for (i = 0; i < m; i++) B.push(n + i); for (j = 0; j < n; j++) N.push(j);
+    for (var it = 0; it < 5000; it++) {
+      var r = -1, lo = -1e-9; for (i = 0; i < m; i++) if (b[i] < lo) { lo = b[i]; r = i; }
+      if (r < 0) break;
+      var s = -1, q = Infinity; for (j = 0; j < n; j++) if (A[r][j] < -1e-9) { var t = c[j] / -A[r][j]; if (t < q - 1e-13) { q = t; s = j; } }
+      if (s < 0) return null;                               // 条件を満たす答えがない
+      var R = A[r], p = R[s]; for (j = 0; j < n; j++) if (j !== s) R[j] /= p; b[r] /= p;
+      for (i = 0; i < m; i++) if (i !== r) { var f = A[i][s]; if (f) { var Q = A[i]; for (j = 0; j < n; j++) if (j !== s) Q[j] -= f * R[j]; b[i] -= f * b[r]; Q[s] = -f / p; } }
+      var g = c[s]; for (j = 0; j < n; j++) if (j !== s) c[j] -= g * R[j]; c[s] = -g / p; R[s] = 1 / p;
+      var u = B[r]; B[r] = N[s]; N[s] = u;
+    }
+    var x = new Array(n).fill(0); for (i = 0; i < m; i++) if (B[i] < n) x[B[i]] = Math.max(0, b[i]);
+    return { x: x, z: dot(x, c0), it: it };
+  }
+
+  // ---- 小さなエネルギー需給モデル（作った仮の数値） ----
+  // 設備費：1kW・1日あたりの円。燃料費：円/kWh。CO2：kg/kWh。需要：MW
+  var FIX = { s: 45, g: 35, c: 70, b: 70 }, COALF = 5, CO2G = 0.4, CO2C = 0.85, EFF = 0.85, HB = 4;
+  var DEM = [62, 58, 55, 54, 55, 60, 68, 78, 86, 90, 92, 92, 90, 92, 93, 92, 93, 97, 100, 98, 92, 84, 75, 68];
+  var SUN = []; for (var h0 = 0; h0 < 24; h0++) SUN.push(h0 >= 6 && h0 < 18 ? 0.8 * Math.sin(Math.PI * (h0 - 5.5) / 12) : 0);
+  // 変数の並び：設備 S,G,C,B、その後に時刻ごとの ガス,石炭,充電,放電,たまっている量
+  function energy(o, cap) {
+    var D = DEM.map(function (v, i) { return v * (i >= 17 && i < 22 ? 1 + (o.eve || 0) : 1); }), A = [], b = [], c = new Array(124).fill(0), t;
+    function v(k, t) { return 4 + 24 * k + t; }
+    function le(list, rhs) { var r = new Array(124).fill(0); list.forEach(function (q) { r[q[0]] += q[1]; }); A.push(r); b.push(rhs); }
+    c[0] = FIX.s * o.re; c[1] = FIX.g; c[2] = FIX.c; c[3] = FIX.b * o.re;
+    for (t = 0; t < 24; t++) {
+      c[v(0, t)] = o.gas + CO2G * o.co2; c[v(1, t)] = COALF + CO2C * o.co2;
+      le([[0, -SUN[t]], [v(0, t), -1], [v(1, t), -1], [v(2, t), 1], [v(3, t), -1]], -D[t]);          // 発電＋放電−充電 ≧ 需要
+      le([[v(0, t), 1], [1, -1]], 0); le([[v(1, t), 1], [2, -1]], 0);                                 // 設備の大きさまで
+      le([[v(2, t), 1], [v(3, t), 1], [3, -1]], 0); le([[v(4, t), 1], [3, -HB]], 0);
+      [1, -1].forEach(function (g) { le([[v(4, t), g], [v(4, (t + 23) % 24), -g], [v(2, t), -EFF * g], [v(3, t), g]], 0); });   // たまる量＝前の時刻＋充電×効率−放電（等式を2つの不等式で書く）
+    }
+    if (cap) cap.forEach(function (K, k) { le([[k, 1]], K + 1e-7); le([[k, -1]], -K + 1e-7); });       // 設備を決めた後の運転だけを選ぶ
+    var r = lpMin(A, b, c); if (!r) return null;
+    var X = r.x, w = { cap: X.slice(0, 4), gas: [], coal: [], ch: [], dis: [], soc: [], sun: [], waste: 0, D: D, it: r.it };
+    for (t = 0; t < 24; t++) {
+      w.gas.push(X[v(0, t)]); w.coal.push(X[v(1, t)]); w.ch.push(X[v(2, t)]); w.dis.push(X[v(3, t)]); w.soc.push(X[v(4, t)]);
+      var use = D[t] + X[v(2, t)] - X[v(0, t)] - X[v(1, t)] - X[v(3, t)]; w.sun.push(use); w.waste += SUN[t] * X[0] - use;
+    }
+    w.G = sum(w.gas); w.C = sum(w.coal); w.S = sum(w.sun); w.co2 = CO2G * w.G + CO2C * w.C;            // t/日
+    w.fix = c[0] * X[0] + c[1] * X[1] + c[2] * X[2] + c[3] * X[3];
+    w.cost = (w.fix + (o.gas + CO2G * o.co2) * w.G + (COALF + CO2C * o.co2) * w.C) / 10;                // 万円/日（円/kW・日×MW＝千円）
+    return w;
+  }
+  var STD = { eve: 0, gas: 10, co2: 6, re: 1 };
+
+  function num(v, d) { return v.toFixed(d || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function axisY(s, x1, x2, sy, ticks, unit) { ticks.forEach(function (v) { el(s, "line", { x1: x1, x2: x2, y1: sy(v), y2: sy(v), stroke: "#e5e8eb" }); el(s, "text", { x: x1 - 6, y: sy(v) + 5, "text-anchor": "end", "font-size": 14, fill: "#57606a" }, unit ? v + unit : v); }); }
+  function pathOf(p) { return "M" + p.map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join("L"); }
+  function step(hi) { var a = [1, 2, 5, 10, 20, 50, 100, 200, 500]; for (var i = 0; i < a.length; i++) if (hi / a[i] <= 5) return a[i]; return 1000; }
+
+  // ---- 図1：3つの問い ----
+  var Q = { a: "how", b: "eq", c: "no" };
+  var ANS = {
+    "how eq no": ["ode", "微分方程式・システムダイナミクスなど", "決まった式で、時間とともにどう変わるかを追います。同じ設定なら、何度計算しても同じ結果です。"],
+    "how eq yes": ["ode mc", "数式のモデル × モンテカルロ", "式に入れる値を乱数で何通りも変え、結果の幅を見ます。"],
+    "how ev no": ["des", "離散事象シミュレーション（時刻や処理時間を固定）", "到着の時刻や処理の時間が決まっているなら、1回の計算で流れを追えます。ふつうは、偶然を入れて使うことが多い手法です。"],
+    "how ev yes": ["des mc", "離散事象シミュレーション", "客の到着や処理の時間に偶然を入れ、待ち時間の平均や幅を見ます。くり返して幅を見るところは、モンテカルロの考え方です。"],
+    "how ag no": ["abm", "エージェントベース（ルールに偶然がない場合）", "全員が決まったルールだけで動くモデルも作れます。ふつうは、判断や動きに偶然を入れて使います。"],
+    "how ag yes": ["abm mc", "エージェントベース", "一人ひとりのルールに偶然を入れ、何度もくり返して、全体の動きと幅を見ます。"],
+    "best eq no": ["lp", "線形計画法などの最適化", "守る条件と、小さく（大きく）したいものを式で書き、一番よい案を計算で求めます。"],
+    "best eq yes": ["lp mc", "最適化 × モンテカルロ（確率計画法など）", "2つの使い方があります。1つは、先に決めた案について、燃料費などを何通りも変えて費用の幅を調べること（4節）。もう1つは、値が変わることを初めから式に入れて、案そのものを選ぶこと（確率計画法）です。"],
+    "best ev no": ["lp des", "日程や順番の最適化（スケジューリング）", "作業の順番の組み合わせから、一番早く終わる順番などを探します。"],
+    "best ev yes": ["des mc", "離散事象シミュレーション × 案の比較", "窓口の数などを変えて何度も動かし、試した案の中でよいものを探します（シミュレーション最適化）。"],
+    "best ag no": ["abm", "エージェントベース × 案の比較", "案ごとにモデルを動かして比べます。分かるのは、試した案の中で一番よいものです。"],
+    "best ag yes": ["abm mc", "エージェントベース × 案の比較", "案ごとに何度もくり返して比べます。分かるのは、試した案の中で一番よいもので、差が偶然のぶれより大きいかも確かめます。"]
+  };
+  function drawQ() {
+    press("data-qa", Q.a); press("data-qb", Q.b); press("data-qc", Q.c); var r = ANS[Q.a + " " + Q.b + " " + Q.c], on = r[0].split(" ");
+    $("qn").textContent = r[1]; $("qt").textContent = r[2];
+    Array.prototype.forEach.call(document.querySelectorAll("[data-row]"), function (x) { x.className = on.indexOf(x.getAttribute("data-row")) >= 0 ? "hit" : ""; });
+  }
+  onAll("data-qa", function (v) { Q.a = v; drawQ(); }); onAll("data-qb", function (v) { Q.b = v; drawQ(); }); onAll("data-qc", function (v) { Q.c = v; drawQ(); });
+
+  // ---- 図2：費用が一番小さい組み合わせ ----
+  var COL = { coal: "#8c959f", gas: "#0072B2", sun: "#E69F00", dis: "#009E73" }, W0 = energy(STD);
+  function opt() { return { eve: +$("iE").value / 100, gas: +$("iG").value, co2: +$("iC").value, re: +$("iR").value / 100 }; }
+  function drawE() {
+    var o = opt(), w = energy(o), s = $("f2"), t; clear(s);
+    $("vE").textContent = "+" + $("iE").value + "%"; $("vG").textContent = o.gas + " 円/kWh"; $("vC").textContent = num(o.co2 * 1000) + " 円/トン"; $("vR").textContent = $("iR").value + "%";
+    var hi = Math.max.apply(null, w.D.map(function (d, i) { return d + w.ch[i]; })) * 1.05, st = step(hi), tk = []; for (t = 0; t <= hi; t += st) tk.push(t);
+    var sx = function (h) { return 46 + h * 23.2; }, sy = function (v) { return 226 - v / hi * 205; }; axisY(s, 46, 603, sy, tk);
+    for (t = 0; t < 24; t++) { var y = 0; [["coal", w.coal[t]], ["gas", w.gas[t]], ["sun", w.sun[t]], ["dis", w.dis[t]]].forEach(function (q) { if (q[1] > 0.05) { el(s, "rect", { x: sx(t) + 1, y: sy(y + q[1]), width: 21.2, height: sy(y) - sy(y + q[1]), fill: COL[q[0]] }); y += q[1]; } }); }
+    var P = []; w.D.forEach(function (d, i) { P.push([sx(i), sy(d)], [sx(i + 1), sy(d)]); }); el(s, "path", { d: pathOf(P), fill: "none", stroke: "#1f2328", "stroke-width": 2.5 });
+    [0, 6, 12, 18, 24].forEach(function (h) { el(s, "text", { x: sx(h), y: 244, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, h + "時"); });
+    ["kS", "kG", "kC", "kB"].forEach(function (k, i) { $(k).textContent = num(w.cap[i]) + " MW"; });
+    $("kY").textContent = num(w.cost) + " 万円"; $("kO").textContent = num(w.co2) + " トン";
+    var T = w.S + w.G + w.C, sh = function (v) { return (v / T * 100).toFixed(0) + "%"; };
+    var m = "発電した電気の内訳は、石炭 " + sh(w.C) + "、ガス " + sh(w.G) + "、太陽光 " + sh(w.S) + " です。";
+    if (w.cap[3] > 0.5) m += "昼に太陽光などの電気を蓄電池にため、ほかの時間に使うのが、一番安い案に入りました。"; else m += "この設定では、蓄電池は設備費に見合わず、入りません。";
+    if (w.cap[0] < 0.5) m += "太陽光も入りません。";
+    if (w.waste > 0.5) m += "太陽光の一部（" + num(w.waste) + " MWh）は、使いきれずに止めます。";
+    var d = w.cost - W0.cost; m += (o.eve === 0 && o.gas === 10 && o.co2 === 6 && o.re === 1) ? "（最初の設定です）" : Math.abs(d) < 0.5 ? "費用は、最初の設定とほとんど同じです。" : "費用は、最初の設定より " + num(Math.abs(d)) + " 万円" + (d > 0 ? "高く" : "安く") + "なりました。";
+    $("e2").textContent = m;
+  }
+  ["iE", "iG", "iC", "iR"].forEach(function (i) { $(i).addEventListener("input", drawE); });
+  $("r2").addEventListener("click", function () { $("iE").value = 0; $("iG").value = 10; $("iC").value = 6; $("iR").value = 100; drawE(); });
+
+  // ---- 設備を決めた後、ガスの燃料費が p 円のときの1日の費用（運転は毎回選び直す） ----
+  function curve(cap) {                                   // 費用は p の折れ線になるので、折れ目だけを求めておく
+    var L = []; function at(p) { var w = energy({ eve: 0, gas: p, co2: STD.co2, re: 1 }, cap), l = { k: w.G / 10, a: w.cost - w.G / 10 * p }; L.push(l); return l; }
+    function rec(p, l, q, r, dep) { if (dep > 12 || Math.abs(l.k - r.k) < 1e-3) return; var x = (r.a - l.a) / (l.k - r.k); if (x <= p + 1e-4 || x >= q - 1e-4) return; var m = at(x); if (Math.abs(m.a + m.k * x - l.a - l.k * x) < 1e-3) return; rec(p, l, x, m, dep + 1); rec(x, m, q, r, dep + 1); }
+    rec(0.5, at(0.5), 60, at(60), 0);
+    return function (p) { var b = Infinity; for (var i = 0; i < L.length; i++) b = Math.min(b, L[i].a + L[i].k * p); return b; };
+  }
+  var PA = W0.cap, PB = energy({ eve: 0, gas: 13, co2: STD.co2, re: 1 }).cap, PC = [PA[0] + 15, PA[1], PA[2], PA[3] + 10];
+  var fA = curve(PA), fB = curve(PB), fC = curve(PC), SIG = 0.3;
+  function price(r) { return 10 * Math.exp(SIG * randn(r)); }                // 真ん中が10円の対数正規分布
+
+  // ---- 図3：モンテカルロ ----
+  var mcN = 1, mcS = 1, mcP = "A";
+  function quant(a, q) { var b = a.slice().sort(function (x, y) { return x - y; }), h = (b.length - 1) * q, i = Math.floor(h); return b[i] + (h - i) * ((b[i + 1] === undefined ? b[i] : b[i + 1]) - b[i]); }
+  function draws(n, seed) { var r = rng(seed * 7919), a = []; for (var i = 0; i < n; i++) a.push(price(r)); return a; }
+  function avg(a) { return sum(a) / a.length; }
+  function histo(s, v, lo, hi, wd, col, marks, lab) {
+    clear(s); var K = Math.round((hi - lo) / wd), c = new Array(K).fill(0); v.forEach(function (x) { var k = Math.floor((x - lo) / wd); c[Math.max(0, Math.min(K - 1, k))]++; });
+    var mx = Math.max.apply(null, c), st = step(mx * 1.15), tk = [], i, sx = function (x) { return 50 + (x - lo) / (hi - lo) * 550; }, sy = function (n) { return 196 - n / (mx * 1.15) * 165; }; for (i = 0; i <= mx * 1.15; i += st) tk.push(i); axisY(s, 50, 600, sy, tk);
+    c.forEach(function (n, k) { if (n) el(s, "rect", { x: sx(lo + k * wd) + 0.5, y: sy(n), width: 550 / K - 1, height: 196 - sy(n), fill: col }); });
+    marks.forEach(function (m) { el(s, "line", { x1: sx(m[0]), x2: sx(m[0]), y1: 24, y2: 196, stroke: m[1], "stroke-width": 2.5, "stroke-dasharray": m[2] || "none" }); });
+    for (i = 0; i <= 5; i++) { var x = lo + (hi - lo) * i / 5; el(s, "text", { x: sx(x), y: 215, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, mi(x, 0)); }
+    el(s, "text", { x: 325, y: 236, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, lab);
+  }
+  function drawM() {
+    press("data-mn", mcN); press("data-mp", mcP); var f = mcP === "A" ? fA : fB, v = draws(mcN, mcS).map(f), m = avg(v), l = quant(v, 0.05), u = quant(v, 0.95), one = f(10);
+    histo($("f3"), v, 1800, 2900, 25, mcP === "A" ? "#0072B2" : "#009E73", [[one, "#1f2328", "5 4"], [m, "#D55E00"]], "1日の費用（万円）");
+    $("m1").textContent = num(one) + " 万円"; $("m2").textContent = num(m) + " 万円"; $("m3").textContent = mcN < 100 ? "—（回数が足りない）" : num(l) + "〜" + num(u) + " 万円";
+    $("e3").textContent = mcP === "A" && mcN === 1 ? "1回だけでは、たまたま出た1つの答えです。「引き直す」を何度か押すと、値が大きく動きます。" : mcP === "A" && mcN === 10 ? "10回では、平均もまだ引き直すたびに動きます。" :
+      mcP === "A" ? "案Aは、ガスが高い日に費用が大きくふくらみます。1つの値で計算しただけでは、この幅は見えません。" : "案Bは、ガスの設備がほとんどないので、燃料費が変わっても費用はほぼ同じです。案Aと切り替えて、平均と幅の両方を見くらべてください。";
+  }
+  onAll("data-mn", function (v) { mcN = +v; drawM(); }); onAll("data-mp", function (v) { mcP = v; drawM(); }); $("r3").addEventListener("click", function () { mcS++; drawM(); });
+
+  // ---- 図4：太陽光パネルの広まり（エージェントベース） ----
+  var NG = 20, T4 = 60, abS = 1, abQ = 15, abP = "s", abT = 0, NB = [];
+  (function () { for (var i = 0; i < NG * NG; i++) { var x = i % NG, y = (i - x) / NG, a = []; for (var dy = -1; dy < 2; dy++) for (var dx = -1; dx < 2; dx++) if ((dx || dy) && x + dx >= 0 && x + dx < NG && y + dy >= 0 && y + dy < NG) a.push((y + dy) * NG + x + dx); NB.push(a); } })();
+  function runAB(seed, q, place) {                        // 返すもの：各家が付けた月（付けなければ 999）と、月ごとの軒数
+    var r = rng(seed * 104729 + 11), at = new Array(NG * NG).fill(999), k = 0, i, t, C = [16];
+    if (place === "s") while (k < 16) { i = Math.floor(r() * NG * NG); if (at[i] === 999) { at[i] = 0; k++; } } else for (i = 0; i < 16; i++) at[(8 + (i >> 2)) * NG + 8 + i % 4] = 0;
+    for (t = 1; t <= T4; t++) { var add = []; for (i = 0; i < at.length; i++) if (at[i] === 999) { var n = 0; NB[i].forEach(function (j) { if (at[j] < t) n++; }); if (r() < q * n / NB[i].length) add.push(i); } add.forEach(function (j) { at[j] = t; }); C.push(C[t - 1] + add.length); }
+    return { at: at, C: C };
+  }
+  var MANY = null;
+  function drawA() {
+    press("data-ap", abP); $("vQ").textContent = abQ + "%"; $("vT").textContent = abT + " か月目"; var R = runAB(abS, abQ / 100, abP), s = $("f4"), i; clear(s);
+    R.at.forEach(function (a, i) { var x = i % NG, y = (i - x) / NG; el(s, "rect", { x: 4 + x * 14.6, y: 4 + y * 14.6, width: 13, height: 13, rx: 2, fill: a === 0 ? "#D55E00" : a <= abT ? "#E69F00" : "#dfe3e8" }); });
+    s = $("f5"); clear(s); var sx = function (t) { return 44 + t * 4.2; }, sy = function (v) { return 254 - v / 400 * 240; }; axisY(s, 44, 296, sy, [0, 100, 200, 300, 400]);
+    [0, 12, 24, 36, 48, 60].forEach(function (t) { el(s, "text", { x: sx(t), y: 273, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, t); }); el(s, "text", { x: 170, y: 293, "text-anchor": "middle", "font-size": 13, fill: "#1f2328" }, "月と、付けた軒数（400軒のうち）");
+    if (MANY) { var up = MANY.map(function (q, t) { return [sx(t), sy(q[2])]; }), dn = MANY.map(function (q, t) { return [sx(t), sy(q[0])]; }).reverse(); el(s, "path", { d: pathOf(up.concat(dn)) + "Z", fill: "#0072B2", "fill-opacity": 0.22 }); el(s, "path", { d: pathOf(MANY.map(function (q, t) { return [sx(t), sy(q[1])]; })), fill: "none", stroke: "#0072B2", "stroke-width": 2.5 }); }
+    el(s, "path", { d: pathOf(R.C.slice(0, abT + 1).map(function (v, t) { return [sx(t), sy(v)]; })), fill: "none", stroke: "#E69F00", "stroke-width": 3 });
+    el(s, "circle", { cx: sx(abT), cy: sy(R.C[abT]), r: 4.5, fill: "#E69F00" });
+    $("a1").textContent = R.C[abT] + " 軒"; $("a2").textContent = MANY ? MANY[abT][1].toFixed(0) + " 軒（" + MANY[abT][0].toFixed(0) + "〜" + MANY[abT][2].toFixed(0) + "）" : "—（まだ計算していません）";
+    $("e4").textContent = abQ === 0 ? "近所の影響がないと、だれも新しく付けません。広まりは、近所の影響というルールから生まれています。" : MANY ? "青い帯は、月ごとに、200回のうち真ん中の90%が入る範囲です。" + (abP === "s" ? "散らす場所も、毎回引き直しています。" : "") + "最初の16軒の置き方だけを変えて、もう一度くらべてください。" : "だれも「全体でこう広まれ」と決めていないのに、ルールから全体の曲線が生まれます。月を進めてみてください。";
+  }
+  function manyAB(q, place) { var a = [], out = [], t; for (var i = 1; i <= 200; i++) a.push(runAB(i + 5000, q, place).C); for (t = 0; t <= T4; t++) { var v = a.map(function (c) { return c[t]; }); out.push([quant(v, 0.05), avg(v), quant(v, 0.95)]); } return out; }
+  $("iQ").addEventListener("input", function () { abQ = +$("iQ").value; MANY = null; drawA(); }); $("iT").addEventListener("input", function () { abT = +$("iT").value; drawA(); });
+  onAll("data-ap", function (v) { abP = v; MANY = null; drawA(); }); $("r4").addEventListener("click", function () { abS++; drawA(); }); $("g4").addEventListener("click", function () { MANY = manyAB(abQ / 100, abP); if (abT === 0) { abT = 24; $("iT").value = 24; } drawA(); });
+
+  // ---- 図5：同じ乱数でくらべる ----
+  var cmN = 30, cmM = "i", cmS = 1, TRUE = (function () { var s = 0, k = 4000; for (var i = 0; i < k; i++) { var z = -6 + 12 * (i + 0.5) / k, p = 10 * Math.exp(SIG * z); s += (fC(p) - fA(p)) * Math.exp(-z * z / 2); } return s * 12 / k / Math.sqrt(2 * Math.PI); })();
+  function estim(n, mode, seed) { var out = []; for (var i = 0; i < 200; i++) { var a = draws(n, seed * 1000 + i), b = mode === "c" ? a : draws(n, seed * 1000 + i + 500); out.push(avg(b.map(fC)) - avg(a.map(fA))); } return out; }
+  function drawC() {
+    press("data-cn", cmN); press("data-cm", cmM); var v = estim(cmN, cmM, cmS), neg = v.filter(function (x) { return x * TRUE < 0; }).length;
+    histo($("f6"), v, -150, 150, 5, cmM === "c" ? "#009E73" : "#CC79A7", [[0, "#8c959f", "5 4"], [TRUE, "#1f2328"]], "案C − 案A の費用の差（万円。200回の実験の結果）");
+    $("c1").textContent = sg(TRUE, 1) + " 万円"; $("c2").textContent = sg(quant(v, 0.05), 1) + "〜" + sg(quant(v, 0.95), 1) + " 万円"; $("c3").textContent = neg + " 回";
+    $("e6").textContent = cmM === "i" ? (neg > 10 ? "案ごとに別の乱数を使うと、燃料費のくじ運の差が混ざり、" + neg + "回の実験で本当と逆の結論になりました。「同じ乱数」に切り替えてください。" : "回数を増やすと、別々の乱数でも、逆の結論は少なくなりました（" + neg + "回）。") : "同じ燃料費のくじで両方の案を計算すると、差だけがはっきり見えます。本当と逆の結論になったのは" + neg + "回です。";
+  }
+  onAll("data-cn", function (v) { cmN = +v; drawC(); }); onAll("data-cm", function (v) { cmM = v; drawC(); }); $("r6").addEventListener("click", function () { cmS++; drawC(); });
+
+  drawQ(); drawE(); drawM(); drawA(); drawC();
+})();
+</script>
+</body>
+</html>
