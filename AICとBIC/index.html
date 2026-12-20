@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIC と BIC：当てはまりのよさと、モデルの単純さの両方で選ぶ</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、モデルを選ぶ目安の AIC（赤池情報量規準）と BIC（ベイズ情報量規準）を説明する解説ページです。曲線を複雑にすると当てはまりはよくなり続けるのに AIC と BIC は途中から悪くなる様子、件数によって2つの選び方がどう変わるか、件数や対数変換が違うモデルを比べてはいけない理由を図で試せます。差の読み方、AICc、使い分け、論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>AIC と BIC：当てはまりのよさと、モデルの単純さの両方で選ぶ</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。計算のしかた、2つの違い、比べてよい条件、論文での書き方</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で見る：モデルを複雑にしていく</a></li>
+  <li><a href="#s3">計算のしかたと、差の読み方</a></li>
+  <li><a href="#s4">AIC と BIC の違い</a></li>
+  <li><a href="#s5">図で見る：比べてよい場合・いけない場合</a></li>
+  <li><a href="#s6">どの分析で使うか</a></li>
+  <li><a href="#s7">AIC・BIC では分からないこと</a></li>
+  <li><a href="#s8">論文での書き方</a></li>
+  <li><a href="#s9">分析ソフトでの書き方</a></li>
+  <li><a href="#s10">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>AIC</b>（赤池情報量規準）と<b>BIC</b>（ベイズ情報量規準）は、いくつかのモデルの候補から1つを選ぶときの目安です。<b>どちらも、小さいほどよい</b>と読みます。</p>
+  <p>モデルは、変数を増やすほど手元のデータによく合います。しかし、たまたまのばらつきにまで合わせると、新しいデータでは外れます。そこで、<b>当てはまりの悪さに、複雑さの「罰」を足して</b>比べます。</p>
+  <p>2つの違いは、罰の重さと目的です。<b>AIC は、新しいデータをよく予測するモデル</b>を選ぶための目安です。<b>BIC は、「どの候補も同じくらい有力」と考えて始め、データを見た後に、正しい確率が一番高くなるモデル</b>を選ぶための、近似的な目安です。件数が8件以上なら BIC の方が罰が重く、単純なモデルを選びやすくなります。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：モデルを複雑にしていく</h2>
+<p>ある家の30日分の、気温と電気の使用量です（<b>作った仮のデータ</b>）。寒い日と暑い日に使用量が増えます。気温の直線（1乗）から7乗まで、曲線を複雑にしてみてください。</p>
+<div class="fig">
+  <div class="steps"><span class="lab">何乗まで使うか</span><button type="button" class="k" data-dg="1">1</button><button type="button" class="k" data-dg="2">2</button><button type="button" class="k" data-dg="3">3</button><button type="button" class="k" data-dg="4">4</button><button type="button" class="k" data-dg="5">5</button><button type="button" class="k" data-dg="6">6</button><button type="button" class="k" data-dg="7">7</button></div>
+  <div class="steps"><button type="button" id="nx">別の30日で試す</button><span class="lab">いまは <b id="sq">1</b> 組目（全5組）</span></div>
+  <div class="twofig">
+    <svg id="f1" viewBox="0 0 440 235" role="img" aria-label="気温と電気の使用量の散布図と、当てはめた曲線"></svg>
+    <svg id="f2" viewBox="0 0 440 235" role="img" aria-label="曲線の複雑さごとの、マイナス2かける対数尤度、AIC、BIC の折れ線"></svg>
+  </div>
+  <div class="legend"><span style="--c:#8c959f">−2×対数尤度（点線。当てはまりの悪さ）</span><span style="--c:#0072B2">AIC（実線）</span><span style="--c:#CC79A7">BIC（破線）</span></div>
+  <div class="readout"><span>−2×対数尤度：<b id="a1"></b></span><span>パラメータの数：<b id="a2"></b></span><span>AIC：<b id="a3"></b></span><span>BIC：<b id="a4"></b></span></div>
+  <div class="readout"><span>手元の30日での誤差（RMSE）：<b id="a5"></b></span><span>新しい2,000日での予測の誤差（RMSE）：<b id="a6"></b></span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>灰色の点線は、下がり続けます。</b>当てはまりだけで選ぶと、いつも一番複雑なモデルになります。</li>
+  <li><b>AIC と BIC は、当てはまりの改善が罰より小さくなると、上がります。</b>1組目のデータでは、どちらも3乗から上がり始めます。</li>
+  <li><b>「別の30日で試す」を押すと、選ばれる曲線が変わることがあります。</b>AIC や BIC も手元のデータから計算するので、偶然に左右され、3組目のように一番複雑な曲線が選ばれることもあります。最小のモデルが「正解」だと決まったわけではありません。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s3">3. 計算のしかたと、差の読み方</h2>
+<div class="eq">AIC ＝ −2 × 対数尤度 ＋ 2 × <i>k</i></div>
+<div class="eq">BIC ＝ −2 × 対数尤度 ＋ log(<i>n</i>) × <i>k</i></div>
+<p><i>k</i> は推定したパラメータの数、<i>n</i> はデータの件数、log は自然対数です。<b>対数尤度</b>は、モデルがデータにどれくらい合っているかを表す量で、大きいほどよく合っています（<a href="../尤度と最尤法/index.html">尤度・最尤法</a>）。符号を逆にして2倍しているので、<b>前半は「当てはまりの悪さ」、後半は「複雑さの罰」</b>です。</p>
+<ul>
+  <li><b><i>k</i> には切片も入ります。</b>誤差が正規分布の重回帰では、誤差の分散も1つと数えるのが元の考え方です。数えないソフトもあります（<a href="#s9">9節</a>）。同じ数え方どうしなら、比べた結果は変わりません。</li>
+  <li><b>値そのものには、よい・悪いの基準がありません。</b>AIC が 500 でも −500 でも、それだけでは何も言えません。単位を円から千円に変えるだけで、値が変わることもあります。<b>見るのは、候補どうしの差</b>です。</li>
+</ul>
+<h3>差がどれくらいなら、違うと言えるか</h3>
+<p>一番小さい AIC との差を <b>ΔAIC</b>（デルタ AIC）と呼びます。よく使われる目安は次のとおりです（Burnham &amp; Anderson, 2004）。</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>ΔAIC</th><th>読み方</th></tr></thead>
+  <tbody>
+    <tr><td>0〜2</td><td>最小のモデルと同じように、こちらもデータから十分に支持されている。<b>最小の1つだけを「正しい」と書かない</b></td></tr>
+    <tr><td>4〜7</td><td>最小のモデルに比べて、支持はかなり弱い</td></tr>
+    <tr><td>10より大きい</td><td>候補として残す理由は、ほとんどない</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">この目安は AIC（と AICc）の差についてのものです。<b>BIC の差には、そのまま当てはめません。</b>検定のような、はっきりした境目ではありません。2〜4や7〜10は、その間と考えます。候補の数が多いときや、件数が少ないときは、この目安どおりにならないことがあります。</p>
+<details>
+  <summary>件数が少ないときの AICc</summary>
+  <p>件数に比べてパラメータが多いと、AIC の罰は軽すぎて、複雑なモデルを選びやすくなります。それを補ったものが <b>AICc</b> です。</p>
+  <div class="eq">AICc ＝ AIC ＋ 2<i>k</i>(<i>k</i> ＋ 1) ÷ (<i>n</i> − <i>k</i> − 1)</div>
+  <p>この <i>k</i> には、誤差の分散も数えます。<i>n</i> が <i>k</i> ＋ 1 より大きいときだけ計算できます（Hurvich &amp; Tsai, 1989）。候補の中で<b>一番大きい <i>k</i></b> で <i>n</i> ÷ <i>k</i> を計算し、40より小さければ、<b>すべての候補を AICc で比べる</b>、という目安があります（Burnham &amp; Anderson, 2004）。この式は、誤差が正規分布の線形回帰をもとに導かれたものです。ほかのモデルでも近似として使われます。件数が多ければ、AIC とほぼ同じ値になります。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s4">4. AIC と BIC の違い</h2>
+<p>式の違いは、パラメータ1つあたりの罰だけです。AIC は<b>いつも2</b>、BIC は<b>log(<i>n</i>)</b>で、件数が増えるほど重くなります。</p>
+<div class="tablewrap">
+<table class="num w7">
+  <thead><tr><th>件数 <i>n</i></th><th>AIC の罰</th><th>BIC の罰</th><th>AIC が、関係のない変数1つを入れる確率</th><th>BIC が入れる確率</th></tr></thead>
+  <tbody id="pt"></tbody>
+</table>
+</div>
+<p class="note">右の2列は、「変数を1つ入れたモデル」と「入れないモデル」の2つを比べるときの、件数が十分に多い場合の近似です。増えるパラメータが1つだけなら、AIC で選ぶことは、<b>尤度比検定の p値が約0.157より小さければ変数を入れる</b>ことに当たります。3つ以上に分かれる区分の変数のように、1つの変数でパラメータが2つ以上増えるときは、この数値になりません。5%の検定より、ゆるい基準です。</p>
+
+<h3>選ばれ方をくらべる</h3>
+<p>6つの変数を、決まった順に1つずつ足した、7つのモデル（変数0個〜6個）から選びます。<b>本当に関係があるのは、はじめの3つだけ</b>です。3つ目は、関係が弱い変数です。4つ目からは、関係がありません。この条件でデータを500回作り、AIC と BIC がどのモデルを選んだかを数えました。</p>
+<div class="fig">
+  <div class="steps"><span class="lab">1回の件数</span><button type="button" data-n2="50">50件</button><button type="button" data-n2="100">100件</button><button type="button" data-n2="300">300件</button><button type="button" data-n2="1000">1000件</button></div>
+  <svg id="f3" viewBox="0 0 460 130" role="img" aria-label="AIC と BIC が選んだモデルの割合の帯グラフ"></svg>
+  <div class="legend"><span style="--c:#E69F00">足りない（左）</span><span style="--c:#009E73">ちょうど3つ（中央）</span><span style="--c:#8c959f">余分に入れた（右）</span></div>
+  <div class="readout"><span>AIC（足りない／ちょうど／余分）：<b id="b1"></b></span><span>BIC：<b id="b2"></b></span></div>
+  <div class="readout"><span>新しいデータでの予測の誤差（RMSE）　AIC：<b id="b3"></b></span><span>BIC：<b id="b4"></b>（避けられないばらつきを1にしたので、1が下限）</span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th></th><th>AIC</th><th>BIC</th></tr></thead>
+  <tbody>
+    <tr><td>正式な名前</td><td>赤池情報量規準（Akaike, 1974）</td><td>ベイズ情報量規準（Schwarz, 1978）。SBC、SIC とも呼ぶ</td></tr>
+    <tr><td>答えたい問い</td><td>新しいデータの起こり方を、一番うまく言い当てるのはどれか（新しいデータに対する対数尤度で測る）</td><td>データを見た後に、正しい確率が一番高い候補はどれか</td></tr>
+    <tr><td>罰</td><td>2 × <i>k</i>。件数によらない</td><td>log(<i>n</i>) × <i>k</i>。件数が多いほど重い</td></tr>
+    <tr><td>選び方のくせ</td><td>弱い関係も拾う。余分な変数が入りやすい</td><td>単純なモデルを選ぶ。件数が少ないと、弱い関係を落としやすい</td></tr>
+    <tr><td>件数がとても多いとき</td><td>余分な変数を入れる割合が、0にはならない</td><td>候補の顔ぶれが決まっていて、その中に本当のモデルがあれば、通常の条件のもとで、それを選ぶ割合が100%に近づく</td></tr>
+    <tr><td>よく使う場面</td><td>予測、時系列の次数</td><td>グループの数を決める、単純で説明しやすいモデルがほしい</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>どちらを使うか</h3>
+<ul>
+  <li><b>目的で決めます。</b>新しいデータの予測が目的なら AIC（件数が少なければ AICc）、どの要素が要るかをしぼりたいなら BIC が、まず候補になります。その分野の先行研究がどちらを使っているかも確かめます。</li>
+  <li><b>計算する前に決めます。</b>結果を見てから、都合のよい方を選んではいけません。もう一方の値も表に並べると、読者が確かめられます。</li>
+  <li><b>2つが同じモデルを選べば、そう書きます。</b>違うモデルを選んだら、両方のモデルの結果を示し、<b>結論が変わるかどうか</b>を確かめます（<a href="../頑健性の確認/index.html">頑健性の確認</a>）。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s5">5. 図で見る：比べてよい場合・いけない場合</h2>
+<p>AIC と BIC は、<b>同じデータの、同じ結果の変数</b>に当てはめたモデルどうしでしか比べられません。ソフトは、比べてはいけない場合でも、何も言わずに値を出します。カフェの60日分の売上の<b>作った仮のデータ</b>で確かめてください。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-sc="0">件数が違う</button><button type="button" data-sc="1">件数をそろえた</button><button type="button" data-sc="2">売上を対数にした</button><button type="button" data-sc="3">対数の分を直した</button></div>
+  <div class="tablewrap"><table class="num tight">
+    <thead><tr><th>モデル</th><th>件数</th><th><i>k</i></th><th>AIC</th><th>BIC</th></tr></thead>
+    <tbody id="ct"></tbody>
+  </table></div>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>比べるもの</th><th>比べてよいか</th><th>どうするか</th></tr></thead>
+  <tbody>
+    <tr><td>説明変数の組が違う</td><td>よい。一方がもう一方を含んでいなくてもよい</td><td><b>同じ行（同じ日、同じ回答者）</b>を使っているかを確かめる。件数が同じでも、中身の行が違えば比べられない</td></tr>
+    <tr><td>欠損のせいで件数が違う</td><td><b>いけない</b></td><td>すべての候補で使う変数がそろった行だけにしてから、全部を計算し直す</td></tr>
+    <tr><td>結果の変数が、<i>y</i> と log(<i>y</i>)</td><td><b>そのままではいけない</b></td><td>log(<i>y</i>) の方の AIC・BIC に 2 × log(<i>y</i>) の合計 を足す（log は自然対数。<i>y</i> がすべて正の、連続の量のとき）。または、元の単位に戻した予測の誤差で比べる</td></tr>
+    <tr><td>説明変数だけを対数にした</td><td>よい</td><td>0以下の値が除かれて、件数が減っていないかを確かめる</td></tr>
+    <tr><td>分布が違う（ポアソン回帰と負の二項回帰など）</td><td>よい。同じデータで、どちらも回数の確率を計算するとき</td><td>対数尤度の定数の部分を省かない計算かを確かめる。違うソフトの値を混ぜない。<b>回数の分布（ポアソンなど）と、連続の量の分布（正規分布など）は、そのまま比べられない</b></td></tr>
+    <tr><td>ARIMA で、差をとる回数が違う</td><td><b>いけない</b></td><td>差の回数は、先にグラフと検定で決める。同じ回数の中で次数を選ぶ（<a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>）</td></tr>
+    <tr><td>ラグの長さが違う</td><td>そのままではいけない</td><td>ラグを増やすと、最初の行が欠けて件数が減る。一番長いラグに合わせて、期間をそろえる</td></tr>
+    <tr><td>固定効果（係数）が違う混合モデル</td><td>REML の値ではいけない</td><td>最尤法（ML）で推定し直して比べる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2 id="s6">6. どの分析で使うか</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>分析</th><th>AIC・BIC で選ぶもの</th></tr></thead>
+  <tbody>
+    <tr><td><a href="../回帰分析の基本/index.html">重回帰</a></td><td>説明変数の組、直線か曲線か</td></tr>
+    <tr><td><a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>、<a href="../順序ロジットと多項ロジット/index.html">順序・多項ロジット</a></td><td>説明変数の組</td></tr>
+    <tr><td>回数のデータの回帰</td><td>ポアソン回帰か、負の二項回帰か</td></tr>
+    <tr><td><a href="../ラグと時系列の予測/index.html">ARIMA</a></td><td>AR と MA の次数</td></tr>
+    <tr><td>単位根の検定（ADF 検定など）</td><td>検定の式に入れるラグの数</td></tr>
+    <tr><td>混合ガウスモデル、潜在クラス分析</td><td>グループの数。BIC がよく使われる</td></tr>
+  </tbody>
+</table>
+</div>
+<p><b>使えない、または、そのままでは使えない分析</b>もあります。<a href="../k-means法/index.html">k-means 法</a>、ランダムフォレスト、操作変数法の 2SLS は、対数尤度を最大にする方法ではないので、ふつうの AIC は使いません。k-means ではシルエット係数など、機械学習では<a href="../機械学習の評価の基本/index.html">交差検証</a>を使います。</p>
+<h3>手順</h3>
+<ol>
+  <li><b>候補を先に決めます。</b>理論や先行研究から、意味のあるモデルを数個にします。変数の組み合わせを全部試すと、偶然に合ったモデルが選ばれやすくなります。</li>
+  <li><b>データをそろえます。</b>どの候補でも使える行だけを残します。</li>
+  <li><b>すべての候補を推定し</b>、件数、<i>k</i>、AIC、BIC、差を表にします。</li>
+  <li><b>選んだモデルの中身を確かめます。</b>残差の図、係数の符号と大きさ、ΔAIC が近いモデルでも結論が同じかを見ます。</li>
+</ol>
+</section>
+
+<section>
+<h2 id="s7">7. AIC・BIC では分からないこと</h2>
+<ul>
+  <li><b>よいモデルかどうか。</b>分かるのは、候補の中での順番だけです。候補が全部悪ければ、悪いものの中の一番が選ばれます。<a href="../自由度調整済み決定係数/index.html">決定係数</a>や予測の誤差、残差の図も見ます。</li>
+  <li><b>因果関係があるかどうか。</b>原因を調べる回帰で、どの統制変数を入れるかは、<b>AIC ではなく、<a href="../交絡/index.html">交絡</a>の考え方で決めます</b>。結果の後で決まる変数を入れると、AIC は下がっても、知りたい効果がずれることがあります。反対に、必要な交絡の変数を外した方が、AIC が小さくなることもあります。</li>
+  <li><b>変数が統計的に有意かどうか。</b>AIC が選んだモデルに、有意でない変数が残ることは、ふつうにあります。基準が違うからです。</li>
+  <li><b>選んだ後の p値。</b>AIC で変数を選び、<b>同じデータで</b>計算した p値や信頼区間は、選んだことを計算に入れていません。p値は小さく、信頼区間は狭く出やすくなります。変数を自動で出し入れする<b>ステップワイズ法</b>では、特に注意します。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s8">8. 論文での書き方</h2>
+<p>書くことは5つです。<b>候補にしたモデル、使った規準（AIC か BIC か）、件数、値と差、選んだ後に確かめたこと。</b>2節の1組目のデータなら、次のようになります。</p>
+<div class="tablewrap">
+<table class="num tight">
+  <thead><tr><th>モデル</th><th>件数</th><th><i>k</i></th><th>対数尤度</th><th>AIC</th><th>ΔAIC</th><th>BIC</th><th>ΔBIC</th></tr></thead>
+  <tbody id="pt2"></tbody>
+</table>
+</div>
+<p class="note">表の注に、「<i>k</i> は切片と誤差の分散を含むパラメータの数。Δ は、最小の値との差」と書きます。</p>
+<div class="ok" id="ok1"></div>
+<div class="ng">AIC が 104.8 と小さかったので、このモデルは当てはまりがよい。<br>（値そのものに基準はない。ほかの候補との差で述べる）</div>
+<div class="ng">AIC が最小だったので、気温が電気の使用量の原因であることが示された。<br>（AIC は、因果関係を調べるものではない）</div>
+<div class="ng">AIC を用いて最適な変数を選択した。<br>（候補と選び方が分からない。ステップワイズ法なら、そう書き、初めの変数と、増やす・減らすの方向も書く）</div>
+</section>
+
+<section>
+<h2 id="s9">9. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>set.seed(1)                                          # 作った仮のデータ
+d &lt;- data.frame(temp = runif(60, 8, 32), humid = runif(60, 45, 85))
+d$sales &lt;- 60 + 1.5 * d$temp + rnorm(60, 0, 9)
+d$humid[seq(3, 60, by = 5)] &lt;- NA                    # 湿度が12日欠けている
+
+use &lt;- na.omit(d[, c("sales", "temp", "humid")])     # 先に、全部の候補で使う行をそろえる
+mA &lt;- lm(sales ~ temp, data = use)
+mB &lt;- lm(sales ~ temp + humid, data = use)
+c(nobs(mA), nobs(mB))                                # 件数が同じかを確かめる
+AIC(mA, mB); BIC(mA, mB)                             # df の列が k（切片と誤差の分散を含む）
+
+mL &lt;- lm(log(sales) ~ temp, data = use)
+AIC(mL) + 2 * sum(log(use$sales))                    # 対数の分を直し、mA の AIC と比べる</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+
+rng = np.random.default_rng(1)                       # 作った仮のデータ
+d = pd.DataFrame({"temp": rng.uniform(8, 32, 60), "humid": rng.uniform(45, 85, 60)})
+d["sales"] = 60 + 1.5 * d["temp"] + rng.normal(0, 9, 60)
+d.loc[d.index % 5 == 2, "humid"] = np.nan            # 湿度が12日欠けている
+
+use = d.dropna(subset=["sales", "temp", "humid"])    # 先に、全部の候補で使う行をそろえる
+models = {"A": "sales ~ temp", "B": "sales ~ temp + humid"}
+rows = []
+for name, f in models.items():
+    r = smf.ols(f, data=use).fit()
+    k = len(r.params) + 1                            # 誤差の分散も1つと数える
+    rows.append([name, int(r.nobs), k, r.llf, -2 * r.llf + 2 * k, -2 * r.llf + np.log(r.nobs) * k])
+t = pd.DataFrame(rows, columns=["model", "n", "k", "logLik", "AIC", "BIC"])
+t["dAIC"] = t["AIC"] - t["AIC"].min()
+t["dBIC"] = t["BIC"] - t["BIC"].min()
+print(t.round(1))
+
+log_m = smf.ols("np.log(sales) ~ temp", data=use).fit()
+print(-2 * log_m.llf + 2 * 3 + 2 * np.log(use["sales"]).sum())   # 対数の分を直した AIC</code></pre>
+<h3>何も指定しないと、どう計算されるか</h3>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>ソフトの機能</th><th>知っておくこと</th></tr></thead>
+  <tbody>
+    <tr><td>R の <code>AIC()</code> と Python の <code>ols().fit().aic</code></td><td>重回帰では、<b>同じモデルでも値が2だけ違う</b>。R は誤差の分散を <i>k</i> に数え、statsmodels は数えないため。BIC は log(<i>n</i>) だけ違う</td></tr>
+    <tr><td>R の <code>step()</code></td><td>AIC で選ぶ（<code>k = 2</code>）。BIC で選ぶには <code>k = log(n)</code> と書く。重回帰で表示される AIC は、<code>AIC()</code> の値と定数の分だけ違うが、順番は変わらない</td></tr>
+    <tr><td>R の <code>forecast::auto.arima()</code></td><td>AICc で選ぶ（<code>ic = "aicc"</code>）</td></tr>
+    <tr><td>Python の <code>pmdarima.auto_arima()</code></td><td>AIC で選ぶ（<code>information_criterion="aic"</code>）</td></tr>
+    <tr><td>Python の <code>adfuller()</code></td><td>ラグの数を AIC で選ぶ（<code>autolag="AIC"</code>）</td></tr>
+    <tr><td>R の <code>mclust</code></td><td>BIC の<b>符号が逆</b>で、<b>大きいほどよい</b>。scikit-learn の <code>GaussianMixture.bic()</code> は、小さいほどよい</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">論文には、ソフトの名前だけでなく、<b>「AICc が最小の次数を選んだ」のように規準の名前を1語書きます</b>。違うソフトで出した AIC を、1つの表に混ぜて比べてはいけません。</p>
+</section>
+
+<section>
+<h2 id="s10">10. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+<details>
+  <summary>AIC がマイナスになりました。間違いですか？</summary>
+  <p>間違いではありません。売上や身長のような連続の量では、対数尤度が正の値になることがあり、そのとき AIC は負になりえます。読み方は同じで、<b>小さいほどよい</b>ので、−120 は −100 よりよい値です。絶対値の大きさで比べないようにします。</p>
+</details>
+<details>
+  <summary>AIC の差が1しかありません。どう書けばよいですか？</summary>
+  <p>「ほとんど差がなかった」と書き、両方のモデルの結果を見せます。どちらでも結論が同じなら、単純な方を主な結果にして、もう一方を補足に回す方法があります。結論が変わるなら、そのことを限界として書きます。</p>
+</details>
+<details>
+  <summary>自由度調整済み決定係数とは、どう違いますか？</summary>
+  <p>どちらも、変数を増やしたことを割り引きます。調整済み決定係数の割り引きは軽く、ふつうの重回帰に変数を1つ足すと、その変数の <i>t</i> 値（通常の標準誤差で計算したもの）の絶対値が1を超えるだけで大きくなります。AIC の方が、余分な変数に厳しい規準です（件数が十分にあるとき）。調整済み決定係数は「どれくらい説明できたか」も表し、AIC は候補の比較だけに使います。ロジスティック回帰や時系列のモデルでも使えるのは AIC です。</p>
+</details>
+<details>
+  <summary>頑健な標準誤差を使うと、AIC は変わりますか？</summary>
+  <p>変わりません。頑健な標準誤差は、係数を推定した後で、ばらつきの見積もりだけを直すものだからです（<a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>）。ただし、同じ店や人を何度も調べたデータでは、1件1件が独立だとみなした対数尤度が実際と合わないので、AIC や BIC の比較も慎重に読みます。</p>
+</details>
+<details>
+  <summary>交差検証があれば、AIC は要りませんか？</summary>
+  <p>どちらも、新しいデータでの予測のよさを見積もる方法です。AIC は、1回の推定で済み、件数が少なくても全部のデータを使えます。交差検証は、対数尤度のない機械学習にも使え、誤差を「何円」「何kWh」のような単位で示せます。予測が論文の中心なら、交差検証や、取り分けておいたデータでの誤差も示します。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s11">11. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../尤度と最尤法/index.html">尤度・最尤法</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../自由度調整済み決定係数/index.html">自由度調整済み決定係数</a>
+  <a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>
+  <a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認</a>
+</p>
+<ul class="note">
+  <li>Akaike, H. (1974). A new look at the statistical model identification. <i>IEEE Transactions on Automatic Control</i>, 19(6), 716–723.（AIC の論文）</li>
+  <li>Schwarz, G. (1978). Estimating the dimension of a model. <i>The Annals of Statistics</i>, 6(2), 461–464.（BIC の論文）</li>
+  <li>Hurvich, C. M., &amp; Tsai, C.-L. (1989). Regression and time series model selection in small samples. <i>Biometrika</i>, 76(2), 297–307.（AICc）</li>
+  <li>Burnham, K. P., &amp; Anderson, D. R. (2004). Multimodel inference: Understanding AIC and BIC in model selection. <i>Sociological Methods &amp; Research</i>, 33(2), 261–304.（差の読み方の目安、AIC と BIC の考え方の違い）</li>
+</ul>
+</section>
+
+<section>
+<h2>12. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：作成。曲線を複雑にする図、AIC と BIC の選ばれ方をくらべる図、比べてよい場合・いけない場合の図、ソフトの初期設定の表を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function mean(a) { return sum(a) / a.length; }
+  function solve(X, y) {                                   // 最小二乗法。係数と残差の2乗和
+    var k = X[0].length, A = [], b = [], i, j, l; for (j = 0; j < k; j++) { A.push(new Array(k).fill(0)); b.push(0); }
+    for (i = 0; i < X.length; i++) for (j = 0; j < k; j++) { b[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) A[j][l] += X[i][j] * X[i][l]; }
+    var c = mv(inv(A), b), rss = 0; for (i = 0; i < X.length; i++) { var e = y[i] - dot(X[i], c); rss += e * e; } return { c: c, rss: rss };
+  }
+  function ic(n, rss, p) { var d = n * Math.log(2 * Math.PI * rss / n) + n; return { n: n, k: p, dev: d, aic: d + 2 * p, bic: d + Math.log(n) * p, aicc: d + 2 * p + 2 * p * (p + 1) / (n - p - 1) }; }   // p：誤差の分散も含めたパラメータの数
+  function argmin(a) { return a.indexOf(Math.min.apply(null, a)); }
+
+  // ---- 図1：曲線を複雑にする ----
+  var KM = 7;
+  function tr0(t) { return 8 + 0.03 * (t - 18) * (t - 18); }
+  function pw(t, d) { var u = (t - 18) / 14, r = [], v = 1; for (var i = 0; i <= d; i++) { r.push(v); v *= u; } return r; }
+  function gen(seed, n) { var r = rng(seed), a = []; for (var i = 0; i < n; i++) { var t = 4 + 28 * r(); a.push([t, tr0(t) + 1.5 * randn(r)]); } return a; }
+  var SEED = [12, 20, 6, 10, 2], sq = 0, D2 = gen(999, 2000), deg = 1;
+  function fitAll(D1) { var F1 = []; for (var dd = 1; dd <= KM; dd++) (function (d) { var f = solve(D1.map(function (r) { return pw(r[0], d); }), D1.map(function (r) { return r[1]; })), o = ic(30, f.rss, d + 2); o.c = f.c; o.tr = Math.sqrt(f.rss / 30); o.te = Math.sqrt(mean(D2.map(function (r) { var e = r[1] - dot(pw(r[0], d), f.c); return e * e; }))); F1.push(o); })(dd); return F1; }
+  var D1 = gen(SEED[0], 30), F1 = fitAll(D1), FX = F1;
+  function best(F, g) { return argmin(F.map(function (o) { return o[g]; })) + 1; }
+  var bA = best(F1, "aic"), bB = best(F1, "bic");
+  function path(svg, pts, col, w, dash) { var a = { d: "M" + pts.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join("L"), fill: "none", stroke: col, "stroke-width": w }; if (dash) a["stroke-dasharray"] = dash; el(svg, "path", a); }
+  function draw1() {
+    press("data-dg", deg); var o = F1[deg - 1], s = $("f1"), i; clear(s);
+    var sx = function (t) { return 40 + (t - 3) / 30 * 390; }, sy = function (v) { return 190 - (v - 4) / 18 * 175; };
+    [5, 10, 15, 20].forEach(function (v) { el(s, "line", { x1: 40, x2: 430, y1: sy(v), y2: sy(v), stroke: "#e5e8eb" }); el(s, "text", { x: 34, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v); });
+    [5, 10, 15, 20, 25, 30].forEach(function (t) { el(s, "text", { x: sx(t), y: 207, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, t); });
+    el(s, "text", { x: 235, y: 228, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "1日の平均気温（℃）と電気の使用量（kWh）");
+    D1.forEach(function (r) { el(s, "circle", { cx: sx(r[0]), cy: sy(r[1]), r: 4.5, fill: "#0072B2", "fill-opacity": 0.75 }); });
+    var P = []; for (i = 0; i <= 140; i++) { var t = 4 + 28 * i / 140; P.push([sx(t), Math.max(4, Math.min(196, sy(dot(pw(t, deg), o.c))))]); } path(s, P, "#D55E00", 3);
+    s = $("f2"); clear(s); var lo = Math.min.apply(null, F1.map(function (q) { return q.dev; })) - 4, hi = Math.max.apply(null, F1.map(function (q) { return q.bic; })) + 4, gx = function (d) { return 52 + (d - 1) / (KM - 1) * 370; }, gy = function (v) { return 190 - (v - lo) / (hi - lo) * 175; };
+    for (i = Math.ceil(lo / 10) * 10; i <= hi; i += 10) { el(s, "line", { x1: 44, x2: 432, y1: gy(i), y2: gy(i), stroke: "#e5e8eb" }); el(s, "text", { x: 38, y: gy(i) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, i); }
+    el(s, "rect", { x: gx(deg) - 11, y: 8, width: 22, height: 184, fill: "#f3e3c2", "fill-opacity": 0.6 });
+    [["dev", "#8c959f", "3 4"], ["aic", "#0072B2", ""], ["bic", "#CC79A7", "8 4"]].forEach(function (q) { path(s, F1.map(function (z, j) { return [gx(j + 1), gy(z[q[0]])]; }), q[1], 2.5, q[2]); F1.forEach(function (z, j) { var top = (q[0] === "aic" && j + 1 === bA) || (q[0] === "bic" && j + 1 === bB); el(s, "circle", { cx: gx(j + 1), cy: gy(z[q[0]]), r: top ? 7 : 3, fill: top ? "#fff" : q[1], stroke: q[1], "stroke-width": top ? 3 : 0 }); }); });
+    for (i = 1; i <= KM; i++) el(s, "text", { x: gx(i), y: 207, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, i);
+    el(s, "text", { x: 235, y: 228, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "曲線の複雑さ（何乗まで使うか）。大きな丸が最小");
+    $("a1").textContent = mi(o.dev, 1); $("a2").textContent = o.k; $("a3").textContent = mi(o.aic, 1); $("a4").textContent = mi(o.bic, 1); $("a5").textContent = o.tr.toFixed(2) + " kWh"; $("a6").textContent = o.te.toFixed(2) + " kWh";
+    var p = F1[deg - 2], m = deg === 1 ? "直線では、寒い日と暑い日の両方で使用量が増える形を表せません。当てはまりが悪く、AIC も BIC も大きい値です。" : "1つ前のモデルから、パラメータを1つ増やしました。−2×対数尤度は " + (p.dev - o.dev).toFixed(1) + " 下がりました。AIC の罰は 2、BIC の罰は " + Math.log(30).toFixed(1) + " 増えるので、AIC は" + (o.aic < p.aic ? "下がり" : "上がり") + "、BIC は" + (o.bic < p.bic ? "下がりました。" : "上がりました。");
+    if (deg === bA && deg === bB) m += "この例では、AIC も BIC もここが最小です。"; else if (deg === bA) m += "AIC はここが最小です。"; else if (deg === bB) m += "BIC はここが最小です。";
+    if (deg === KM && o.te > F1[1].te) m += "手元の30日への当てはまりは一番よいのに、新しい日の使用量の予測は、2乗までの曲線より外れています。";
+    if (sq && (bA !== 2 || bB !== 2)) m += "この30日では、AIC は" + bA + "乗まで、BIC は" + bB + "乗までが最小です。データを作った本当の曲線は2乗なので、選ばれたモデルが正しいとは限らないことが分かります。";
+    $("e1").textContent = m;
+  }
+  onAll("data-dg", function (v) { deg = +v; draw1(); });
+  $("nx").addEventListener("click", function () { sq = (sq + 1) % SEED.length; D1 = gen(SEED[sq], 30); F1 = fitAll(D1); bA = best(F1, "aic"); bB = best(F1, "bic"); $("sq").textContent = sq + 1; draw1(); }); draw1();
+
+  // ---- 1つ増やすのに必要な当てはまりの改善 ----
+  [20, 50, 100, 500, 1000, 10000].forEach(function (n) { row($("pt"), [String(n).replace(/(\d)(?=(\d{3})+$)/g, "$1,"), "2.00", Math.log(n).toFixed(2), pct(pz(Math.sqrt(2))), pct(pz(Math.sqrt(Math.log(n))))]); });
+
+  // ---- 図2：選ばれ方のくらべ ----
+  var BE = [0.5, 0.5, 0.2, 0, 0, 0], N2 = 100, memo = {};
+  function sim(n, R) {
+    if (memo[n]) return memo[n]; var r = rng(2026 + n), c = { aic: [0, 0, 0], bic: [0, 0, 0] }, ms = { aic: 0, bic: 0 };
+    for (var q = 0; q < R; q++) {
+      var X = [], y = [], i, j; for (i = 0; i < n; i++) { var w = [1], m = 0; for (j = 0; j < 6; j++) { var v = randn(r); w.push(v); m += BE[j] * v; } X.push(w); y.push(m + randn(r)); }
+      var A = [], b = new Array(7).fill(0), yy = 0, l; for (j = 0; j < 7; j++) A.push(new Array(7).fill(0));
+      for (i = 0; i < n; i++) { yy += y[i] * y[i]; for (j = 0; j < 7; j++) { b[j] += X[i][j] * y[i]; for (l = 0; l <= j; l++) A[j][l] += X[i][j] * X[i][l]; } } for (j = 0; j < 7; j++) for (l = 0; l < j; l++) A[l][j] = A[j][l];
+      var S = []; for (var k = 0; k <= 6; k++) { var cc = mv(inv(A.slice(0, k + 1).map(function (z) { return z.slice(0, k + 1); })), b.slice(0, k + 1)), o = ic(n, yy - dot(cc, b.slice(0, k + 1)), k + 2); o.c = cc; S.push(o); }
+      ["aic", "bic"].forEach(function (g) { var h = argmin(S.map(function (z) { return z[g]; })), e = S[h].c[0] * S[h].c[0]; c[g][h < 3 ? 0 : h === 3 ? 1 : 2]++; BE.forEach(function (z, u) { var d = (S[h].c[u + 1] || 0) - z; e += d * d; }); ms[g] += 1 + e; });
+    }
+    return memo[n] = { aic: c.aic.map(function (v) { return v / R; }), bic: c.bic.map(function (v) { return v / R; }), mA: Math.sqrt(ms.aic / R), mB: Math.sqrt(ms.bic / R) };
+  }
+  function draw2() {
+    press("data-n2", N2); var o = sim(N2, 500), s = $("f3"), C = ["#E69F00", "#009E73", "#8c959f"]; clear(s);
+    [["AIC", o.aic], ["BIC", o.bic]].forEach(function (g, i) { var x = 50, y = 18 + i * 62; el(s, "text", { x: 42, y: y + 25, "text-anchor": "end", "font-size": 15, "font-weight": 600, fill: "#1f2328" }, g[0]); g[1].forEach(function (v, j) { var w = v * 395; if (w > 0) el(s, "rect", { x: x, y: y, width: w, height: 38, fill: C[j], stroke: "#fff" }); if (v >= 0.1) el(s, "text", { x: x + w / 2, y: y + 24, "text-anchor": "middle", "font-size": 14, "font-weight": 600, fill: j === 1 ? "#fff" : "#1f2328" }, Math.round(v * 100) + "%"); x += w; }); });
+    $("b1").textContent = pct(o.aic[0], 0) + "／" + pct(o.aic[1], 0) + "／" + pct(o.aic[2], 0); $("b2").textContent = pct(o.bic[0], 0) + "／" + pct(o.bic[1], 0) + "／" + pct(o.bic[2], 0); $("b3").textContent = o.mA.toFixed(2); $("b4").textContent = o.mB.toFixed(2);
+    $("e2").textContent = { 50: "件数が少ないと、弱い関係の変数3は見つけにくくなります。罰の重い BIC は、変数3を落とすことが AIC より多くなります。AIC は拾うことも多い代わりに、関係のない変数も入れやすくなります。", 100: "どちらも、変数3を落とすことが少なくありません。BIC の方が、小さいモデルを選ぶ傾向がはっきり出ています。", 300: "変数3を見つけられることが増えました。AIC は落とすことが少ない代わりに、余分な変数を入れることがあります。", 1000: "BIC は、ほとんどの場合に正しい3つを選びます。AIC は、件数が増えても、余分な変数を入れる割合があまり減りません。ただし、件数が多いので、余分な変数の係数はほぼ0で、予測の誤差はほとんど変わりません。" }[N2];
+  }
+  onAll("data-n2", function (v) { N2 = +v; draw2(); }); draw2();
+
+  // ---- 図3：比べてよい・いけない ----
+  var D3 = (function () { var r = rng(58), a = []; for (var i = 0; i < 60; i++) { var t = 8 + 24 * r(), h = 45 + 40 * r(); a.push([t, h, Math.round((60 + 1.5 * t + 9 * randn(r)) * 10) / 10, i % 5 !== 2]); } return a; })(), sc = 0;
+  function fit3(rows, hum, lg) { var y = rows.map(function (r) { return lg ? Math.log(r[2]) : r[2]; }), f = solve(rows.map(function (r) { return hum ? [1, r[0] / 10, r[1] / 10] : [1, r[0] / 10]; }), y), o = ic(rows.length, f.rss, hum ? 4 : 3); o.adj = lg ? 2 * sum(y) : 0; return o; }
+  var full = D3, part = D3.filter(function (r) { return r[3]; }), T3 = { a60: fit3(full, 0, 0), a48: fit3(part, 0, 0), b48: fit3(part, 1, 0), log60: fit3(full, 0, 1) };
+  function draw3() {
+    press("data-sc", sc); var t = $("ct"), a = T3.a60, b = T3.b48, c = T3.a48, g = T3.log60; clear(t);
+    var L = [[["A：売上 〜 気温", a, 0], ["B：売上 〜 気温 ＋ 湿度", b, 0]], [["A：売上 〜 気温", c, 0], ["B：売上 〜 気温 ＋ 湿度", b, 0]], [["A：売上 〜 気温", a, 0], ["C：log(売上) 〜 気温", g, 0]], [["A：売上 〜 気温", a, 0], ["C：log(売上) 〜 気温（直した値）", g, g.adj]]][sc];
+    var m = Math.min(L[0][1].aic + L[0][2], L[1][1].aic + L[1][2]); L.forEach(function (q) { var v = q[1].aic + q[2], r = row(t, [q[0], q[1].n, q[1].k, mi(v, 1), mi(q[1].bic + q[2], 1)]); if (v === m) r.style.background = sc % 2 ? "#dff3ea" : "#fde8dc"; });
+    $("e3").textContent = ["⚠ 比べてはいけない例です。AIC は B の方が " + (a.aic - b.aic).toFixed(1) + " も小さく見えます。しかし湿度が欠けた12日は、ソフトが黙って除いたので、B は48日のデータです。この例では、日数が減って足し合わせる項が減ったために、AIC が小さくなっています。",
+      "✓ 湿度のある48日にそろえて、両方を計算し直しました。AIC は A が " + c.aic.toFixed(1) + "、B が " + b.aic.toFixed(1) + " で、" + (c.aic < b.aic ? "小さいのは A" : "小さいのは B") + " です。湿度を足した分の罰に見合うほど、当てはまりはよくなっていません。",
+      "⚠ 比べてはいけない例です。C の AIC は " + mi(g.aic, 1) + " で、とても小さく見えます。売上を対数にすると、数値の目盛りが小さくなり、残差も小さくなります。当てはまりがよくなったのではなく、ものさしが変わったのです。",
+      "✓ C の AIC に「2 × log(売上) の合計」（" + g.adj.toFixed(1) + "）を足すと、元の売上のものさしで比べられます。すると " + (g.aic + g.adj).toFixed(1) + " で、A との差は " + Math.abs(g.aic + g.adj - a.aic).toFixed(1) + " になりました。同じ60日のデータで、係数の数も同じです。"][sc];
+  }
+  onAll("data-sc", function (v) { sc = +v; draw3(); }); draw3();
+
+  // ---- 論文の例の表と文 ----
+  (function () {
+    var t = $("pt2"), m = FX[bA - 1], nm = ["直線", "2乗まで", "3乗まで", "4乗まで"]; [0, 1, 2, 3].forEach(function (i) { var o = FX[i]; row(t, [nm[i], o.n, o.k, mi(-o.dev / 2, 1), mi(o.aic, 1), (o.aic - m.aic).toFixed(1), mi(o.bic, 1), (o.bic - FX[bB - 1].bic).toFixed(1)]); });
+    var alt = FX[2]; $("ok1").textContent = "電気の使用量を、気温で説明するモデルを推定した。気温の直線、2乗まで、3乗まで、4乗までの4つを、推定の前に候補とした。すべて同じ30日のデータを使い、最尤法による AIC が最小のモデルを採用した。AIC は2乗までのモデルが最小だった（AIC = " + FX[1].aic.toFixed(1) + "。直線との差は" + (FX[0].aic - FX[1].aic).toFixed(1) + "、3乗までとの差は" + (alt.aic - FX[1].aic).toFixed(1) + "）。BIC でも同じモデルが選ばれた。3乗までのモデルとの差は小さいため、そのモデルでも予測の形がほぼ変わらないことを確かめた。";
+  })();
+  window.__k = { D1: D1, D3: D3, F1: F1, bA: bA, bB: bB, sim: sim, T3: T3 };
+})();
+</script>
+</body>
+</html>

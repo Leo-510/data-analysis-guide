@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>頑健性の確認：条件を変えても、結論は同じか</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、頑健性の確認と感度分析を説明する解説ページです。統制変数・外れ値・対象の範囲を変えた24通りの回帰の結果を並べる図（仕様曲線）と、調べていない要因がどれくらい強ければ結論が変わるかを計算する図で試せます。何を変えて確かめるか、プラセボ検定、都合のよい結果だけを選ばないための決まり、論文での表と文の書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 因果推論・研究設計</nav>
+<h1>頑健性の確認：条件を変えても、結論は同じか</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。感度分析、仕様曲線、プラセボ検定</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>分析では、どの変数を入れるか、外れ値をどうするか、どの期間を使うかなど、<b>たくさんのことを分析する人が決めています</b>。別の決め方をしたら、違う結論になったかもしれません。</p>
+  <p><b>頑健性の確認</b>（ロバストネスチェック）は、<b>もっともな別の決め方</b>で分析をやり直し、結論が変わらないかを確かめることです。仮定や条件を変えたとき、結果がどれくらい動くか、どこまで変えると結論が変わるかを調べることを、<b>感度分析</b>と呼びます。</p>
+  <p>目的は「有意な結果を増やすこと」ではなく、<b>結論がどの条件に支えられているかを、読み手に正直に見せること</b>です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：24通りの分析を並べる</h2>
+<p>省エネ診断を受けた世帯は、電気の使用量が少ないか、という問いの<b>作った仮のデータ</b>（400世帯）です。次の3つの決め方を組み合わせた、4 × 2 × 3 = 24通りの回帰を全部計算し、診断の係数を小さい順に並べました。</p>
+<ul>
+  <li><b>統制変数</b>：なし／世帯人数／世帯人数と所得／世帯人数と所得と床面積</li>
+  <li><b>外れ値</b>：そのまま／使用量の上下2%を除く</li>
+  <li><b>対象</b>：全世帯／持ち家だけ／2人以上の世帯だけ</li>
+</ul>
+<div class="fig">
+  <div class="steps"><button type="button" data-sc="0">頑健な例</button><button type="button" data-sc="1">もろい例</button></div>
+  <svg id="f1" viewBox="0 0 460 420" role="img" aria-label="24通りの係数と95%信頼区間、下にそれぞれの決め方"></svg>
+  <div class="legend"><span style="--c:#0072B2">5%水準で有意</span><span style="--c:#8c959f">有意でない</span><span style="--c:#1f2328">下の黒い点：その列で使った決め方</span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>この図を<b>仕様曲線</b>（スペシフィケーション・カーブ）と呼びます。縦に1列を見ると、上がその分析の結果、下が使った決め方です。<b>黒い点の並び方</b>を見ると、どの決め方で結果が動いているかが分かります。</p>
+<p>大切なのは、有意になった数を数えることではありません。<b>係数の大きさと向きが、どれくらいの幅に収まるか</b>、そして<b>大きく動いたなら、その理由は何か</b>を読みます。もろい例では、所得を入れると係数が0に近づきます。診断を受けた世帯は所得が低めで、もともと使用量が少なかった、という<a href="../交絡/index.html">交絡</a>が考えられます。この場合は「24通りのうち12通りで有意」とまとめるのではなく、所得が診断より前に決まっていて、診断を受けるかと使用量の両方に関わると考える根拠を示し、<b>所得を入れた結果を主な結果にします</b>。</p>
+<p class="note">対象を絞ると、「全世帯での差」から「持ち家の世帯での差」のように、問いそのものも少し変わります。また、結果の変数（使用量）の大きさで世帯を除くと、それ自体が偏りを作ることがあります。24通りがすべて、まったく同じ問いへの答えではないことに注意します。</p>
+</section>
+
+<section>
+<h2>3. 何を変えて確かめるか</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>変えるもの</th><th>例</th><th>分かること</th></tr></thead>
+  <tbody>
+    <tr><td>変数の定義</td><td>「節電行動」を、質問4つの平均から、「3つ以上している」かどうかに替える</td><td>測り方に左右されていないか（<a href="../妥当性と標本の偏り/index.html">妥当性</a>）</td></tr>
+    <tr><td>統制変数</td><td>理由のある変数を足す、外す</td><td>どの要因をそろえると、係数が動くか</td></tr>
+    <tr><td>対象の範囲</td><td>外れ値、特別な年（震災、感染症の流行）、大きな県を除く</td><td>一部のデータだけで決まっていないか</td></tr>
+    <tr><td>モデルの形</td><td>そのままの値と対数、直線と2乗。結果がはい・いいえなら、OLS とロジスティック回帰</td><td>式の形に左右されていないか。係数の単位が変わるので、向きと、同じ単位に直した効果で比べる</td></tr>
+    <tr><td>標準誤差</td><td>頑健、クラスター（<a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>）</td><td>確かさの評価が変わらないか。係数そのものは変わらない</td></tr>
+  </tbody>
+</table>
+</div>
+<h3>手法ごとの、よくある確認</h3>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>手法</th><th>確認の例</th></tr></thead>
+  <tbody>
+    <tr><td><a href="../回帰分析の基本/index.html">重回帰</a></td><td>統制変数を段階的に足した表。影響の大きい点（クックの距離など）を除いた結果</td></tr>
+    <tr><td><a href="../差の差法/index.html">差の差法</a></td><td>施策の前の期間に、同じような動きをしていたか。施策のない年や地域で同じ計算をする（プラセボ検定）。比べる地域を替える</td></tr>
+    <tr><td><a href="../固定効果モデル/index.html">固定効果モデル</a></td><td>年の固定効果の有無、1つの県ずつ除いた結果</td></tr>
+    <tr><td><a href="../k-means法/index.html">クラスター分析</a></td><td>同じグループの数で最初の重心を変えても、似た分かれ方になるか。数や変数を変えても、主なまとまりが残るか</td></tr>
+    <tr><td><a href="../アンケート分析の基本/index.html">アンケート</a></td><td>回答時間が極端に短い人、全部同じ番号の人を除いた結果。<a href="../妥当性と標本の偏り/index.html">重み付け</a>をした結果</td></tr>
+    <tr><td><a href="../共起分析/index.html">テキスト分析</a></td><td>除く言葉、基準の値を変えても、同じまとまりが残るか</td></tr>
+  </tbody>
+</table>
+</div>
+<p><b>プラセボ検定</b>：効果が<b>ないはずの所</b>で、同じ計算をしてみる方法です。たとえば、<b>本当に始まる前のデータだけ</b>を使い、その途中の年を「始まった年」とみなして計算します。ここで「効果」が出てしまえば、本当の結果も、制度以外の理由で出ている疑いがあります。名前は、薬の試験で使う、成分の入っていない偽の薬（プラセボ）から来ています。</p>
+</section>
+
+<section>
+<h2>4. 図で見る：調べていない要因が、どれくらい強ければ結論が変わるか</h2>
+<p>統制変数を足しても、<b>調べていない要因</b>の影響は残ります。そこで、「もし調べていない要因 U があったら、どれくらい強ければ結論が消えるか」を計算します。2節の「頑健な例」で、統制変数をすべて入れた結果を使います。2つの強さは、どちらも<b>世帯人数・所得・床面積をそろえたうえでの値</b>です。</p>
+<div class="fig">
+  <div class="slider"><label for="ua">U が1標準偏差大きい世帯の、使用量の違い：<b id="uav"></b></label><br><input type="range" id="ua" min="0" max="100" step="5" value="30"></div>
+  <div class="slider"><label for="ub">診断を受けた世帯と受けていない世帯での、U の違い：<b id="ubv"></b></label><br><input type="range" id="ub" min="0" max="1.5" step="0.1" value="0.3"></div>
+  <svg id="f2" viewBox="0 0 460 300" role="img" aria-label="調べていない要因の強さと、係数が0になる境目"></svg>
+  <div class="legend"><span style="--c:#D55E00">あなたの U</span><span style="--c:#0072B2">調べてある変数の強さ（比べる目安）</span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<div class="eq">U を入れたときの係数 = いまの係数 − ( U と使用量の関係 ) × ( 診断の有無による U の違い )</div>
+<p>これは、<b>省略変数バイアス</b>の式です。図では、2つの関係の符号が逆で、U を入れると<b>差が0に近づく場合</b>だけを考え、どちらも大きさ（絶対値）で表しています（かけ算がマイナスになるので、いまの係数に足すことになります）。図の境目は、<b>係数の向きが変わる所</b>です。有意でなくなるのは、もっと手前です。<b>調べてある変数と比べる</b>と、意味が分かりやすくなります。「世帯人数と同じくらい強い要因が残っていても、向きは変わらない」のように、<b>どの強さまでなら耐えられるか</b>を書きます。それより強い要因がないことまでは、この計算では示せません。</p>
+</section>
+
+<section>
+<h2>5. 進め方：都合のよい結果を選ばないために</h2>
+<ol>
+  <li><b>主な分析を1つ、先に決める。</b>理由を書き、できれば結果を見る前に決めます。</li>
+  <li><b>もっともな別の決め方だけを並べる。</b>「だれかが『なぜこうしなかったのか』と聞きそうなもの」が目安です。明らかに間違った分析（必要な統制変数を抜いたものなど）を、確認の数に入れません。</li>
+  <li><b>やったものは、全部書く。</b>結論に合わなかった結果も載せます。</li>
+  <li><b>変わったら、理由を調べる。</b>結論が変わること自体は失敗ではなく、大切な発見です。</li>
+</ol>
+<p>逆に、有意になるまで分析の方法や対象を変えたり、有意になったものだけを報告したりすることを<b>pハッキング</b>と呼びます。頑健性の確認とは、やっていることは似ていても、<b>主な分析を先に決めているか、全部を見せるか</b>が違います（<a href="../多重比較/index.html">多重比較</a>）。</p>
+</section>
+
+<section>
+<h2>6. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>どの条件でも同じ結果でも、因果の証明にはなりません。</b>すべての分析に共通の問題（大切な要因を調べていない、など）は、条件を変えても残ります。</li>
+  <li><b>「有意か、有意でないか」だけで比べない。</b>対象を絞ると人数が減り、係数が同じでも有意でなくなることがあります。係数と信頼区間を見ます。</li>
+  <li><b>24通りの結果は、互いに独立ではありません。</b>同じデータを使っているので、「24回確かめた」ことにはなりません。</li>
+  <li><b>主な結果は本文、確認は表1つか付録</b>にまとめます。本文では、何を変えて、係数がどの範囲だったかを1〜2文で書きます。</li>
+</ul>
+<div class="ng">いくつかのモデルを試した結果、モデル5で有意になったため、モデル5を採用した。</div>
+<div class="ok"><span id="okc"></span></div>
+<p class="note">よい書き方の例の数値は、2節の「頑健な例」の仮のデータから計算しています。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p><code>use</code> は使用量、<code>x</code> は診断を受けたら1、<code>size</code> は世帯人数、<code>inc</code> は所得、<code>area</code> は床面積、<code>own</code> は持ち家なら1です。欠損値は、先に扱いを決めて除いてあるとします。</p>
+<h3>R</h3>
+<pre><code>library(sandwich); library(lmtest)
+ctrl &lt;- c("", " + size", " + size + inc", " + size + inc + area")
+q &lt;- quantile(d$use, c(.02, .98))
+trim &lt;- list(all = d$use &gt; -Inf, cut = d$use &gt;= q[1] &amp; d$use &lt;= q[2])
+samp &lt;- list(all = d$size &gt; 0, own = d$own == 1, multi = d$size &gt;= 2)
+
+res &lt;- NULL
+for (k in ctrl) for (t in names(trim)) for (s in names(samp)) {
+  fit &lt;- lm(as.formula(paste0("use ~ x", k)), data = d[trim[[t]] &amp; samp[[s]], ])
+  ct &lt;- coeftest(fit, vcov. = vcovHC(fit, "HC1"), df = Inf)["x", ]   # df = Inf は正規分布での p値
+  res &lt;- rbind(res, data.frame(ctrl = k, trim = t, samp = s, b = ct[1], se = ct[2], p = ct[4], n = nobs(fit)))
+}
+res[order(res$b), ]                          # 係数の小さい順。図にすると仕様曲線になる
+# 調べていない要因の感度分析には、sensemakr パッケージが使える</code></pre>
+<h3>Python</h3>
+<pre><code>import pandas as pd, statsmodels.formula.api as smf
+from itertools import product
+
+ctrl = ["", " + size", " + size + inc", " + size + inc + area"]
+lo, hi = d["use"].quantile([0.02, 0.98])
+trim = {"all": d["use"] == d["use"], "cut": d["use"].between(lo, hi)}
+samp = {"all": d["size"] &gt; 0, "own": d["own"] == 1, "multi": d["size"] &gt;= 2}
+
+rows = []
+for k, t, s in product(ctrl, trim, samp):
+    fit = smf.ols("use ~ x" + k, data=d[trim[t] &amp; samp[s]]).fit(cov_type="HC1")
+    lo95, hi95 = fit.conf_int().loc["x"]
+    rows.append([k, t, s, fit.params["x"], lo95, hi95, fit.pvalues["x"], int(fit.nobs)])
+res = pd.DataFrame(rows, columns=["ctrl", "trim", "samp", "b", "lo", "hi", "p", "n"]).sort_values("b")
+print(res.round(3).to_string(index=False))</code></pre>
+<p class="note">pandas では、<code>d.size</code> と書くと列ではなく表の大きさになるので、<code>d["size"]</code> と書きます。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+  <summary>いくつくらい確かめればよいですか？</summary>
+  <p>数の決まりはありません。卒業論文なら、<b>結論を左右しそうな決め方を2〜4つ</b>選び、それぞれ1つずつ変えた結果を表にすれば十分なことが多くあります。24通りすべてを計算する図は、決め方がたくさんあって、どれが効いているかを見たいときに役立ちます。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../AICとBIC/index.html">AIC と BIC</a>
+  <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
+  <a href="../マッチングと傾向スコア/index.html">マッチングと傾向スコア</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../差の差法/index.html">差の差法</a>
+  <a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>
+  <a href="../多重比較/index.html">多重比較</a>
+  <a href="../妥当性と標本の偏り/index.html">妥当性と標本の偏り</a>
+</p>
+<ul class="note">
+  <li>Simonsohn, U., Simmons, J. P., &amp; Nelson, L. D. (2020). Specification curve analysis. <i>Nature Human Behaviour</i>, 4, 1208–1214.</li>
+  <li>Steegen, S., Tuerlinckx, F., Gelman, A., &amp; Vanpaemel, W. (2016). Increasing transparency through a multiverse analysis. <i>Perspectives on Psychological Science</i>, 11(5), 702–712.</li>
+  <li>Cinelli, C., &amp; Hazlett, C. (2020). Making sense of sensitivity: Extending omitted variable bias. <i>Journal of the Royal Statistical Society: Series B</i>, 82(1), 39–67.</li>
+</ul>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。24通りの分析の結果を並べる図と、調べていない要因の強さを変える図、手法ごとの確認の表を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function mean(a) { return sum(a) / a.length; }
+  function qt(a, p) { var s = a.slice().sort(function (x, y) { return x - y; }), h = (s.length - 1) * p, i = Math.floor(h); return i + 1 < s.length ? s[i] + (h - i) * (s[i + 1] - s[i]) : s[i]; }
+  function ols(X, y) {                                   // 最小二乗法と、不均一分散に頑健な標準誤差（HC1）
+    var k = X[0].length, n = X.length, A = [], g = [], i, j; for (i = 0; i < k; i++) { A.push([]); g.push(0); for (j = 0; j < k; j++) A[i].push(0); }
+    X.forEach(function (x, r) { for (i = 0; i < k; i++) { g[i] += x[i] * y[r]; for (j = 0; j < k; j++) A[i][j] += x[i] * x[j]; } });
+    var V = inv(A), b = mv(V, g), M = A.map(function (r) { return r.map(function () { return 0; }); });
+    X.forEach(function (x, r) { var e = y[r] - dot(x, b); for (i = 0; i < k; i++) for (j = 0; j < k; j++) M[i][j] += e * e * x[i] * x[j]; });
+    var se = V.map(function (v) { var t = mv(M, v); return Math.sqrt(dot(v, t) * n / (n - k)); });
+    return { b: b, se: se, n: n };
+  }
+  // ---- 仮の400世帯。シナリオ0：診断の差がどの決め方でも残る。1：所得の違いで現れた見かけの差 ----
+  function data(sc, sd0) {
+    var r = rng(sd0 || (sc ? 909 : 45)), A = [];
+    for (var i = 0; i < 400; i++) {
+      var z = Math.max(1, Math.min(6, Math.round(2.6 + 1.2 * randn(r)))), inc = Math.max(1.5, 5.5 + 0.35 * (z - 2.6) + 1.9 * randn(r)), ar = Math.max(20, 70 + 9 * (z - 2.6) + 6 * (inc - 5.5) + 16 * randn(r)), own = r() < ex(-1.2 + 0.02 * (ar - 70) + 0.35 * (z - 1)) ? 1 : 0;
+      var x = r() < ex(sc ? -0.2 - 0.75 * (inc - 5.5) : -0.35 + 0.03 * (inc - 5.5)) ? 1 : 0, use = 95 + 62 * z + (sc ? 21 : 9) * inc + 0.55 * ar + (sc ? 0 : -38) * x + 52 * randn(r) + (r() < 0.02 ? 260 : 0);
+      A.push({ use: Math.round(Math.max(20, use)), x: x, size: z, inc: Math.round(inc * 100) / 100, area: Math.round(ar * 10) / 10, own: own });
+    }
+    return A;
+  }
+  var DT = [data(0), data(1)], CT = [[], ["size"], ["size", "inc"], ["size", "inc", "area"]], CN = ["なし", "人数", "人数・所得", "人数・所得・床面積"], TN = ["そのまま", "上下2%を除く"], SN = ["全世帯", "持ち家だけ", "2人以上だけ"];
+  function specs(D) {
+    var u = D.map(function (d) { return d.use; }), lo = qt(u, 0.02), hi = qt(u, 0.98), R = [];
+    CT.forEach(function (c, i) { TN.forEach(function (_, t) { SN.forEach(function (__, s) {
+      var P = D.filter(function (d) { return (!t || (d.use >= lo && d.use <= hi)) && (s === 0 || (s === 1 ? d.own === 1 : d.size >= 2)); }), f = ols(P.map(function (d) { return [1, d.x].concat(c.map(function (v) { return d[v]; })); }), P.map(function (d) { return d.use; }));
+      R.push({ c: i, t: t, s: s, b: f.b[1], se: f.se[1], n: f.n, p: pz(f.b[1] / f.se[1]) });
+    }); }); });
+    return R.sort(function (a, b) { return a.b - b.b; });
+  }
+  var SP = [specs(DT[0]), specs(DT[1])], sc = 0;
+  function draw1() {
+    press("data-sc", sc); var R = SP[sc], svg = $("f1"), L = 128, dx = 324 / 24, sx = function (i) { return L + (i + 0.5) * dx; }, lo = -125, hi = 40, sy = function (v) { return 10 + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * 190; }; clear(svg);
+    [-100, -50, 0].forEach(function (v) { el(svg, "line", { x1: L, x2: 452, y1: sy(v), y2: sy(v), stroke: v ? "#eef1f4" : "#1f2328", "stroke-dasharray": v ? "none" : "5 3" }); el(svg, "text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, mi(v, 0)); }); el(svg, "text", { x: 2, y: 18, "font-size": 13, fill: "#57606a" }, "診断の係数"); el(svg, "text", { x: 2, y: 34, "font-size": 13, fill: "#57606a" }, "（kWh／月）");
+    R.forEach(function (q, i) { var c = q.p < 0.05 ? "#0072B2" : "#8c959f"; el(svg, "line", { x1: sx(i), x2: sx(i), y1: sy(q.b - 1.959964 * q.se), y2: sy(q.b + 1.959964 * q.se), stroke: c, "stroke-width": 2 }); el(svg, "circle", { cx: sx(i), cy: sy(q.b), r: 4, fill: c }); });
+    var y = 226; [["統制変数", CN, "c"], ["外れ値", TN, "t"], ["対象", SN, "s"]].forEach(function (g) { g[1].forEach(function (n, k) { el(svg, "text", { x: L - 6, y: y + 4, "text-anchor": "end", "font-size": 12, style: "font-size:12px", fill: "#1f2328" }, (k ? "" : g[0] + "：") + n); R.forEach(function (q, i) { el(svg, "circle", { cx: sx(i), cy: y, r: 3.4, fill: q[g[2]] === k ? "#1f2328" : "#e3e7eb" }); }); y += 19; }); y += 10; });
+    var sg5 = R.filter(function (q) { return q.p < 0.05; }).length, inc = R.filter(function (q) { return q.c >= 2; }), no = R.filter(function (q) { return q.c < 2; }), rg = function (a) { return mi(Math.min.apply(null, a.map(function (q) { return q.b; })), 0) + "〜" + mi(Math.max.apply(null, a.map(function (q) { return q.b; })), 0); };
+    $("e1").textContent = "係数は " + rg(R) + " kWh の範囲で、24通りのうち " + sg5 + "通りが5%水準で有意です。" + (sc ? "ただし、所得を入れない12通りでは " + rg(no) + "、入れた12通りでは " + rg(inc) + " と、はっきり分かれています。結果を決めているのは、所得を入れるかどうかです。" : "どの決め方でもマイナスで、大きさも近い値です。所得を入れない12通り（" + rg(no) + "）と入れた12通り（" + rg(inc) + "）にも、大きな違いはありません。");
+  }
+  onAll("data-sc", function (v) { sc = +v; draw1(); }); draw1();
+
+  // ---- 図2：調べていない要因の強さ ----
+  var D0 = DT[0], FULL = ols(D0.map(function (d) { return [1, d.x, d.size, d.inc, d.area]; }), D0.map(function (d) { return d.use; })), B0 = FULL.b[1];
+  function sd(a) { var m = mean(a); return Math.sqrt(sum(a.map(function (v) { return (v - m) * (v - m); })) / (a.length - 1)); }
+  var BM = [["size", "世帯人数", 2], ["inc", "所得", 3], ["area", "床面積", 4]].map(function (v) {
+    var o = ["size", "inc", "area"].filter(function (k) { return k !== v[0]; }), s = sd(D0.map(function (d) { return d[v[0]]; })), f = ols(D0.map(function (d) { return [1, d.x, d[o[0]], d[o[1]]]; }), D0.map(function (d) { return d[v[0]] / s; }));
+    return { n: v[1], a: Math.abs(FULL.b[v[2]] * s), b: Math.abs(f.b[1]), g: FULL.b[v[2]] * s, d: f.b[1] };
+  });
+  function draw2() {
+    var a = +$("ua").value, b = +$("ub").value, svg = $("f2"), sx = function (v) { return 48 + v / 1.5 * 398; }, sy = function (v) { return 248 - v / 100 * 236; }, nb = B0 + a * b; clear(svg); $("uav").textContent = a + " kWh"; $("ubv").textContent = b.toFixed(1) + " 標準偏差";
+    var d = "M" + sx(1.5) + " " + sy(100) + "L" + sx(-B0 / 100) + " " + sy(100); for (var v = -B0 / 100; v <= 1.5; v += 0.02) d += "L" + sx(v).toFixed(1) + " " + sy(-B0 / v).toFixed(1); d += "L" + sx(1.5) + " " + sy(-B0 / 1.5); el(svg, "path", { d: d + "z", fill: "#FBE3D6" });
+    [0, 25, 50, 75, 100].forEach(function (v) { el(svg, "text", { x: 42, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v); }); [0, 0.5, 1, 1.5].forEach(function (v) { el(svg, "text", { x: sx(v), y: 266, "text-anchor": v === 1.5 ? "end" : "middle", "font-size": 13, fill: "#57606a" }, v); }); el(svg, "line", { x1: 48, x2: 446, y1: 248, y2: 248, stroke: "#57606a" }); el(svg, "line", { x1: 48, x2: 48, y1: 12, y2: 248, stroke: "#57606a" });
+    el(svg, "text", { x: 247, y: 290, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "診断の有無による違い（横）　縦は使用量との関係"); el(svg, "text", { x: 436, y: 34, "text-anchor": "end", "font-size": 14, fill: "#A33F00" }, "差が消えるか、逆転する範囲");
+    BM.forEach(function (q) { el(svg, "rect", { x: sx(q.b) - 5, y: sy(q.a) - 5, width: 10, height: 10, fill: "#0072B2" }); el(svg, "text", { x: sx(q.b) + 10, y: sy(q.a) + (q.n === "床面積" ? 16 : q.n === "所得" ? -6 : 5), "font-size": 14, fill: "#0072B2" }, q.n); });
+    el(svg, "circle", { cx: sx(b), cy: sy(a), r: 8, fill: "#D55E00", stroke: "#fff", "stroke-width": 2 });
+    $("e2").textContent = "いまの係数は " + mi(B0, 1) + " kWh です。この強さの U があると、U を入れたときの係数は " + (Math.abs(nb) < 0.5 ? "ほぼ 0" : mi(nb, 1)) + " kWh になります。" + (nb >= -0.5 ? "差は消えるか、逆転します。" : nb > B0 / 2 ? "差は残りますが、半分より小さくなります。" : "差は残ります。") + "比べる目安として、世帯人数の強さは、使用量との関係が " + BM[0].a.toFixed(0) + " kWh、診断の有無による違いが " + BM[0].b.toFixed(2) + " 標準偏差です。";
+  }
+  ["ua", "ub"].forEach(function (i) { $(i).addEventListener("input", draw2); }); draw2();
+  (function () { var R = SP[0], b = R.map(function (q) { return q.b; }), m = R.filter(function (q) { return q.c === 3 && !q.t && !q.s; })[0]; $("okc").textContent = "世帯人数・所得・床面積をそろえた主な分析では、診断を受けた世帯の使用量は月" + (-m.b).toFixed(0) + " kWh 少なかった（95%信頼区間 " + (-m.b - 1.959964 * m.se).toFixed(0) + "〜" + (-m.b + 1.959964 * m.se).toFixed(0) + " kWh）。統制変数、外れ値の扱い、対象の範囲を変えた24通りでも、差は" + (-Math.max.apply(null, b)).toFixed(0) + "〜" + (-Math.min.apply(null, b)).toFixed(0) + " kWh で、向きは変わらなかった（付録C）。ただし、節電への関心など、調べていない要因の影響は残っている可能性がある。"; })();
+  window.__c = { data: data, specs: specs, DT: DT, SP: SP, BM: BM, B0: B0 };
+})();
+</script>
+</body>
+</html>

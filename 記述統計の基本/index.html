@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>記述統計の基本：分析の前に、データの全体を確かめる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、記述統計の基本を説明する解説ページです。平均値・中央値・標準偏差・四分位範囲が外れ値でどう動くか、同じデータをヒストグラム・箱ひげ図・バイオリン図で描くとどう見えるか、アンスコムの数値例、欠損の仕組みによる平均のずれを図で確かめられます。外れ値と欠損値の扱い、図の選び方、論文の記述統計の表の作り方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 記述統計</nav>
+<h1>記述統計の基本：分析の前に、データの全体を確かめる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。平均・中央値・標準偏差、外れ値と欠損値、図の選び方</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で見る：平均と中央値、外れ値</a></li>
+  <li><a href="#s3">考え方：真ん中とばらつきを表す数値</a></li>
+  <li><a href="#s4">図で見る：分布の形と、図の選び方</a></li>
+  <li><a href="#s5">散布図：2つの量の関係は、必ず図で見る</a></li>
+  <li><a href="#s6">外れ値の扱い</a></li>
+  <li><a href="#s7">欠損値の扱い</a></li>
+  <li><a href="#s8">論文での書き方：記述統計の表</a></li>
+  <li><a href="#s9">分析ソフトでの書き方</a></li>
+  <li><a href="#s10">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>記述統計</b>は、集めたデータを、平均やばらつきなどの少ない数値と図に<b>要約する</b>ことです。検定や回帰の前に、必ず行います。</p>
+  <p>目的は2つあります。読み手に「どんなデータか」を伝えることと、<b>入力の間違い、外れ値、欠損値、分布の偏りを、分析の前に見つける</b>ことです。</p>
+  <p>平均だけでは、データの姿は分かりません。<b>真ん中・ばらつき・形</b>の3つを、数値と図の両方で見ます。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：平均と中央値、外れ値</h2>
+<p>大学生30人の1か月のアルバイト収入、という<b>作った仮のデータ</b>です。つまみで、31人目の収入を変えてみてください。</p>
+<div class="fig">
+  <div class="slider"><label for="ex">31人目の収入：<b id="exv"></b></label><br><input type="range" id="ex" min="0" max="80" step="1" value="6"></div>
+  <svg id="f1" viewBox="0 0 460 190" role="img" aria-label="31人の収入の点と、平均・中央値の位置"></svg>
+  <div class="legend"><span style="--c:#0072B2">30人</span><span style="--c:#D55E00">31人目</span></div>
+  <div class="tablewrap"><table class="num tight">
+    <thead><tr><th></th><th>平均値</th><th>中央値</th><th>標準偏差</th><th>四分位範囲</th></tr></thead>
+    <tbody id="t1"></tbody>
+  </table></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p><b>平均値と標準偏差は、たった1つの極端な値で大きく動きます。</b>中央値と四分位範囲は、並べたときの真ん中あたりの値で決まるので、ほとんど動きません。この性質を<b>頑健</b>（がんけん）と言います。</p>
+</section>
+
+<section>
+<h2 id="s3">3. 考え方：真ん中とばらつきを表す数値</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>数値</th><th>意味</th><th>向いているとき、気をつけること</th></tr></thead>
+  <tbody>
+    <tr><td>平均値</td><td>合計 ÷ 個数</td><td>左右対称に近い分布。合計に意味があるとき。外れ値に弱い</td></tr>
+    <tr><td>中央値</td><td>小さい順に並べた真ん中の値（偶数個なら、真ん中の2つの平均）</td><td>収入や価格のように、片側に長く伸びる分布</td></tr>
+    <tr><td>最頻値</td><td>一番多い値や区分</td><td>学部や選択肢のような、区分のデータ</td></tr>
+    <tr><td>分散</td><td>平均からのずれの2乗を足し、<i>n</i> − 1 で割ったもの（不偏分散）</td><td>単位が2乗になるので、そのままでは読みにくい。計算の途中で使う</td></tr>
+    <tr><td>標準偏差</td><td>分散の平方根</td><td>元のデータと同じ単位で読める。「平均からのずれの、代表的な大きさ」</td></tr>
+    <tr><td>四分位数</td><td>小さい順に並べて4等分する、3つの区切りの値。2つ目は中央値</td><td>3つ目 − 1つ目が<b>四分位範囲</b>（IQR）で、真ん中の半分の人が入る幅</td></tr>
+    <tr><td>最小値・最大値</td><td>端の値</td><td>入力の間違いを見つけるのに使う（年齢が200、満足度が55など）</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="eq">分散 = Σ ( 値 − 平均 )<sup>2</sup> ÷ ( <i>n</i> − 1 )、　標準偏差 = √分散</div>
+<p><i>n</i> ではなく <i>n</i> − 1 で割るのは、標本から母集団のばらつきを見積もるときの決まりです（<a href="../自由度/index.html">自由度</a>）。多くのソフトはこちらを使いますが、Python の numpy のように <i>n</i> で割るものもあります。</p>
+<ul>
+  <li><b>標準偏差と標準誤差は別のものです。</b>標準偏差は<b>人や店どうしのばらつき</b>、標準誤差は<b>平均などの推定値のぶれ</b>を表します（<a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>）。</li>
+  <li><b>「平均 ± 標準偏差に約68%が入る」と言えるのは、正規分布のときです。</b>ほかの分布では、この割合は保証されません。収入のように偏ったデータでは、平均 − 標準偏差がマイナスになることもあります。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">4. 図で見る：分布の形と、図の選び方</h2>
+<p>平均がだいたい同じ3つの<b>作った仮のデータ</b>（200人の1日のスマートフォンの利用時間）を、3種類の図で描きました。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-sh="0">左右対称</button><button type="button" data-sh="1">右に長く伸びる</button><button type="button" data-sh="2">山が2つ</button></div>
+  <div class="slider"><label for="bw">ヒストグラムの棒の幅：<b id="bwv"></b></label><br><input type="range" id="bw" min="10" max="90" step="10" value="30"></div>
+  <svg id="f2" viewBox="0 0 460 390" role="img" aria-label="同じデータのヒストグラム、箱ひげ図、バイオリン図"></svg>
+  <div class="readout"><span>平均値：<b id="m2"></b></span><span>中央値：<b id="d2"></b></span><span>標準偏差：<b id="s2v"></b></span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>図</th><th>分かること</th><th>気をつけること</th></tr></thead>
+  <tbody>
+    <tr><td>ヒストグラム</td><td>分布の形。山の数、偏り</td><td>棒の幅で見え方が変わる。いくつか試す。縦軸は0から始める</td></tr>
+    <tr><td>箱ひげ図</td><td>中央値、四分位数、外れ値の候補。たくさんのグループを並べて比べやすい</td><td><b>山が2つあることは分からない</b>。人数も見えないので、書き添える</td></tr>
+    <tr><td>バイオリン図</td><td>分布の形を、グループごとに並べて比べる</td><td>なめらかに描くので、人数が少ないと、実際にはない山が見えることがある</td></tr>
+    <tr><td>散布図</td><td>2つの量の関係</td><td>点が重なるときは、半透明にする</td></tr>
+    <tr><td>ヒートマップ</td><td>表の値の大小を、色の濃さで見る（<a href="../相関行列/index.html">相関行列</a>など）</td><td>正確な値は読めないので、数字も入れる。色は、見分けやすい組み合わせにする</td></tr>
+    <tr><td>棒グラフ</td><td>区分ごとの人数や割合</td><td>縦軸を途中から始めない。平均だけの棒は、ばらつきが見えない</td></tr>
+    <tr><td>折れ線グラフ</td><td>時間による変化</td><td>順番のない区分（学部など）を線で結ばない</td></tr>
+    <tr><td>レーダーチャート</td><td>1つの対象の、いくつかの指標のバランス</td><td>項目の並べ方で形も面積も変わる。比べるなら棒グラフの方が正確に読める</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2 id="s5">5. 散布図：2つの量の関係は、必ず図で見る</h2>
+<p>統計学者アンスコムが1973年の論文で示した、4組のデータです。<b>平均、分散、相関係数、回帰の直線が、どれもほとんど同じ</b>になるように作られています。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-an="0">1組目</button><button type="button" data-an="1">2組目</button><button type="button" data-an="2">3組目</button><button type="button" data-an="3">4組目</button></div>
+  <svg id="f3" viewBox="0 0 460 260" role="img" aria-label="アンスコムの数値例の散布図と回帰直線"></svg>
+  <div class="readout"><span>x の平均：<b id="ax"></b></span><span>y の平均：<b id="ay"></b></span><span>相関係数：<b id="ar"></b></span><span>回帰の直線：<b id="al"></b></span></div>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+<p>数値だけを見ていると、4つの違いにまったく気づけません。相関や<a href="../回帰分析の基本/index.html">回帰</a>の前に、散布図を描きます。</p>
+</section>
+
+<section>
+<h2 id="s6">6. 外れ値の扱い</h2>
+<p>箱ひげ図では、「第1四分位数 − 1.5 × 四分位範囲」より小さい値と、「第3四分位数 + 1.5 × 四分位範囲」より大きい値を、点で示すのが一般的です。これは<b>見直す候補を見つける目安</b>で、「除いてよい値」という意味ではありません。</p>
+<ol>
+  <li><b>入力や単位の間違いかを確かめる。</b>「30000円」と「3万円」の混在など。間違いなら、元の記録に戻って直します。直せなければ欠損値にします。</li>
+  <li><b>調べたい対象に入るかを考える。</b>学部生の調査に大学院生が混ざっていた、などなら、対象の決まりに従って除きます。</li>
+  <li><b>本当の値なら、残す。</b>大きな会社や高収入の人は、現実にいます。中央値を使う、<a href="../回帰分析の基本/index.html">対数にする</a>、順位を使う検定にするなど、影響を受けにくい方法を考えます。</li>
+  <li><b>入れた場合と除いた場合の両方を示す。</b>結論が変わるなら、そのことを書きます（<a href="../頑健性の確認/index.html">頑健性の確認</a>）。</li>
+</ol>
+<div class="ng">外れ値を除いたところ、有意になったので、除いた結果を報告した。</div>
+</section>
+
+<section>
+<h2 id="s7">7. 欠損値の扱い</h2>
+<p><b>欠損値</b>は、記録がない値です。大切なのは数だけでなく、<b>なぜ欠けたか</b>です。200人に収入をたずねた、という<b>作った仮のデータ</b>で、約3割が答えなかったときの平均を比べます。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-ms="0">たまたま欠けた</button><button type="button" data-ms="1">1年生ほど答えない</button><button type="button" data-ms="2">収入の高い人ほど答えない</button></div>
+  <svg id="f4" viewBox="0 0 460 150" role="img" aria-label="全員の平均と、答えた人だけの平均"></svg>
+  <div class="explain" id="e4" aria-live="polite"></div>
+</div>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>欠け方</th><th>意味</th><th>答えた人だけで分析すると</th></tr></thead>
+  <tbody>
+    <tr><td>完全に偶然（MCAR）</td><td>欠けたかどうかが、どの変数とも関係ない</td><td>偏らない。人数が減るので、推定のぶれは大きくなる</td></tr>
+    <tr><td>ほかの変数で説明できる（MAR）</td><td>学年など、<b>調べてある情報</b>が同じ人の間では、欠けるかどうかが、欠けた値と関係ない</td><td>単純な平均は偏ることがある。学年を考えた分析で直せる</td></tr>
+    <tr><td>欠けた値そのものに関係（MNAR）</td><td>学年などをそろえても、収入の高い人ほど答えない</td><td>偏ることがある。<b>手元のデータだけでは、直すことも、見分けることも難しい</b></td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><b>欠損値を0や平均値で埋めない。</b>0は「収入がない」という別の意味になります。平均値で埋めると、ばらつきが実際より小さくなり、標準誤差も小さく出ます。</li>
+  <li><b>「999」「−1」「無回答」などの記号が、数値として計算に入っていないかを確かめます。</b></li>
+  <li><b>まず、欠けた人数と割合を変数ごとに示します。</b>次に、どうして欠けたのかを考え、欠けた人とそろった人の特徴を比べます。使う変数がそろった人だけで分析するのは、そのうえで<b>偏りが小さいと考えられるとき</b>です。「欠損が○割以下なら安全」という決まりはありません。</li>
+  <li>欠けた値をいくつもの候補で埋めて、その不確かさも計算に入れる方法を<b>多重代入法</b>と呼びます。MAR と考えられるときの、本格的な対処です。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s8">8. 論文での書き方：記述統計の表</h2>
+<p>分析に使う変数を全部並べた表を、分析の節の最初に置きます。下は、この資料の仮のデータから作った例です。</p>
+<p style="margin-bottom:0"><b>表1　記述統計</b></p>
+<div class="tablewrap"><table class="num tight w7">
+  <thead><tr><th>変数</th><th>人数</th><th>平均値</th><th>標準偏差</th><th>最小値</th><th>中央値</th><th>最大値</th></tr></thead>
+  <tbody id="t5"></tbody>
+</table></div>
+<p class="note">注：作った仮の数値。収入の人数が少ないのは、無回答（「収入の高い人ほど答えない」の例）があるため。</p>
+<ul>
+  <li><b>単位と人数を必ず書く。</b>変数ごとに人数が違うときは、その理由も書きます。</li>
+  <li><b>桁をそろえる。</b>平均と標準偏差は、元のデータより1桁細かいくらいで十分です。</li>
+  <li><b>区分の変数は、人数と割合で書く。</b>「学部の平均は2.3」には意味がありません。学年のように順番のあるものも、人数と割合の方が伝わります。はい・いいえ（1・0）の変数の平均は、「はい」の割合になります。</li>
+  <li><b>偏った分布には、中央値と四分位数を添える。</b></li>
+  <li><b>表を貼るだけにせず、読み手に見てほしい点を本文で1〜2文書く。</b></li>
+</ul>
+<div class="ok"><span id="okd"></span></div>
+</section>
+
+<section>
+<h2 id="s9">9. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>summary(d$income)                      # 最小、四分位数、中央値、平均、最大、欠損の数
+sd(d$income, na.rm = TRUE)             # 標準偏差（n − 1 で割る）
+quantile(d$income, c(.25, .5, .75), na.rm = TRUE)
+colSums(is.na(d))                      # 変数ごとの欠損の数
+table(d$grade, useNA = "ifany")        # 区分の人数（欠損も数える）
+
+hist(d$income, breaks = 20)            # ヒストグラム
+boxplot(income ~ grade, data = d)      # 箱ひげ図
+plot(d$hours, d$income)                # 散布図</code></pre>
+<h3>Python（pandas）</h3>
+<pre><code>import pandas as pd, matplotlib.pyplot as plt
+
+print(d.describe().T)                  # 人数、平均、標準偏差（n − 1）、最小、四分位数、最大
+print(d.isna().sum())                  # 変数ごとの欠損の数
+print(d["grade"].value_counts(dropna=False))
+
+fig, ax = plt.subplots(1, 3, figsize=(12, 4))
+d["income"].plot.hist(bins=20, ax=ax[0])          # ヒストグラム
+d.boxplot(column="income", by="grade", ax=ax[1])  # 箱ひげ図
+d.plot.scatter("hours", "income", alpha=0.5, ax=ax[2])   # 散布図
+plt.tight_layout(); plt.savefig("overview.png", dpi=200)</code></pre>
+<p class="note">四分位数の計算には、いくつかの決め方があります。人数が少ないと、ソフトによって少し違う値になります（この資料は、R の <code>quantile()</code> と pandas の初期設定と同じ決め方です。R の <code>boxplot()</code> の箱の端は、少し違う決め方をします）。</p>
+</section>
+
+<section>
+<h2 id="s10">10. よくある質問</h2>
+<details>
+  <summary>5段階評価の平均を出してもよいですか？</summary>
+  <p>よく行われますが、段階の間隔が等しいとみなすことになります。1つの質問なら、まず各段階の人数と割合を示し、平均は補助にします。いくつかの質問をまとめた尺度得点なら、平均と標準偏差を使うのがふつうです（<a href="../リッカート尺度/index.html">リッカート尺度</a>）。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>11. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
+  <a href="../相関分析の基本と種類/index.html">相関分析の基本と種類</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../標準化/index.html">標準化（Zスコア）</a>
+  <a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>
+  <a href="../相関行列/index.html">相関行列</a>
+  <a href="../統計の結果の書き方/index.html">統計の結果の書き方</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認</a>
+</p>
+<ul class="note">
+  <li>Anscombe, F. J. (1973). Graphs in statistical analysis. <i>The American Statistician</i>, 27(1), 17–21.</li>
+  <li>Rubin, D. B. (1976). Inference and missing data. <i>Biometrika</i>, 63(3), 581–592.</li>
+</ul>
+</section>
+
+<section>
+<h2>12. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。外れ値で平均が動く図、3種類の図で分布を見る図、アンスコムの散布図、欠損の仕組みの図、記述統計の表の例を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function mean(a) { return sum(a) / a.length; }
+  function sdv(a) { var m = mean(a); return Math.sqrt(sum(a.map(function (v) { return (v - m) * (v - m); })) / (a.length - 1)); }
+  function qt(a, p) { var s = a.slice().sort(function (x, y) { return x - y; }), h = (s.length - 1) * p, i = Math.floor(h); return i + 1 < s.length ? s[i] + (h - i) * (s[i + 1] - s[i]) : s[i]; }   // R の type 7、pandas と同じ
+  function man(v, d) { return mi(v, d === undefined ? 1 : d) + "万円"; }
+
+  // ---- 図1：外れ値 ----
+  var A30 = (function () { var r = rng(64), a = []; for (var i = 0; i < 30; i++) a.push(Math.max(0, Math.round(10 * (5.6 + 2.1 * randn(r))) / 10)); return a; })();
+  function draw1() {
+    var x = +$("ex").value, a = A30.concat([x]), svg = $("f1"), sx = function (v) { return 14 + v / 80 * 432; }, m = mean(a), d = qt(a, 0.5); clear(svg); $("exv").textContent = x + "万円";
+    el(svg, "line", { x1: 14, x2: 446, y1: 140, y2: 140, stroke: "#57606a" });
+    [0, 20, 40, 60, 80].forEach(function (v) { el(svg, "text", { x: sx(v), y: 160, "text-anchor": v ? (v === 80 ? "end" : "middle") : "start", "font-size": 13, fill: "#57606a" }, v); }); el(svg, "text", { x: 230, y: 182, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "1か月の収入（万円）。点は1万円単位に丸めて表示");
+    var H = {}; A30.concat([x]).forEach(function (v, i) { var k = Math.round(v); H[k] = (H[k] || 0) + 1; el(svg, "circle", { cx: sx(k), cy: 140 - 6 - (H[k] - 1) * 10, r: 4.6, fill: i === 30 ? "#D55E00" : "#0072B2", "fill-opacity": 0.8 }); });
+    [[m, "平均", 34, "#B35900"], [d, "中央値", 16, "#007A5A"]].forEach(function (q) { el(svg, "line", { x1: sx(q[0]), x2: sx(q[0]), y1: q[2] + 4, y2: 140, stroke: q[3], "stroke-width": 2.5, "stroke-dasharray": q[1] === "平均" ? "none" : "5 3" }); el(svg, "text", { x: sx(q[0]) + 6, y: q[2] + 12, "font-size": 14, "font-weight": 700, fill: q[3] }, q[1] + " " + man(q[0])); });
+    var t = $("t1"); clear(t); [["30人だけ", A30], ["31人", a]].forEach(function (q) { row(t, [q[0], man(mean(q[1])), man(qt(q[1], 0.5)), man(sdv(q[1])), man(qt(q[1], 0.75) - qt(q[1], 0.25))]); });
+    var b = a.filter(function (v) { return v > m; }).length;
+    $("e1").textContent = "31人目が " + x + "万円のとき、平均値は " + man(mean(A30)) + " から " + man(m) + " に、中央値は " + man(qt(A30, 0.5)) + " から " + man(d) + " に変わりました。" + (x >= 40 ? "平均より多くかせぐ人は、31人のうち " + b + "人だけです。「平均的な学生」の姿からは離れています。" : x <= 12 ? "ほかの人と近い値なので、どちらもほとんど変わりません。" : "平均の方が大きく動き始めています。");
+  }
+  $("ex").addEventListener("input", draw1); draw1();
+
+  // ---- 図2：分布の形 ----
+  var SHP = [0, 1, 2].map(function (k) { var r = rng(300 + k), a = []; for (var i = 0; i < 200; i++) { var v = k === 0 ? 180 + 45 * randn(r) : k === 1 ? 148 * Math.exp(0.62 * randn(r)) : (r() < 0.5 ? 100 : 260) + 26 * randn(r); a.push(Math.max(5, Math.min(590, Math.round(v)))); } return a; }), sh = 0;
+  function kde(a, x, h) { return sum(a.map(function (v) { var z = (x - v) / h; return Math.exp(-z * z / 2); })) / (a.length * h * Math.sqrt(2 * Math.PI)); }
+  function draw2() {
+    press("data-sh", sh); var a = SHP[sh], bw = +$("bw").value, svg = $("f2"), sx = function (v) { return 40 + v / 640 * 406; }; clear(svg); $("bwv").textContent = bw + "分";
+    var n = Math.ceil(600 / bw), H = []; for (var i = 0; i < n; i++) H.push(a.filter(function (v) { return v >= i * bw && v < (i + 1) * bw; }).length); var mx = Math.max.apply(null, H);
+    el(svg, "text", { x: 2, y: 14, "font-size": 13, fill: "#57606a" }, "ヒストグラム（人数）"); H.forEach(function (h, i) { if (h) el(svg, "rect", { x: sx(i * bw), y: 160 - h / mx * 135, width: Math.max(1, sx((i + 1) * bw) - sx(i * bw) - 1), height: h / mx * 135, fill: "#0072B2", "fill-opacity": 0.8 }); }); el(svg, "text", { x: 34, y: 36, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, mx); el(svg, "text", { x: 34, y: 164, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, 0);
+    el(svg, "line", { x1: 40, x2: 446, y1: 160, y2: 160, stroke: "#57606a" });
+    var q1 = qt(a, 0.25), q2 = qt(a, 0.5), q3 = qt(a, 0.75), I = q3 - q1, In = a.filter(function (v) { return v >= q1 - 1.5 * I && v <= q3 + 1.5 * I; }), lo = Math.min.apply(null, In), hi = Math.max.apply(null, In), y = 218;
+    el(svg, "text", { x: 2, y: 188, "font-size": 13, fill: "#57606a" }, "箱ひげ図"); el(svg, "line", { x1: sx(lo), x2: sx(hi), y1: y, y2: y, stroke: "#1f2328" }); [lo, hi].forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: y - 8, y2: y + 8, stroke: "#1f2328" }); });
+    el(svg, "rect", { x: sx(q1), y: y - 17, width: sx(q3) - sx(q1), height: 34, fill: "#F3CB7E", stroke: "#1f2328" }); el(svg, "line", { x1: sx(q2), x2: sx(q2), y1: y - 17, y2: y + 17, stroke: "#1f2328", "stroke-width": 3 });
+    var O = a.filter(function (v) { return v < lo || v > hi; }); O.forEach(function (v) { el(svg, "circle", { cx: sx(v), cy: y, r: 3.5, fill: "none", stroke: "#D55E00", "stroke-width": 1.5 }); });
+    el(svg, "text", { x: 2, y: 264, "font-size": 13, fill: "#57606a" }, "バイオリン図"); var h = 0.9 * Math.min(sdv(a), I / 1.34) * Math.pow(200, -0.2), P = [], km = 0; for (var v = 0; v <= 600; v += 6) { var k = kde(a, v, h); km = Math.max(km, k); P.push([v, k]); }
+    P = P.filter(function (p) { return p[1] > km * 0.004; }); el(svg, "path", { d: "M" + P.map(function (p) { return sx(p[0]).toFixed(1) + " " + (302 - p[1] / km * 34).toFixed(1); }).join("L") + "L" + P.slice().reverse().map(function (p) { return sx(p[0]).toFixed(1) + " " + (302 + p[1] / km * 34).toFixed(1); }).join("L") + "z", fill: "#8FD3BD", stroke: "#007A5A" });
+    [0, 120, 240, 360, 480, 600].forEach(function (v) { el(svg, "text", { x: sx(v), y: 360, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v); }); el(svg, "text", { x: 243, y: 382, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "1日の利用時間（分）");
+    $("m2").textContent = mi(mean(a), 0) + "分"; $("d2").textContent = mi(q2, 0) + "分"; $("s2v").textContent = mi(sdv(a), 0) + "分";
+    $("e2").textContent = ["平均と中央値がほとんど同じです。ヒストグラムとバイオリン図で、真ん中に1つの山があることが分かります。", "長く使う一部の人に引っぱられて、平均が中央値より " + mi(mean(a) - q2, 0) + "分大きくなっています。箱ひげ図では、右側に外れ値の候補が " + O.filter(function (v) { return v > hi; }).length + "人出ます。", "平均は " + mi(mean(a), 0) + "分ですが、平均の前後20分の人は200人のうち " + a.filter(function (v) { return Math.abs(v - mean(a)) <= 20; }).length + "人しかいません。箱ひげ図には、山が2つあることがまったく表れません。2つのグループが混ざっていないかを考えます。"][sh] + (bw >= 80 ? "棒の幅が広すぎて、形がつぶれています。" : bw <= 10 ? "棒の幅が狭すぎて、でこぼこが目立ちます。" : "");
+  }
+  onAll("data-sh", function (v) { sh = +v; draw2(); }); $("bw").addEventListener("input", draw2); draw2();
+
+  // ---- 図3：アンスコムの数値例（1973年の論文のデータ） ----
+  var X1 = [10, 8, 13, 9, 11, 14, 6, 4, 12, 7, 5], AN = [[X1, [8.04, 6.95, 7.58, 8.81, 8.33, 9.96, 7.24, 4.26, 10.84, 4.82, 5.68]], [X1, [9.14, 8.14, 8.74, 8.77, 9.26, 8.10, 6.13, 3.10, 9.13, 7.26, 4.74]], [X1, [7.46, 6.77, 12.74, 7.11, 7.81, 8.84, 6.08, 5.39, 8.15, 6.42, 5.73]], [[8, 8, 8, 8, 8, 8, 8, 19, 8, 8, 8], [6.58, 5.76, 7.71, 8.84, 8.47, 7.04, 5.25, 12.50, 5.56, 7.91, 6.89]]], an = 0;
+  function fit(x, y) { var mx = mean(x), my = mean(y), sxy = sum(x.map(function (v, i) { return (v - mx) * (y[i] - my); })), sxx = sum(x.map(function (v) { return (v - mx) * (v - mx); })), syy = sum(y.map(function (v) { return (v - my) * (v - my); })); return { b: sxy / sxx, a: my - sxy / sxx * mx, r: sxy / Math.sqrt(sxx * syy) }; }
+  function draw3() {
+    press("data-an", an); var D = AN[an], f = fit(D[0], D[1]), svg = $("f3"), sx = function (v) { return 40 + (v - 2) / 18 * 406; }, sy = function (v) { return 215 - (v - 2) / 12 * 205; }; clear(svg);
+    [2, 6, 10, 14].forEach(function (v) { el(svg, "line", { x1: 40, x2: 446, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }); el(svg, "text", { x: 34, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v); }); [4, 8, 12, 16, 20].forEach(function (v) { el(svg, "text", { x: sx(v), y: 234, "text-anchor": v === 20 ? "end" : "middle", "font-size": 13, fill: "#57606a" }, v); }); el(svg, "text", { x: 243, y: 254, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "x（横）　縦は y");
+    el(svg, "line", { x1: sx(3), x2: sx(20), y1: sy(f.a + 3 * f.b), y2: sy(f.a + 20 * f.b), stroke: "#E69F00", "stroke-width": 2.5 }); D[0].forEach(function (x, i) { el(svg, "circle", { cx: sx(x), cy: sy(D[1][i]), r: 5.5, fill: "#0072B2", "fill-opacity": 0.8 }); });
+    $("ax").textContent = mean(D[0]).toFixed(1); $("ay").textContent = mean(D[1]).toFixed(2); $("ar").textContent = f.r.toFixed(2); $("al").textContent = "y = " + f.a.toFixed(2) + " + " + f.b.toFixed(2) + "x";
+    $("e3").textContent = ["直線の関係に、ばらつきが加わった形です。相関係数と回帰の直線で要約してよい例です。", "直線ではなく、曲線の関係です。直線を当てはめるのは合っていません。", "ほぼ完全な直線に、外れ値が1つ混ざっています。1つの点が、直線の傾きを変えています。", "x がほとんど同じ値で、右端の1点だけで傾きが決まっています。この点がなければ、傾きを計算できません。"][an];
+  }
+  onAll("data-an", function (v) { an = +v; draw3(); }); draw3();
+
+  // ---- 図4：欠損の仕組み ----
+  var MS = (function () { var r = rng(2025), A = []; for (var i = 0; i < 200; i++) { var g = 1 + Math.floor(r() * 4), x = Math.max(0, Math.round(10 * (2.6 + 1.15 * g + 1.9 * randn(r))) / 10); A.push({ g: g, x: x, u: r() }); } return A; })(), ms = 2;
+  function seen(k) { return MS.filter(function (p) { var pr = k === 0 ? 0.3 : k === 1 ? [0.72, 0.3, 0.13, 0.06][p.g - 1] : 1 / (1 + Math.exp(-(p.x - 7.2) * 0.95)); return p.u >= pr; }); }
+  function draw4() {
+    press("data-ms", ms); var S = seen(ms), all = mean(MS.map(function (p) { return p.x; })), ob = mean(S.map(function (p) { return p.x; })), adj = sum([1, 2, 3, 4].map(function (g) { var P = MS.filter(function (p) { return p.g === g; }), Q = S.filter(function (p) { return p.g === g; }); return P.length / 200 * mean(Q.map(function (p) { return p.x; })); })), svg = $("f4"); clear(svg);
+    [["全員（200人）", all, "#8c959f"], ["答えた人だけ（" + S.length + "人）", ob, "#0072B2"], ["学年をそろえて計算", adj, "#009E73"]].forEach(function (q, i) { var y = 6 + i * 47; el(svg, "text", { x: 2, y: y + 22, "font-size": 14, fill: "#1f2328" }, q[0]); el(svg, "rect", { x: 170, y: y + 3, width: 215 * q[1] / 8, height: 28, fill: q[2], "fill-opacity": 0.85 }); el(svg, "text", { x: 176 + 215 * q[1] / 8, y: y + 22, "font-size": 14, "font-weight": 700, fill: "#1f2328" }, man(q[1], 2)); });
+    $("e4").textContent = ["答えた人だけの平均は、全員の平均とほとんど同じです（差は " + sg(ob - all, 2) + "万円）。たまたま欠けただけなら、人数が減るだけで済みます。", "収入の少ない1年生が抜けたので、答えた人だけの平均は " + sg(ob - all, 2) + "万円ずれました。学年ごとの平均を出し、元の学年の割合で合わせると、差は " + sg(adj - all, 2) + "万円まで縮みます。", "高収入の人が抜けたので、答えた人だけの平均は " + sg(ob - all, 2) + "万円ずれました。学年をそろえても " + sg(adj - all, 2) + "万円ずれたままです。実際の調査では灰色の棒は見えないので、ずれていることにも気づけません。"][ms] + "「学年をそろえて計算」は、全員の学年が分かっている場合の計算です。";
+  }
+  onAll("data-ms", function (v) { ms = +v; draw4(); }); draw4();
+  (function () {
+    var S = seen(2).map(function (p) { return p.x; }), G = MS.map(function (p) { return p.g; }), V = [["1か月の収入（万円）", S, 1], ["1日の利用時間（分）", SHP[1], 0]];
+    V.forEach(function (v) { var a = v[1], d = v[2]; row($("t5"), [v[0], a.length, mi(mean(a), d + 1), mi(sdv(a), d + 1), mi(Math.min.apply(null, a), d), mi(qt(a, 0.5), d), mi(Math.max.apply(null, a), d)]); });
+    $("okd").textContent = "1日の利用時間は、平均 " + mi(mean(SHP[1]), 0) + "分（標準偏差 " + mi(sdv(SHP[1]), 0) + "分）、中央値 " + mi(qt(SHP[1], 0.5), 0) + "分で、一部の長時間利用者の影響で右に偏っていた（表1、図○）。収入は200人のうち" + (200 - S.length) + "人（" + pct((200 - S.length) / 200, 0) + "）が無回答だった。高収入の人ほど回答を避けた可能性があり、実際の平均より低く出ているおそれがある。";
+  })();
+  window.__a = { A30: A30, SHP: SHP, AN: AN, fit: fit, MS: MS, seen: seen, qt: qt, sdv: sdv, mean: mean };
+})();
+</script>
+</body>
+</html>

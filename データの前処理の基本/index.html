@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>データの前処理の基本：集めたデータを、分析できる形に整える</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、データの前処理の基本を説明する解説ページです。重複・表記のゆれ・単位・無回答の記号・けた違いを1つずつ直すと平均がどう変わるか、2つの表をつなぐときに行が消えたり増えたりする様子、対数や標準化で分布がどう変わるかを図で試せます。前処理の手順、表の形、ダミー変数、記録の残し方、論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › データの加工</nav>
+<h1>データの前処理の基本：集めたデータを、分析できる形に整える</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。表記と単位をそろえる、表をつなぐ、値を変換する、記録を残す</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で見る：汚れた表を直す</a></li>
+  <li><a href="#s3">前処理の手順</a></li>
+  <li><a href="#s4">表の形：1行に何を書くか</a></li>
+  <li><a href="#s5">図で見る：2つの表をつなぐ</a></li>
+  <li><a href="#s6">図で見る：値を変換する</a></li>
+  <li><a href="#s7">区分を数値にする・数値を区切る</a></li>
+  <li><a href="#s8">やり直せるように記録する</a></li>
+  <li><a href="#s9">論文での書き方</a></li>
+  <li><a href="#s10">分析ソフトでの書き方</a></li>
+  <li><a href="#s11">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>前処理</b>は、集めたままのデータ（<b>生データ</b>）を、正しく計算できる形に整える作業です。「8,200円」「1.1万」「無回答は999999」のような値が混ざったままでは、平均も回帰も正しく計算できません。</p>
+  <p>料理でいえば、材料を洗い、傷んだ所を取り、大きさをそろえる下ごしらえです。<b>間違っていても分析ソフトはエラーを出さず、もっともらしい数値を返す</b>ことがあるので、自分で確かめます。</p>
+  <p>守ることは2つです。<b>生データは書き換えずに残すこと。何をどう変えたかを、すべて記録すること。</b></p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：汚れた表を直す</h2>
+<p>学生11人に、所属の学部、1か月の電気代、満足度（1〜5）をたずねた、という<b>作った仮のデータ</b>です。満足度の9と、電気代の999999は「無回答」の記号です。下のチェックを1つずつ入れて、平均がどう変わるかを見てください。この図では、半角の数字だけの値を「数値として読めた」とみなします（ソフトによって扱いは違います）。</p>
+<div class="fig">
+  <div class="steps" style="display:block">
+    <label style="display:block"><input type="checkbox" data-fx="dup"> 重複した行を除く</label>
+    <label style="display:block"><input type="checkbox" data-fx="name"> 学部の書き方をそろえる</label>
+    <label style="display:block"><input type="checkbox" data-fx="num"> 電気代の「円」「,」「万」と全角の数字を直し、数値にする</label>
+    <label style="display:block"><input type="checkbox" data-fx="na"> 無回答の記号（999999、9）を、欠損値にする</label>
+    <label style="display:block"><input type="checkbox" data-fx="err"> けた違いの値を、回答票に戻って直す</label>
+  </div>
+  <div class="tablewrap"><table class="num tight">
+    <thead><tr><th>番号</th><th>学部</th><th>電気代</th><th>満足度</th></tr></thead>
+    <tbody id="t1"></tbody>
+  </table></div>
+  <div class="readout"><span>行の数：<b id="r1"></b></span><span>学部の種類：<b id="r2"></b></span><span>数値として読めた電気代：<b id="r3"></b></span><span>電気代の平均：<b id="r4"></b></span><span>満足度の平均：<b id="r5"></b></span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+</section>
+
+<section>
+<h2 id="s3">3. 前処理の手順</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>順番</th><th>すること</th><th>確かめ方</th></tr></thead>
+  <tbody>
+    <tr><td>1. 生データを別に保存する</td><td>元のファイルは開いて書き換えない。作業は写しで行う</td><td>いつでも最初からやり直せるか</td></tr>
+    <tr><td>2. 全体を見る</td><td>行と列の数、列の名前と単位、値の種類（数値か文字か）を確かめる</td><td>行の数は、回答者の数や「県の数 × 年の数」と合うか</td></tr>
+    <tr><td>3. 重複を調べる</td><td>同じ回答者や、同じ「県と年」の行が2つないかを見る</td><td>番号ごとに行を数え、2以上がないか</td></tr>
+    <tr><td>4. 表記と単位をそろえる</td><td>全角と半角、空白、略称、「円」と「万円」、西暦と元号をそろえる</td><td>区分の一覧と件数を出し、同じものが分かれていないか</td></tr>
+    <tr><td>5. 欠損値を決める</td><td>空欄、「−」「999」「無回答」を、欠損値に直す。何が無回答の記号かは、調査票やデータの説明書で確かめる。「質問の対象外」は、無回答と分けておく</td><td>変数ごとの欠損の数</td></tr>
+    <tr><td>6. ありえない値・矛盾を調べる</td><td>満足度が7、開始日より終了日が前、内訳の合計が総数と合わない、など</td><td>最小値と最大値、変数どうしの計算</td></tr>
+    <tr><td>7. 表をつなぐ・集計する</td><td>別の統計と結合する。日ごとの値を月ごとにまとめる、など</td><td>前と後の行の数と合計（5節）</td></tr>
+    <tr><td>8. 分析用の変数を作る</td><td>1人あたり、対数、ダミー変数など</td><td>数行を手で計算して合うか</td></tr>
+    <tr><td>9. 記録して、別の名前で保存する</td><td>何件を、なぜ直したか・除いたかを書く</td><td>生データから、同じ結果をもう一度作れるか</td></tr>
+  </tbody>
+</table>
+</div>
+<p>順番は目安で、行ったり来たりします。単位をそろえて初めて、けた違いに気づくこともあります。</p>
+<ul>
+  <li><b>見つけたおかしな値を、想像で直さない。</b>元の記録で確かめられたときだけ直します。間違いだと分かっても正しい値が分からなければ、欠損値にします。<b>間違いかどうか分からない値は残し</b>、除いた場合の結果と比べます。除くかどうかの考え方は、<a href="../記述統計の基本/index.html#s6">外れ値の扱い</a>にあります。</li>
+  <li><b>欠損値を、0や平均値でむやみに埋めない。</b>理由と対処は、<a href="../記述統計の基本/index.html#s7">欠損値の扱い</a>にあります。</li>
+  <li><b>表計算ソフトで開くだけで、値が変わることがあります。</b>「001」が「1」に、「1-2」が「1月2日」になるなどです。番号や郵便番号は、文字として読み込みます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">4. 表の形：1行に何を書くか</h2>
+<p>多くの分析では、<b>1行に1つの観測、1列に1つの変数</b>という形にします（<b>整然データ</b>、tidy data）。「人」の情報と「県」の情報のように、種類の違うものは、別の表に分けておきます。まず、<b>「1行は、何の1つ分か」</b>を言葉で言えるようにします。「1人」「1つの県の1年」「1回の買い物」などです。これが<b>分析の単位</b>です。</p>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>形</th><th>例</th><th>向いていること</th></tr></thead>
+  <tbody>
+    <tr><td>横長（ワイド）</td><td>1行が1つの県で、「2023年」「2024年」「2025年」の列が並ぶ</td><td>人が見る表。前後の差の計算</td></tr>
+    <tr><td>縦長（ロング）</td><td>1行が「1つの県の1年」で、列は「県」「年」「販売量」</td><td>回帰、<a href="../固定効果モデル/index.html">パネルデータの分析</a>、多くの作図</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li>合計の行、2段の見出し、結合したセル、注釈の行は、分析用の表から除きます。<b>「全国」の行が残っていると、県と一緒に計算されます。</b></li>
+  <li>細かいデータは、あとからまとめられます。<b>まとめたデータは、元に戻せません。</b>集計する前のデータも残します。</li>
+  <li>県ごとに集計したデータで見つけた関係が、1人1人にも当てはまるとは限りません（<b>生態学的誤謬</b>）。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s5">5. 図で見る：2つの表をつなぐ</h2>
+<p>県ごとの2025年の販売量の表に、別の表の人口を付けます（どちらも<b>作った仮の数値</b>）。両方の表にある「県」を目印（<b>キー</b>）にしてつなぐことを、<b>結合</b>（マージ）と呼びます。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-jn="0">内部結合</button><button type="button" data-jn="1">左結合</button><button type="button" data-jn="2">キーを直してから左結合</button></div>
+  <div class="twofig">
+    <div><div class="note">左の表：販売量</div><div class="tablewrap"><table class="num tight"><thead><tr><th>県</th><th>販売量</th></tr></thead><tbody id="ja"></tbody></table></div></div>
+    <div><div class="note">右の表：人口</div><div class="tablewrap"><table class="num tight"><thead><tr><th>県</th><th>年</th><th>人口（万人）</th></tr></thead><tbody id="jb"></tbody></table></div></div>
+  </div>
+  <div class="note" style="margin-top:10px">つないだ結果</div>
+  <div class="tablewrap"><table class="num tight"><thead><tr><th>県</th><th>販売量</th><th>人口（万人）</th></tr></thead><tbody id="jc"></tbody></table></div>
+  <div class="readout"><span>行の数：<b id="jn"></b>（左の表は5）</span><span>販売量の合計：<b id="js"></b>（左の表は <b id="js0"></b>）</span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>内部結合</b>は、両方の表にあるキーだけを残します。つながらなかった行は、<b>何の知らせもなく消えます</b>。</li>
+  <li><b>左結合</b>は、左の表の行をすべて残し、相手がなければ欠損値にします。<b>まず左結合をして、欠損になった行を調べる</b>のが安全です。</li>
+  <li><b>右の表に同じキーが2行あると、対応する左の行が、複製されて増えます。</b>合計や平均、回帰の結果が変わることがあります。結合の前に、キーが重複していないかを確かめます。</li>
+  <li>県名や市町村名は表記がゆれるので、<b>都道府県コードや市区町村コード</b>があれば、それをキーにします。市町村の合併で、コードが変わることもあります。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s6">6. 図で見る：値を変換する</h2>
+<p>300世帯の年収の<b>作った仮のデータ</b>を、3通りに変換します。分布の形が変わるものと、変わらないものがあります。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-tr="0">そのまま</button><button type="button" data-tr="1">対数</button><button type="button" data-tr="2">標準化（Zスコア）</button><button type="button" data-tr="3">0〜1にそろえる</button></div>
+  <svg id="f3" viewBox="0 0 460 220" role="img" aria-label="変換した後の年収の分布"></svg>
+  <div class="readout"><span>平均：<b id="m1"></b></span><span>標準偏差：<b id="m2"></b></span><span>歪度（左右の偏り）：<b id="m3"></b></span></div>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>変換</th><th>計算</th><th>使うとき</th><th>注意</th></tr></thead>
+  <tbody>
+    <tr><td>対数</td><td>log(<i>x</i>)</td><td>金額や人口のように、右に長く伸びる量。「何円」より「何%」の違いを見たいとき</td><td>0と負の値には使えない。係数の読み方が変わる（<a href="../回帰分析の基本/index.html">回帰分析の基本</a>）</td></tr>
+    <tr><td>標準化</td><td>(<i>x</i> − 平均) ÷ 標準偏差</td><td>単位の違う変数を、同じものさしにする。k-means 法、主成分分析など</td><td>形は変わらない。形の偏りは残る。全員が同じ値だと計算できない（<a href="../標準化/index.html">標準化</a>）</td></tr>
+    <tr><td>0〜1にそろえる<br>（Min-Max）</td><td>(<i>x</i> − 最小) ÷ (最大 − 最小)</td><td>範囲をそろえたいとき。一部の機械学習</td><td>極端な値が1つあると、残りが狭い所に集まる</td></tr>
+    <tr><td>1人あたり・比率</td><td><i>x</i> ÷ 人口 など</td><td>規模の違う県や会社を比べる</td><td>分母が小さいと、値が大きくぶれる</td></tr>
+    <tr><td>物価でそろえる（実質化）</td><td>金額 ÷ 物価指数 × 100<br>（基準の年の指数が100のとき）</td><td>何年分もの金額を比べる</td><td>どの物価指数で、何年を基準にしたかを書く</td></tr>
+  </tbody>
+</table>
+</div>
+<p><b>通常の線形回帰では、説明変数も結果の変数も、それ自体が正規分布である必要はありません</b>（正規分布を考えるのは、誤差についてです）。「正規分布にするため」だけに変換するのではなく、意味や関係の形で決めます。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 区分を数値にする・数値を区切る</h2>
+<ul>
+  <li><b>ダミー変数</b>：「経済・教育・データサイエンス」のような区分は、「経済なら1、ほかは0」という列に直します。切片のある、ふつうの回帰では、区分が3つなら、入れる列は<b>2つ</b>です。残りの1つが、比べる基準になります。<b>1、2、3という番号のまま入れてはいけません。</b>「1と2の差」と「2と3の差」が同じだと決めつけ、番号の付け方で結果が変わってしまいます。</li>
+  <li><b>まとめ直し</b>：数人しかいない区分は、意味の近いものとまとめるか、「その他」にすることがあります。結果を見てから、有意になるようにまとめ方を選んではいけません。</li>
+  <li><b>逆転項目</b>：「節電は面倒だ」のような逆向きの質問は、5段階なら「6 − 回答」に直してから合計します（<a href="../リッカート尺度/index.html">リッカート尺度</a>）。</li>
+  <li><b>数値を「高い・低い」の2つに区切るのは、できるだけ避けます。</b>49点と51点を別のもの、51点と100点を同じものとして扱うので、情報が減ります。区切るなら、意味のある境目を先に決めます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s8">8. やり直せるように記録する</h2>
+<ul>
+  <li><b>手作業で直すより、プログラムに書く。</b>何をしたかがそのまま残り、データが増えても同じ処理をくり返せます。表計算ソフトで直すなら、「番号109、電気代、82000→8200、回答票で確認」のように、1件ずつ別の表に書きます。</li>
+  <li><b>件数の流れを残す。</b>「回答120件 → 重複3件を除く → 対象外5件を除く → 分析112件」のように、段階ごとに書きます。</li>
+  <li><b>除く基準は、結果を見る前に決める。</b>何通りも試して、都合のよい結果だけを報告してはいけません（<a href="../頑健性の確認/index.html">頑健性の確認</a>）。</li>
+  <li><b>予測の精度を測るときは、先に学習用とテスト用に分ける。</b>標準化の平均や、欠損を埋める値は、学習用のデータだけで決めます。全部のデータで決めると、テスト用の情報がもれます（<a href="../機械学習の評価の基本/index.html#s4">リーク</a>）。</li>
+  <li><b>個人が分かる情報</b>（名前、学籍番号、メールアドレス）は、分析用の表から外し、別の番号に置き換えます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s9">9. 論文での書き方</h2>
+<p>データの節に、<b>件数の流れ、除いた理由、欠損の扱い、変換</b>を書きます。</p>
+<div class="ng">データには適切な前処理を行った。</div>
+<div class="ok"><span id="ok1"></span></div>
+<p class="note">例の数値は、2節の図で、5つのチェックを全部入れたときのものです。満足度の平均は、1〜5の間隔が等しいとみなした計算です。</p>
+</section>
+
+<section>
+<h2 id="s10">10. 分析ソフトでの書き方</h2>
+<p>2節の表が <code>survey.csv</code>（列は <code>id</code>、<code>dept</code>、<code>cost</code>、<code>sat</code>）、5節の2つの表が <code>sales.csv</code>（<code>pref</code>、<code>sales</code>）と <code>pop.csv</code>（<code>pref</code>、<code>year</code>、<code>pop</code>）に入っているとします。</p>
+<h3>R（tidyverse）</h3>
+<pre><code>library(tidyverse)
+raw &lt;- read_csv("survey.csv", col_types = cols(.default = "c"))   # まず全部を文字として読む
+d &lt;- raw |&gt; distinct() |&gt;                                         # まったく同じ行を除く
+  mutate(
+    dept = str_squish(stringi::stri_trans_nfkc(dept)),                # 全角・半角と空白をそろえる
+    dept = recode(str_remove(dept, "学部$"), "DS" = "データサイエンス"),
+    cost = str_remove_all(stringi::stri_trans_nfkc(cost), "[,円]"),
+    cost = if_else(str_detect(cost, "万"), parse_number(cost) * 10000, parse_number(cost)),
+    sat = as.numeric(sat),
+    cost = na_if(cost, 999999), sat = na_if(sat, 9),                  # 無回答の記号を欠損に
+    cost = if_else(id == "109", 8200, cost))                          # 回答票で確認して直した値
+d |&gt; count(id) |&gt; filter(n &gt; 1)                                # 番号の重複が残っていないか
+d |&gt; count(dept); summary(d)                                      # 区分の件数、範囲、欠損の数
+
+pop &lt;- read_csv("pop.csv") |&gt; filter(year == 2025) |&gt;
+  mutate(pref = recode(pref, "京都" = "京都府"))
+m &lt;- left_join(read_csv("sales.csv"), pop, by = "pref", relationship = "one-to-one")  # 同じ県が2行あれば止まる
+anti_join(read_csv("sales.csv"), pop, by = "pref")                # つながらなかった行
+# 横長を縦長に：pivot_longer(w, cols = -pref, names_to = "year", values_to = "sales", names_transform = as.integer)</code></pre>
+<h3>Python（pandas）</h3>
+<pre><code>import numpy as np, pandas as pd
+
+raw = pd.read_csv("survey.csv", dtype=str)          # まず全部を文字として読む。raw は書き換えない
+d = raw.drop_duplicates().copy()                    # まったく同じ行を除く
+d["dept"] = (d["dept"].str.normalize("NFKC").str.strip()      # 全角・半角と空白をそろえる
+             .str.replace("学部$", "", regex=True).replace({"DS": "データサイエンス"}))
+c = d["cost"].str.normalize("NFKC").str.replace("[,円]", "", regex=True)
+man = c.str.contains("万", na=False)
+d["cost"] = pd.to_numeric(c.str.replace("万", "")) * np.where(man, 10000, 1)
+d["sat"] = pd.to_numeric(d["sat"])
+d["cost"] = d["cost"].replace(999999, np.nan)       # 無回答の記号を欠損に
+d["sat"] = d["sat"].replace(9, np.nan)
+d.loc[d["id"] == "109", "cost"] = 8200              # 回答票で確認して直した値
+
+assert d["id"].is_unique                            # 番号の重複が残っていれば、ここで止まる
+print(len(raw), len(d)); print(d["dept"].value_counts()); print(d.describe()); print(d.isna().sum())
+
+pop = pd.read_csv("pop.csv").query("year == 2025").replace({"pref": {"京都": "京都府"}})
+m = pd.read_csv("sales.csv").merge(pop, on="pref", how="left", validate="one_to_one", indicator=True)
+print(m[m["_merge"] == "left_only"])                # つながらなかった行
+X = pd.get_dummies(d["dept"], drop_first=True, dtype=int)   # ダミー変数（基準の区分を1つ落とす）
+# 横長を縦長に：w.melt(id_vars="pref", var_name="year", value_name="sales").astype({"year": int})</code></pre>
+<p class="note">R の <code>parse_number</code> は、「約8000円くらい」のような値からも数字だけを取り出します。想定していない書き方がないか、直す前の値の一覧も見ておきます。</p>
+</section>
+
+<section>
+<h2 id="s11">11. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>12. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../記述統計の基本/index.html">記述統計の基本</a>
+  <a href="../標準化/index.html">標準化</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../自然言語処理の基本/index.html">自然言語処理の基本（文章の前処理）</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認</a>
+</p>
+<ul class="note">
+  <li>Wickham, H. (2014). Tidy data. <i>Journal of Statistical Software</i>, 59(10), 1–23.（1行に1つの観測、という表の形）</li>
+  <li>Broman, K. W., &amp; Woo, K. H. (2018). Data organization in spreadsheets. <i>The American Statistician</i>, 72(1), 2–10.（表計算ソフトでのデータの入れ方）</li>
+</ul>
+</section>
+
+<section>
+<h2>13. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：作成。汚れた表を直す図、表をつなぐ図、値を変換する図、手順の表、R・Python の例を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function mean(a) { return sum(a) / a.length; }
+  function sdv(a) { var m = mean(a); return Math.sqrt(sum(a.map(function (v) { return (v - m) * (v - m); })) / (a.length - 1)); }
+  function com(v) { return String(v).replace(/\B(?=(\d{3})+$)/g, ","); }
+
+  // ---- 図1：汚れた表 ----
+  var RAW = [["101", "経済", "8200", "4"], ["102", "経済学部", "7,500", "3"], ["103", "経済　", "9800円", "5"], ["104", "データサイエンス", "6900", "9"], ["105", "DS", "1.1万", "2"], ["106", "ＤＳ", "5400", "4"], ["106", "ＤＳ", "5400", "4"], ["107", "教育", "999999", "3"], ["108", "教育学部", "７２００", "4"], ["109", "経済", "82000", "2"], ["110", "データサイエンス", "", "3"], ["111", "教育", "6100", "9"]];
+  var fx = { dup: 0, name: 0, num: 0, na: 0, err: 0 };
+  function half(s) { return s.replace(/[０-９Ａ-Ｚ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); }).replace(/　/g, " ").trim(); }
+  function clean(f) {
+    var seen = {}, out = []; RAW.forEach(function (r, i) {
+      var k = r.join("|"), q = r.slice(), ch = [0, 0, 0, 0], bad = [0, 0, 0, 0]; if (seen[k]) { if (f.dup) return; bad[0] = 1; } seen[k] = 1;
+      if (f.name) { q[1] = half(q[1]).replace(/学部$/, ""); if (q[1] === "DS") q[1] = "データサイエンス"; ch[1] = q[1] !== r[1]; } else bad[1] = ["経済", "教育", "データサイエンス"].indexOf(r[1]) < 0;
+      if (f.num && r[2]) { var h = half(r[2]).replace(/[,円]/g, ""); q[2] = h.indexOf("万") >= 0 ? String(Math.round(parseFloat(h) * 10000)) : h; ch[2] = q[2] !== r[2]; } else bad[2] = r[2] !== "" && !/^[0-9]+$/.test(r[2]);
+      if (r[2] === "999999") { if (f.na) { q[2] = ""; ch[2] = 1; } else bad[2] = 1; } if (r[3] === "9") { if (f.na) { q[3] = ""; ch[3] = 1; } else bad[3] = 1; }
+      if (r[0] === "109") { if (f.err) { q[2] = "8200"; ch[2] = 1; } else bad[2] = 1; }
+      out.push({ v: q, ch: ch, bad: bad });
+    }); return out;
+  }
+  function stat(O) { var c = O.map(function (o) { return o.v[2]; }).filter(function (s) { return /^[0-9]+$/.test(s); }).map(Number), s = O.map(function (o) { return o.v[3]; }).filter(Boolean).map(Number), d = {}; O.forEach(function (o) { d[o.v[1]] = 1; }); return { n: O.length, k: Object.keys(d).length, nc: c.length, mc: mean(c), ns: s.length, ms: mean(s), c: c }; }
+  function draw1() {
+    var O = clean(fx), q = stat(O), t = $("t1"); clear(t);
+    O.forEach(function (o) { var tr = row(t, o.v.map(function (s, j) { return s === "" ? "（欠損）" : s; })); o.v.forEach(function (_, j) { var td = tr.children[j]; if (o.bad[j]) { td.style.background = "#fde8dc"; td.textContent += " ⚠"; } else if (o.ch[j]) { td.style.background = "#dff3ea"; td.textContent += " ✓"; } }); });
+    $("r1").textContent = q.n; $("r2").textContent = q.k; $("r3").textContent = q.nc + "件"; $("r4").textContent = com(Math.round(q.mc)) + "円"; $("r5").textContent = q.ms.toFixed(2);
+    var left = []; if (!fx.dup) left.push("106番が2行ある"); if (!fx.name) left.push("同じ学部が別の名前で数えられている"); if (!fx.num) left.push("「円」や全角の数字が文字のままで、計算から抜けている"); if (!fx.na) left.push("無回答の記号が、数値として平均に入っている"); if (!fx.err) left.push("109番だけ、けたが1つ多い");
+    $("e1").textContent = left.length === 5 ? "⚠ は問題のある値です。それでも平均は計算できてしまいます。999999円という「無回答」が平均を大きく引き上げ、満足度には、1〜5にない9が混ざっています。" : left.length ? "✓ は直した値です。まだ残っている問題：" + left.join("、") + "。" : "すべて直りました。電気代の平均は、はじめの " + com(Math.round(stat(clean({})).mc)) + "円から " + com(Math.round(q.mc)) + "円になりました。空欄だった110番と無回答の107番は、欠損値のまま残しています。";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-fx]"), function (x) { x.addEventListener("change", function () { fx[x.getAttribute("data-fx")] = x.checked ? 1 : 0; draw1(); }); }); draw1();
+  (function () { var q = stat(clean({ dup: 1, name: 1, num: 1, na: 1, err: 1 })), c = q.c; $("ok1").textContent = "回答は" + RAW.length + "件あった。同じ回答が2回送られていた1件を除き、" + q.n + "人を対象とした。電気代は円にそろえ、けたの誤りと分かった1件は、回答票を確かめて直した。無回答は欠損値とし、値を埋めずに、変数ごとに回答のあった人で平均を求めた。電気代は" + q.nc + "人の平均が" + com(Math.round(q.mc)) + "円（標準偏差" + com(Math.round(sdv(c))) + "円）、満足度は" + q.ns + "人の平均が" + q.ms.toFixed(2) + "だった。"; })();
+
+  // ---- 図2：結合 ----
+  var A = [["滋賀県", 70], ["京都府", 120], ["大阪府", 400], ["兵庫県", 260], ["奈良県", 60]], B = [["滋賀県", 2025, 140], ["京都", 2025, 250], ["大阪府", 2020, 890], ["大阪府", 2025, 880], ["兵庫県", 2025, 530], ["和歌山県", 2025, 90]], jn = 0;
+  function join(m) { var R = [], b = m === 2 ? B.filter(function (r) { return r[1] === 2025; }).map(function (r) { return [r[0] === "京都" ? "京都府" : r[0], r[1], r[2]]; }) : B; A.forEach(function (a) { var h = b.filter(function (r) { return r[0] === a[0]; }); h.forEach(function (r) { R.push([a[0], a[1], r[2]]); }); if (!h.length && m) R.push([a[0], a[1], null]); }); return R; }
+  function draw2() {
+    press("data-jn", jn); var R = join(jn), t = $("jc"), cnt = {}, s = sum(R.map(function (r) { return r[1]; })), s0 = sum(A.map(function (r) { return r[1]; })); clear(t); clear($("ja")); clear($("jb")); A.forEach(function (r) { row($("ja"), r); }); B.forEach(function (r) { var tr = row($("jb"), r); if (r[0] === "京都" || r[1] === 2020) tr.style.background = "#fde8dc"; });
+    R.forEach(function (r) { cnt[r[0]] = (cnt[r[0]] || 0) + 1; }); R.forEach(function (r) { var tr = row(t, [r[0], r[1], r[2] === null ? "（欠損）" : r[2]]); if (r[2] === null || cnt[r[0]] > 1) tr.style.background = "#fde8dc"; }); $("jn").textContent = R.length; $("js").textContent = s; $("js0").textContent = s0;
+    $("e2").textContent = ["右の表では「京都」と書かれているので、京都府がつながらずに消えました。右の表にない奈良県も消えました。大阪府は、2020年と2025年の2行とつながって、2行になっています。行の数は4で、5に近いので、行の数だけを見ていると気づきにくい間違いです。", "京都府と奈良県が、欠損値として残りました。つながらなかったことに気づけます。大阪府はまだ2行あり、販売量の合計が左の表より大きくなっています。", "「京都」を「京都府」に直し、右の表を2025年だけにしました。行の数も合計も、左の表と同じです。奈良県は右の表にないので、欠損値のままです。人口を別の資料で探すか、欠損として扱います。"][jn];
+  }
+  onAll("data-jn", function (v) { jn = +v; draw2(); }); draw2();
+
+  // ---- 図3：変換 ----
+  var INC = (function () { var r = rng(77), a = []; for (var i = 0; i < 300; i++) a.push(Math.round(Math.exp(6.2 + 0.55 * randn(r)))); return a; })(), tr = 0;
+  function skew(a) { var m = mean(a), n = a.length, s2 = sum(a.map(function (v) { return (v - m) * (v - m); })) / n; return sum(a.map(function (v) { return Math.pow(v - m, 3); })) / n / Math.pow(s2, 1.5); }
+  function trf(k) { var m = mean(INC), s = sdv(INC), lo = Math.min.apply(null, INC), hi = Math.max.apply(null, INC); return INC.map([function (v) { return v; }, function (v) { return Math.log(v); }, function (v) { return (v - m) / s; }, function (v) { return (v - lo) / (hi - lo); }][k]); }
+  function draw3() {
+    press("data-tr", tr); var a = trf(tr), lo = Math.min.apply(null, a), hi = Math.max.apply(null, a), K = 24, w = (hi - lo) / K, H = [], i, svg = $("f3"); clear(svg); for (i = 0; i < K; i++) H.push(0); a.forEach(function (v) { H[Math.min(K - 1, Math.floor((v - lo) / w))]++; }); var mx = Math.max.apply(null, H), sx = function (v) { return 24 + (v - lo) / (hi - lo) * 412; };
+    H.forEach(function (h, j) { el(svg, "rect", { x: 24 + j * 412 / K, y: 170 - h / mx * 155, width: 412 / K - 1.5, height: h / mx * 155, fill: tr === 1 ? "#009E73" : "#0072B2", "fill-opacity": 0.8 }); }); el(svg, "line", { x1: 24, x2: 436, y1: 170, y2: 170, stroke: "#57606a" }); el(svg, "line", { x1: sx(mean(a)), x2: sx(mean(a)), y1: 8, y2: 170, stroke: "#D55E00", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    var d = [0, 1, 1, 2][tr]; [0, 0.25, 0.5, 0.75, 1].forEach(function (q) { el(svg, "text", { x: 24 + q * 412, y: 188, "text-anchor": q === 0 ? "start" : q === 1 ? "end" : "middle", "font-size": 13, fill: "#57606a" }, mi(lo + q * (hi - lo), d)); }); el(svg, "text", { x: 230, y: 212, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, ["年収（万円）", "年収の自然対数", "年収の Zスコア", "0〜1にそろえた年収"][tr] + "。点線は平均");
+    var dd = [0, 2, 2, 2][tr]; $("m1").textContent = mi(mean(a), dd); $("m2").textContent = mi(sdv(a), dd); $("m3").textContent = mi(skew(a), 2);
+    $("e3").textContent = ["右に長く伸びた分布です。平均は、一部の高い年収に引っぱられています。", "左右の偏りが小さくなり、形が変わりました。年収が2倍なら、どの所得の人でも、同じ幅（" + Math.log(2).toFixed(2) + "）の違いになります。", "平均が0、標準偏差が1になりました。目盛りが変わっただけで、形と歪度は「そのまま」と同じです。", "最小が0、最大が1になりました。形と歪度は「そのまま」と同じです。一番高い年収が目盛りを決めるので、多くの世帯が左の方に集まります。"][tr];
+  }
+  onAll("data-tr", function (v) { tr = +v; draw3(); }); draw3();
+  window.__h = { RAW: RAW, clean: clean, stat: stat, join: join, A: A, B: B, INC: INC, trf: trf, skew: skew, sdv: sdv };
+})();
+</script>
+</body>
+</html>

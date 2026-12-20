@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信頼区間：推定の不確かさを幅で示す</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、信頼区間の意味を説明する解説ページです。大学生のスマホの利用時間の仮のデータで標本を何度も取り直し、95%信頼区間の約95%が本当の平均を含むことを確かめられます。信頼水準と人数で区間の幅がどう変わるか、「本当の値が95%の確率でこの区間にある」という読み方がなぜ不正確か、区間の重なりで差を判断する誤りも説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 推定・検定の基本</nav>
+<h1>信頼区間：推定の不確かさを幅で示す</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>信頼区間</b>は、データから計算した推定値（平均や回帰の係数など）に、<b>どれくらいの不確かさがあるか</b>を幅で示したものです。「平均 182分（95%信頼区間 165〜199分）」のように書きます。</p>
+  <p>「95%」は、<b>同じ方法で区間を作ることをくり返すと、そのうち約95%が本当の値を含む</b>、という方法の確かさを表します。</p>
+  <p>たとえるなら、輪投げの輪です。杭（本当の値）は動かず、投げるたびに輪（区間）の位置が変わります。95%の輪投げとは、100回投げると約95回は杭に輪がかかる投げ方のことです。1回投げた後の輪は、かかっているか、いないかのどちらかです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：標本を何度も取り直す</h2>
+<p>ある大学の学生全体の「1日のスマホの利用時間」は、本当は平均180分・標準偏差60分だとします（<b>作った仮の設定</b>です。実際の調査では、本当の平均は分かりません）。そこから何人かを無作為に選んで平均と信頼区間を計算する、という調査をくり返します。図では、一人ひとりの利用時間を、この平均と標準偏差の正規分布から独立に取り出しています（正規分布での近似なので、ごくまれに負の値も出ますが、説明のための仮の設定です）。</p>
+
+<div class="fig">
+  <div class="slider">
+    <label for="lv">信頼水準：<b id="lvVal"></b></label><br>
+    <input type="range" id="lv" min="0" max="3" step="1" value="2">
+  </div>
+  <div class="slider">
+    <label for="nn">1回の調査の人数：<b id="nVal"></b></label><br>
+    <input type="range" id="nn" min="0" max="5" step="1" value="2">
+  </div>
+  <div class="steps" style="margin-top:12px">
+    <button type="button" id="b1" class="primary">1回調べる</button>
+    <button type="button" id="b20">20回調べる</button>
+    <button type="button" id="b100">100回調べる</button>
+    <button type="button" id="breset">消す</button>
+  </div>
+  <svg id="ci" viewBox="0 0 640 430" role="img" aria-label="くり返した調査ごとの平均と信頼区間"></svg>
+  <div class="legend"><span style="--c:#0072B2">本当の平均を含んだ区間</span><span style="--c:#E69F00">含まなかった区間（太線）</span><span style="--c:#009E73">緑の縦線は本当の平均 180分</span></div>
+  <div class="readout">
+    <span>最後の調査の平均：<b id="rMean"></b></span>
+    <span>その区間：<b id="rCi"></b></span>
+    <span>区間に入った人の割合（最後の調査）：<b id="rIn"></b></span>
+  </div>
+  <div class="readout">
+    <span>本当の平均を含んだ区間：<b id="rCover"></b></span>
+    <span>区間の幅の平均：<b id="rWidth"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+  <p class="note">図に描くのは新しい方から100本までです。「含んだ区間」の割合と「幅の平均」は、「消す」を押してからのすべての調査で数えています。</p>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>「100回調べる」を何度か押す</b>：含んだ割合は毎回少しずつ違いますが、くり返すほど信頼水準の値（95%など）に近づきます。</li>
+  <li><b>信頼水準を99%にする</b>：本当の平均を含む割合は上がりますが、区間の幅は広くなります。確かさと細かさは引き換えです。</li>
+  <li><b>人数を増やす</b>：区間は狭くなり、推定がはっきりします。人数を4倍にすると、幅はおよそ半分になります。区間に入った人の割合は、平均的には小さくなっていきます。信頼区間は平均の不確かさの幅で、学生一人ひとりの利用時間の範囲ではないからです。</li>
+</ul>
+
+<h3>区間の幅の目安</h3>
+<p>標本の標準偏差がちょうど60分だったときの、95%信頼区間などの幅（上の端 − 下の端）です。表の値はこのページで計算しています。</p>
+<div class="tablewrap"><table id="wtab"><thead><tr><th>人数</th><th>90%</th><th>95%</th><th>99%</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<p>平均の信頼区間は、次の式で作ります。</p>
+<div class="eq">平均 ± （境目）×（標準誤差）、　標準誤差 = <i>s</i> ÷ √<i>n</i></div>
+<ul>
+  <li><b><i>s</i></b> は標本の標準偏差（データのばらつき）、<b><i>n</i></b> は人数です。<b>標準誤差</b>は「平均を何度も計算し直したら、どれくらいぶれるか」の見積もりです。人数が増えるほど小さくなります。</li>
+  <li><b>境目</b>は、95%なら自由度 <i>n</i>−1 の t分布で両側5%になる値です（人数が多ければ約1.96、20人なら約2.09）。信頼水準を上げると境目が大きくなり、区間が広がります。自由度については<a href="../自由度/index.html">自由度</a>のページを見てください。</li>
+</ul>
+<p>回帰分析の係数の信頼区間も、同じく「係数 ± 境目 × 係数の標準誤差」で作ります。</p>
+<details>
+  <summary>p値との関係</summary>
+  <p>同じ標準誤差と分布を使って作った95%信頼区間と、有意水準5%の両側検定では、「区間が 0（帰無仮説の値）を含まない」ことと「p &lt; 0.05」が一致します。信頼区間は、有意かどうかに加えて、効果の大きさの見当も示します。詳しくは<a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>のページを見てください。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 読み違えやすい点</h2>
+<h3>読み違い1：「本当の値が95%の確率でこの区間にある」</h3>
+<p>よく見かける説明ですが、ふつうの（頻度論の）信頼区間では正確ではありません。本当の平均は動かない1つの値で、計算した区間はそれを含んでいるか、いないかのどちらかです。95%は、<b>区間を作る方法</b>が当たる割合です。図で、1本1本の区間は青かオレンジのどちらかに決まっていることを確かめてください。</p>
+<div class="ng">本当の平均利用時間は、95%の確率で165〜199分の間にある。</div>
+<div class="ok">平均利用時間の推定値は182分で、95%信頼区間は165〜199分だった。</div>
+<p class="note">実際の文章では、よい書き方のように区間をそのまま示せば十分です。意味を説明するときは「同じ方法で区間を作ることをくり返すと、約95%の区間が本当の平均を含む」と書きます。</p>
+
+<h3>読み違い2：「データの95%がこの区間に入る」</h3>
+<p>平均の信頼区間は、平均の推定がどれくらい確かかを示す幅です。一人ひとりの値の範囲ではありません。図で人数を増やすと、区間に入る人の割合はどんどん小さくなります。一人ひとりの値の広がりを示したいときは、標準偏差や、範囲・四分位数を使います。</p>
+
+<h3>読み違い3：「2つの区間が重なっているから、差は有意でない」</h3>
+<p>2つの店舗の1日の売上の、作った仮の例です。A店は平均10万円（標準誤差1万円）、B店は平均13万円（標準誤差1万円）、2つは独立した標本とします。それぞれの95%信頼区間は A店 8.0〜12.0万円、B店 11.0〜15.0万円で、重なっています。しかし差そのものを調べると、差は3万円、差の95%信頼区間は 0.2〜5.8万円で 0 を含まず、p = 0.034 で有意です（正規分布で近似）。<b>差について判断したいときは、差そのものの信頼区間や検定を見ます。</b>逆に、区間が重なっていなければ、この例のような独立した2群では差は有意になります。</p>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>何の幅か</th><th>人数を増やすと</th></tr></thead>
+  <tbody>
+    <tr><td>信頼区間</td><td>平均や係数の推定の不確かさ</td><td>区間の幅が狭くなり、0に近づく</td></tr>
+    <tr><td>平均 ± 標準偏差</td><td>一人ひとりの値の広がり</td><td>ほとんど変わらない（集団のばらつきに近づく）</td></tr>
+    <tr><td>平均 ± 標準誤差</td><td>平均のぶれの目安。95%信頼区間のおよそ半分の幅</td><td>狭くなる</td></tr>
+    <tr><td>予測区間</td><td>次に1人を選んだときの値が入りそうな範囲</td><td>狭くはなるが、一人ひとりのばらつきの分は残る</td></tr>
+    <tr><td>信用区間（ベイズ統計）</td><td>前提を置いたうえで「本当の値がこの範囲にある確率」を直接表す区間</td><td>狭くなる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>6. 注意点</h2>
+<ul>
+  <li><b>図のひげが何かを書きます。</b>棒グラフのひげ（誤差線）が標準偏差か、標準誤差か、95%信頼区間かで、意味がまったく違います。図の注に必ず書きます。</li>
+  <li><b>信頼区間は、偶然のぶれだけを表します。</b>SNSで集めたアンケートのように、選び方に偏りがあると、区間は偏った値の周りにできます。人数を増やして区間が狭くなっても、偏りは消えません。</li>
+  <li><b>人数が少ないときは t分布の境目を使います。</b>手計算で 1.96 を使うと、区間を狭く見せてしまいます。</li>
+  <li><b>信頼水準は分析の前に決めます。</b>ふつうは95%です。結果を見てから90%に変えて区間を狭く見せるのは避けます。</li>
+  <li><b>報告では推定値と区間をそろえて書きます。</b>「有意だった」だけでなく、区間を書くと、効果がどれくらいの大きさでありうるかが読み手に伝わります。</li>
+</ul>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">
+  Cumming, G., &amp; Finch, S. (2005). Inference by eye: Confidence intervals and how to read pictures of data. <i>American Psychologist</i>, 60(2), 170–180.<br>
+  Hoekstra, R., Morey, R. D., Rouder, J. N., &amp; Wagenmakers, E.-J. (2014). Robust misinterpretation of confidence intervals. <i>Psychonomic Bulletin &amp; Review</i>, 21(5), 1157–1164.</p>
+</details>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>t.test(d$利用時間)$conf.int                       # 平均の95%信頼区間
+t.test(d$利用時間, conf.level = 0.99)$conf.int    # 99%にするとき
+m &lt;- lm(利用時間 ~ 学年, data = d)
+confint(m)                                        # 回帰の係数の95%信頼区間</code></pre>
+<h3>Python（scipy、statsmodels）</h3>
+<pre><code>from scipy import stats
+import statsmodels.formula.api as smf
+x = df["minutes"].dropna()                        # 欠測を除く（R の t.test と同じ扱い）
+print(stats.t.interval(0.95, len(x) - 1, loc=x.mean(), scale=stats.sem(x)))   # 平均の95%信頼区間
+res = smf.ols("minutes ~ grade", data=df).fit()
+print(res.conf_int(alpha=0.05))                   # 係数の95%信頼区間</code></pre>
+<p class="note">列の名前は、R の例では日本語、Python の例では英語にしています。<code>stats.sem</code> は標準誤差（<i>s</i> ÷ √<i>n</i>）を計算します。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../自由度/index.html">自由度</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+  <a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成。標本を何度も取り直して区間が本当の平均を含む割合を数える図と、幅の目安の表を作った。「本当の値が95%の確率で区間にある」「データの95%が区間に入る」「区間の重なりで差を判断する」の3つの読み違いを説明した。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                                                        // 正則化不完全ベータ関数
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function gammq(a, x) {                                                           // 正則化不完全ガンマ関数（上側）
+    if (x <= 0) return 1;
+    var lpre = -x + a * Math.log(x) - lgamma(a), FPMIN = 1e-300;
+    if (x < a + 1) {
+      var ap = a, sum = 1 / a, del = sum;
+      for (var n = 0; n < 1000; n++) { ap += 1; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; }
+      return 1 - sum * Math.exp(lpre);
+    }
+    var b = x + 1 - a, c = 1 / FPMIN, d = 1 / b, h = d;
+    for (var i = 1; i < 1000; i++) {
+      var an = -i * (i - a); b += 2;
+      d = an * d + b; if (Math.abs(d) < FPMIN) d = FPMIN;
+      c = b + an / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var dl = d * c; h *= dl; if (Math.abs(dl - 1) < 1e-15) break;
+    }
+    return Math.exp(lpre) * h;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pChi(x, k) { return gammq(k / 2, x / 2); }                              // カイ二乗分布の上側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function pnorm(x) { return 0.5 * erfc(-x / Math.SQRT2); }                        // 正規分布の下側確率
+  function crit(pfun, alpha, hi) {                                                 // 上側確率が alpha になる境目（二分法）
+    var lo = 0; hi = hi || 1000;
+    for (var e = 0; e < 20 && pfun(hi) > alpha; e++) { lo = hi; hi *= 2; }        // 上限が足りなければ広げる
+    for (var k = 0; k < 100; k++) { var mid = (lo + hi) / 2; if (pfun(mid) > alpha) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function tCrit(df, alpha) { alpha = alpha || 0.05; return crit(function (t) { return pT2(t, df); }, alpha, 1000); }   // 両側の境目
+  function zCrit(alpha) { alpha = alpha || 0.05; return crit(pZ2, alpha, 40); }
+  function chiCrit(k, alpha) { alpha = alpha || 0.05; return crit(function (x) { return pChi(x, k); }, alpha, 1000); }
+  function fCrit(d1, d2, alpha) { alpha = alpha || 0.05; return crit(function (f) { return pF(f, d1, d2); }, alpha, 1000); }
+  function dnorm(x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
+  function dt(x, df) { return Math.exp(lgamma((df + 1) / 2) - lgamma(df / 2) - 0.5 * Math.log(df * Math.PI) - (df + 1) / 2 * Math.log(1 + x * x / df)); }
+  function dchi(x, k) { if (x <= 0) return x < 0 ? 0 : (k === 2 ? 0.5 : k < 2 ? Infinity : 0); return Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lgamma(k / 2)); }
+  function df_(x, d1, d2) {
+    if (x <= 0) return x < 0 ? 0 : (d1 === 2 ? 1 : d1 < 2 ? Infinity : 0);
+    return Math.exp(0.5 * (d1 * Math.log(d1 * x) + d2 * Math.log(d2) - (d1 + d2) * Math.log(d1 * x + d2)) - Math.log(x)
+      - (lgamma(d1 / 2) + lgamma(d2 / 2) - lgamma((d1 + d2) / 2)));
+  }
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var d = 3; while (d < 6 && Number(p.toFixed(d)) === 0.05) d++; return p.toFixed(d); }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0 && d < 2) d = 2; var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function vari(a) { var m = mean(a); return a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1); }
+  window.__stat = { pT2: pT2, pChi: pChi, pF: pF, pZ2: pZ2, pnorm: pnorm, tCrit: tCrit, zCrit: zCrit, chiCrit: chiCrit, fCrit: fCrit, dt: dt, dchi: dchi, df_: df_, ibeta: ibeta, gammq: gammq };
+
+  // ---- SVG の小道具 ----
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+  // ---- 図：標本を取り直して区間を作る ----
+  var MU = 180, SD = 60, LEVELS = [80, 90, 95, 99], NLIST = [5, 10, 20, 50, 100, 400];
+  var level = 95, n = 20, list = [], total = 0, covered = 0, widthSum = 0, r = rng(2026), lastIn = null;
+  function oneStudy() {
+    var x = [];
+    for (var i = 0; i < n; i++) x.push(MU + SD * randn(r));
+    var m = mean(x), s = Math.sqrt(vari(x)), se = s / Math.sqrt(n), c = tCrit(n - 1, 1 - level / 100);
+    var o = { m: m, lo: m - c * se, hi: m + c * se };
+    o.hit = o.lo <= MU && MU <= o.hi;
+    lastIn = x.filter(function (v) { return o.lo <= v && v <= o.hi; }).length / n;
+    total++; if (o.hit) covered++; widthSum += o.hi - o.lo;
+    list.push(o); if (list.length > 100) list.shift();
+    return o;
+  }
+  function draw() {
+    var svg = $("ci"); clear(svg);
+    var L = 40, R = 620, T = 10, B = 390, lo = 60, hi = 300;
+    list.forEach(function (o) { lo = Math.min(lo, Math.floor(o.lo / 30) * 30); hi = Math.max(hi, Math.ceil(o.hi / 30) * 30); });   // 区間がはみ出さないように軸を広げる
+    var sx = function (v) { return L + (v - lo) / (hi - lo) * (R - L); }, stp = hi - lo > 480 ? 60 : 30;
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = lo; v <= hi; v += stp) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: B + 18, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "1日のスマホの利用時間の平均（分）と" + level + "%信頼区間（新しい調査ほど下）";
+    el(svg, "line", { x1: sx(MU), x2: sx(MU), y1: T, y2: B, stroke: "#009E73", "stroke-width": 2.5 });
+    if (!list.length) {
+      el(svg, "text", { x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", "font-size": "14", fill: "#57606a" }).textContent = "「1回調べる」などを押してください";
+    }
+    var h = (B - T - 10) / 100;
+    list.forEach(function (o, i) {
+      var y = T + 6 + i * h + h / 2, col = o.hit ? "#0072B2" : "#E69F00";
+      el(svg, "line", { x1: sx(o.lo), x2: sx(o.hi), y1: y, y2: y, stroke: col, "stroke-width": o.hit ? 1.6 : 3 });
+      el(svg, "circle", { cx: sx(o.m), cy: y, r: 1.8, fill: o.hit ? "#0b3d66" : "#8a5300" });
+    });
+    if (list.length) {
+      var o = list[list.length - 1];
+      $("rMean").textContent = o.m.toFixed(1) + " 分";
+      var ef = function (v) { return Number(v.toFixed(1)) === MU ? v.toFixed(3) : v.toFixed(1); };   // 180分の近くは桁を増やす
+      $("rCi").textContent = ef(o.lo) + " 〜 " + ef(o.hi) + " 分（" + (o.hit ? "本当の平均を含む" : "本当の平均を含まない") + "）";
+      $("rIn").textContent = (lastIn * 100).toFixed(0) + "%";
+      $("rCover").textContent = covered + " / " + total + " 回（" + (covered / total * 100).toFixed(1) + "%）";
+      $("rWidth").textContent = (widthSum / total).toFixed(1) + " 分";
+      var msg = "これまでの " + total + "回の調査のうち、" + covered + "回（" + (covered / total * 100).toFixed(1) + "%）の区間が本当の平均180分を含みました。";
+      msg += "回数を増やすほど、この割合は長い目で見て信頼水準の " + level + "% に近づいていきます。" + (total < 100 ? "回数が少ないうちは、" + level + "% から離れることもよくあります。" : "") + "1本1本の区間は、含むか含まないかのどちらかに決まっています。";
+      $("explain").textContent = msg;
+    } else {
+      ["rMean", "rCi", "rIn", "rCover", "rWidth"].forEach(function (id) { $(id).textContent = "—"; });
+      $("explain").textContent = "ボタンを押すと、調査の結果がここに出ます。";
+    }
+  }
+  function reset() { list = []; total = 0; covered = 0; widthSum = 0; draw(); }
+  function sync() { $("lvVal").textContent = level + "%"; $("nVal").textContent = n + " 人"; }
+  $("lv").addEventListener("input", function (e) { level = LEVELS[Number(e.target.value)]; sync(); reset(); });
+  $("nn").addEventListener("input", function (e) { n = NLIST[Number(e.target.value)]; sync(); reset(); });
+  $("b1").addEventListener("click", function () { oneStudy(); draw(); });
+  $("b20").addEventListener("click", function () { for (var k = 0; k < 20; k++) oneStudy(); draw(); });
+  $("b100").addEventListener("click", function () { for (var k = 0; k < 100; k++) oneStudy(); draw(); });
+  $("breset").addEventListener("click", reset);
+  sync(); draw();
+
+  // ---- 表：幅の目安 ----
+  (function () {
+    var tb = $("wtab").querySelector("tbody");
+    [10, 40, 160].forEach(function (m) {
+      var tr = document.createElement("tr");
+      var cells = [m + " 人"].concat([0.10, 0.05, 0.01].map(function (a) { return (2 * tCrit(m - 1, a) * 60 / Math.sqrt(m)).toFixed(1) + " 分"; }));
+      cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+  })();
+})();
+</script>
+</body>
+</html>

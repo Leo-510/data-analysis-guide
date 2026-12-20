@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仮想評価法（CV・CVM）：値段の付いていないものに、いくらまで負担してもよいかをたずねる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、仮想評価法（CV、CVM、Contingent Valuation）を説明する解説ページです。避難所の太陽光パネルという仮の計画で二肢選択の質問に答え、600人の仮のデータで賛成率の曲線から支払意思額（WTP）の中央値・平均・下限を計算できます。聞き方の種類、質問票の作り方、抵抗回答、仮想バイアスなどの偏り、論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 測定・尺度</nav>
+<h1>仮想評価法（CV・CVM）：値段の付いていないものに、いくらまで負担してもよいかをたずねる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。質問の作り方から、支払意思額の計算、結果の偏りまで</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>仮想評価法</b>（Contingent Valuation、CV または CVM）は、きれいな空気や景観のように<b>市場で値段の付いていないもの</b>について、「もし○○という対策をするなら、いくらまで負担してもよいか」をアンケートでたずね、その価値を金額で表す方法です。</p>
+  <p>答えとして求めるのは<b>支払意思額</b>（WTP、Willingness to Pay）です。「その変化と引きかえに、払ってもよいと思う一番高い金額」を指します。</p>
+  <p>実際にお金を払うわけではない<b>仮の質問</b>なので、答えは聞き方に大きく左右されます。分析の計算よりも、<b>質問票の作り方</b>が結果の信頼を決めます。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：二肢選択の質問から、支払意思額を出す</h2>
+<h3>図1：自分で答えてみる</h3>
+<p>次の<b>作った仮の説明</b>を読んで、答えてみてください。</p>
+<div class="fig">
+  <p style="margin-top:0">あなたの住む県が、避難所になる学校100校に太陽光パネルと蓄電池を置く計画を考えています。停電のときも、避難所で明かりとスマートフォンの充電が使えるようになります。費用は、県内のすべての世帯の電気代に、<b>5年間、毎月</b>上乗せして集めます。集めたお金は、この計画だけに使います。この負担の分だけ、ほかのことに使えるお金は減ります。</p>
+  <p><b id="q1"></b></p>
+  <div class="steps"><button type="button" id="qy">賛成する</button><button type="button" id="qnn">賛成しない</button><button type="button" id="qr">最初から</button></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>このように、金額を見せて「はい・いいえ」で答えてもらう聞き方を<b>二肢選択</b>と呼びます。1回だけなら<b>シングルバウンド</b>、答えに応じて金額を変えてもう1回たずねると<b>ダブルバウンド</b>です。1人の答えからは「この金額以上」「この金額未満」という<b>範囲</b>しか分かりません。それも、金額をよく考えて答えた場合の話です。</p>
+
+<h3>図2：金額を変えて、大勢にたずねる</h3>
+<p>そこで、見せる金額を人によって変えます。同じ計画を、6つの金額のどれか1つで、100人ずつ、合わせて600人にたずねた、という<b>作った仮のデータ</b>です。金額が高いほど賛成する人が減る曲線から、支払意思額を計算します。</p>
+<div class="fig">
+  <div class="slider"><label for="ys">金額を見ずに「賛成」と答える人の割合：<b id="ysv"></b></label><br><input type="range" id="ys" min="0" max="30" step="5" value="0"></div>
+  <div class="steps" style="margin-top:10px"><span class="lab">曲線の形：</span><button type="button" data-md="0">金額をそのまま使う</button><button type="button" data-md="1">金額の対数を使う</button></div>
+  <svg id="f2" viewBox="0 0 460 290" role="img" aria-label="提示額ごとの賛成率の点と、推定した賛成率の曲線"></svg>
+  <div class="legend"><span style="--c:#0072B2">実際の賛成率</span><span style="--c:#E69F00">推定した曲線</span><span style="--c:#009E73">中央値（賛成率50%）</span></div>
+  <div class="tablewrap"><table class="num tight">
+    <thead><tr><th>支払意思額の出し方</th><th>1世帯・1か月あたり</th></tr></thead>
+    <tbody id="t2"></tbody>
+  </table></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<p>試してほしいのは次の2つです。</p>
+<ul>
+  <li><b>曲線の形を切り替える</b>：同じデータでも、中央値も平均も変わります。どちらの曲線が青い点の近くを通るかは、形を選ぶ手がかりになります（この例では対数の方が近くを通ります）。論文では、<a href="../AICとBIC/index.html">AIC</a> などの当てはまりの指標も示し、別の形での結果も並べます。打ち切りなしの平均は、見せた金額より高い、<b>データのない範囲の曲線の形</b>にも左右されます。</li>
+  <li><b>金額を見ずに賛成する人を増やす</b>：高い金額でも賛成率が下がりきらず、支払意思額が大きく計算されます。対数の形では、打ち切りなしの平均がとくに大きくふくらみます。「よいことだから賛成」と答えてしまう人が混ざると、こうなります。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>賛成率の曲線</h3>
+<p>支払意思額が、見せられた金額 <i>T</i> 以上の人は賛成する、と考えます。すると、金額 <i>T</i> での賛成率は「支払意思額が <i>T</i> 円以上の人の割合」です。この曲線を、<a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>で推定します。</p>
+<div class="eq">log{ 賛成の確率 ÷ (1 − 賛成の確率) } = <i>a</i> − <i>b</i> × <i>T</i>　（金額をそのまま使う形）</div>
+<div class="eq">log{ 賛成の確率 ÷ (1 − 賛成の確率) } = <i>a</i> − <i>b</i> × log(<i>T</i>)　（金額の対数を使う形）</div>
+<h3>中央値と平均</h3>
+<ul>
+  <li><b>中央値</b>：賛成率がちょうど50%になる金額です。そのままの形なら <i>a</i> ÷ <i>b</i>（マイナスになったら0円と考えます）、対数の形なら exp(<i>a</i> ÷ <i>b</i>) です。「半分の世帯が賛成する負担額」と読めます。</li>
+  <li><b>平均</b>：賛成率の曲線の、0円より右側の面積です。金額をそのまま使う形は、計算の上ではマイナスの支払意思額も許すので、ここではマイナスの人を0円とみなした平均を出しています。対数の形では、曲線の右の端がなかなか0に近づかず、平均がとても大きくなります。<i>b</i> が1以下だと、無限に大きくなって決まりません。そのため、<b>見せた一番高い金額で打ち切る</b>（裾切り）ことがよくあります。この例なら、3,000円を超える人を除くのではなく、<b>3,000円とみなして</b>平均します。</li>
+  <li><b>下限の平均</b>（ターンブルの下限）：曲線の形を決めずに、実際の賛成率だけから控えめに計算する方法です。賛成率の差から「300円以上500円未満の人が何%」のように分け、どの人も<b>その範囲の一番低い金額</b>だとみなして平均します。</li>
+</ul>
+<p><b>どちらを使うか</b>は目的で決めます。対策の費用と便益を比べる（費用便益分析）なら、世帯数を掛けて合計を出せる平均を使います。半分の人が受け入れる負担額を知りたいなら、中央値が向いています。両方を書くのが親切です。</p>
+<h3>合計の価値にするとき</h3>
+<div class="eq">合計 = 1世帯あたりの平均支払意思額 × 対象の世帯数</div>
+<p><b>金額の単位に気をつけます。</b>図2の例は1か月あたりなので、この式で出るのは県全体の1か月分です。5年間の合計なら60か月分を足し、必要なら将来の金額を今の価値に割り引きます。また、掛ける世帯数の範囲（市だけか、県全体か）で、合計は何倍にも変わります。対策の影響が及ぶ範囲と、調査した人の範囲が合っているかを説明します。学生だけに聞いた結果に、県の全世帯数を掛けることはできません。</p>
+</section>
+
+<section>
+<h2>4. 聞き方の種類</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>聞き方</th><th>例</th><th>特徴</th></tr></thead>
+  <tbody>
+    <tr><td>自由回答</td><td>「いくらまで払えますか（　　円）」</td><td>作るのは簡単。慣れない質問で答えにくく、0円、極端な額、無回答が多くなりやすい</td></tr>
+    <tr><td>支払カード</td><td>金額の一覧から、払える一番高い額を選ぶ</td><td>少ない人数でも使いやすい。並べた金額の範囲に答えが引っぱられる</td></tr>
+    <tr><td>二肢選択<br>（シングル）</td><td>「月500円の負担に賛成しますか」</td><td>買い物や投票に近く答えやすい。1人から得られる情報が少ないので、多くの人数が要る</td></tr>
+    <tr><td>二肢選択<br>（ダブル）</td><td>賛成なら高い額、反対なら低い額でもう1回</td><td>同じ人数で幅を狭くできる。1回目の金額が2回目の答えに影響しやすい</td></tr>
+  </tbody>
+</table>
+</div>
+<p>卒業論文で人数が集めにくいときは、支払カードかダブルバウンドも候補になります。二肢選択では、<b>見せる金額</b>を事前の小さな調査（自由回答など）で決めます。一番低い額で大半が賛成し、一番高い額で大半が反対するように、4〜6段階ほど用意するのが目安です。だれにどの金額を見せるかは、無作為に決めます。</p>
+</section>
+
+<section>
+<h2>5. 質問票の作り方</h2>
+<p>回答者が同じものを思い浮かべて答えられるように、次のことを説明に入れます。</p>
+<ul>
+  <li><b>何が、どれだけ変わるか</b>：「環境がよくなる」ではなく、「避難所100校で、停電のときも明かりが使える」のように書きます。対策をしない場合にどうなるかも書きます。</li>
+  <li><b>だれが行うか、確実に実現するか</b></li>
+  <li><b>どう払うか</b>（税金、電気代への上乗せ、基金への寄付など）：寄付は「ほかの人が払えばよい」と思われやすく、税金は税そのものへの反発が混ざります。理由を付けて選びます。</li>
+  <li><b>だれの、いつの負担か</b>：1人か1世帯か、毎月か毎年か1回だけか、何年続くか。</li>
+  <li><b>家計の念押し</b>：「この負担の分だけ、ほかに使えるお金が減ることを考えて答えてください」と書きます。</li>
+  <li><b>答えの理由</b>：賛成・反対の後に、理由をたずねます。次の抵抗回答を見分けるために必要です。</li>
+</ul>
+<h3>抵抗回答</h3>
+<p>反対した人の中には、「価値がない」「家計が苦しい」からではなく、<b>「県がもともとの予算で払うべきだ」「説明が信用できない」</b>という理由の人がいます。質問の前提に反対しているので、支払意思額が0円とは言えません。これを<b>抵抗回答</b>と呼びます。ただし、「電気代に上乗せするのは不公平だ」のように、示された計画をよく考えたうえでの反対もあるので、理由の言葉だけで機械的に決めません。抵抗回答は分析から除くことが多いのですが、除くと支払意思額は高くなりやすいので、<b>見分けた基準、除いた人数、除かない場合の結果</b>を書きます。反対に、「よいことをすると気分がよいから」のように、金額をよく考えない賛成もあります。</p>
+</section>
+
+<section>
+<h2>6. 結果の偏り（バイアス）</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>偏り</th><th>何が起きるか</th><th>減らす工夫</th></tr></thead>
+  <tbody>
+    <tr><td>仮想バイアス</td><td>実際には払わないので、支払意思額が高めに出やすい</td><td>「実際に払うつもりで」と先に注意する。答えにどれくらい自信があるかもたずね、自信のない賛成を反対とみなした結果も出す</td></tr>
+    <tr><td>開始点バイアス</td><td>最初に見た金額に、後の答えが引っぱられる</td><td>最初の金額を人によって変え、影響がないかを確かめる</td></tr>
+    <tr><td>賛成しやすさ</td><td>よい人に見られたい、断りにくい、という理由で賛成する</td><td>面接ではなく自分で記入してもらう。反対の理由も説明に入れる</td></tr>
+    <tr><td>範囲への鈍感さ</td><td>学校が10校でも100校でも、支払意思額が変わらない</td><td>規模を変えた質問票を別の人に配り、規模が大きいほど高いかを確かめる（スコープテスト）</td></tr>
+    <tr><td>戦略的な回答</td><td>対策を実現させたくて高く、または自分の負担を減らしたくて低く答える</td><td>二肢選択にする。全員が負担する設定にし、結果が政策の判断に使われることを伝える。それでも完全には防げない</td></tr>
+    <tr><td>標本の偏り</td><td>関心の高い人ばかりが答える</td><td><a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>を参照。年齢や収入を母集団と比べる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>7. 似た手法との違い</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>手法</th><th>何が分かるか</th><th>使い分け</th></tr></thead>
+  <tbody>
+    <tr><td><b>仮想評価法</b></td><td>1つの対策<b>全体</b>への支払意思額</td><td>決まった計画を、するかしないかで評価するとき</td></tr>
+    <tr><td><a href="../選択型実験/index.html">選択型実験</a></td><td>対策の<b>特徴ごと</b>の支払意思額</td><td>学校の数、使える電気の量など、中身を変えた案を比べたいとき。<a href="../マーケティング分析の手法/index.html#s5">コンジョイント分析</a>の仲間</td></tr>
+    <tr><td><a href="../BWS/index.html">BWS</a></td><td>項目の優先順位</td><td>金額ではなく、どれを先にするかを知りたいとき</td></tr>
+    <tr><td><a href="../マーケティング分析の手法/index.html#s6">PSM</a></td><td>商品の受け入れられやすい価格の幅</td><td>店で売る商品の値段を考えるとき</td></tr>
+    <tr><td>トラベルコスト法・<br>ヘドニック法</td><td>実際の行動（旅費、家賃や地価）から推定した価値</td><td>仮の質問に頼りたくないとき。ただし、実際の行動に表れない価値（使わないが守りたい、など）は測れない</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>8. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>支払意思額は「その説明文の対策」に対する金額です。</b>説明文、支払いの方法、期間が変われば値も変わります。質問文の全文を付録に載せます。</li>
+  <li><b>「賛成した割合」と「支払意思額」を混同しない。</b>月500円に60%が賛成した、という結果は、平均の支払意思額が500円という意味ではありません。</li>
+  <li><b>金額の係数を確かめます。</b>金額が高いほど賛成が減る（<i>b</i> がプラスの）結果でなければ、支払意思額は計算できません。</li>
+  <li><b>信頼区間を付けます。</b>中央値や平均は係数どうしの割り算などで求めるので、係数の信頼区間をそのまま使うことはできません。係数のぶれを、係数どうしの関係（共分散）を保ったまま乱数で何度も作る方法（クリンスキー・ロブ法）や、<a href="../ブートストラップ/index.html">ブートストラップ</a>、デルタ法を使います。金額の係数が0に近いと、幅はとても不安定になります。</li>
+  <li><b>属性の影響を見るとき</b>は、年齢や関心の強さを回帰に加えます。「関心が高い人ほど賛成しやすい」は関連であって、関心を高めれば支払意思額が上がるとまでは言えません（<a href="../交絡/index.html">交絡</a>）。</li>
+</ul>
+<div class="ng">アンケートの結果、県民はこの計画に月○円を支払うことが分かった。</div>
+<div class="ok">600人に6種類の負担額のうち1つを無作為に示し、二肢選択（シングルバウンド）で賛否をたずねた。<span id="okv"></span>これは仮想の質問への回答に基づく値であり、実際の支払いより高めに出ている可能性がある。</div>
+<p class="note">よい書き方の例の数値は、図2のはじめの状態（金額を見ずに賛成する人が0%）の仮のデータから計算しています。</p>
+</section>
+
+<section>
+<h2>9. 分析ソフトでの書き方</h2>
+<p>どちらも、1行1人の表 <code>d</code> から始めます。<code>yes</code> は賛成なら1、<code>bid</code> は見せた金額です。</p>
+<h3>R</h3>
+<pre><code>fit &lt;- glm(yes ~ log(bid), family = binomial, data = d)   # 金額の対数を使う形
+a &lt;- coef(fit)[[1]]; b &lt;- -coef(fit)[[2]]                 # b はプラスになるはず
+med &lt;- exp(a / b)                                          # 中央値
+S &lt;- function(t, a, b) ifelse(t &lt;= 0, 1, plogis(a - b * log(pmax(t, 1e-9))))
+tmean &lt;- integrate(S, 0, max(d$bid), a = a, b = b)$value   # 一番高い提示額で打ち切った平均
+
+library(MASS)                                              # クリンスキー・ロブ法の信頼区間
+set.seed(1)
+sim &lt;- mvrnorm(5000, coef(fit), vcov(fit))
+quantile(exp(sim[, 1] / -sim[, 2]), c(0.025, 0.975))       # 中央値の95%信頼区間</code></pre>
+<h3>Python</h3>
+<pre><code>import numpy as np, statsmodels.api as sm
+from scipy.integrate import quad
+from scipy.special import expit
+
+fit = sm.Logit(d["yes"], sm.add_constant(np.log(d["bid"]))).fit()
+a, b = fit.params.iloc[0], -fit.params.iloc[1]             # b はプラスになるはず
+med = np.exp(a / b)                                        # 中央値
+tmean = quad(lambda t: expit(a - b * np.log(t)) if t &gt; 0 else 1.0, 0, d["bid"].max())[0]
+
+rng = np.random.default_rng(1)                             # クリンスキー・ロブ法の信頼区間
+sim = rng.multivariate_normal(fit.params, fit.cov_params(), 5000)
+print(med, tmean, np.quantile(np.exp(sim[:, 0] / -sim[:, 1]), [0.025, 0.975]))</code></pre>
+<p class="note">金額をそのまま使う形では、回帰の <code>log(bid)</code> だけでなく、積分の中の対数と、信頼区間の <code>exp()</code> も外します（中央値は <code>a / b</code>、曲線は <code>a - b * t</code>）。ダブルバウンドの分析には、R の <code>DCchoice</code> というパッケージが使えます。</p>
+</section>
+
+<section>
+<h2>10. よくある質問</h2>
+<details>
+  <summary>「払う」ではなく「受け取るならいくら」とたずねてもよいですか？</summary>
+  <p>それは<b>受入補償額</b>（WTA）と呼ばれる別の量です。「環境が悪くなることを受け入れるには、最低でもいくらの補償が必要か」をたずねるもので、支払意思額よりかなり高く出ることが多いと報告されています。仮想評価法では、ふつう支払意思額の形でたずねます。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>11. 関連する用語と参考文献</h2>
+<p class="related">
+  <a href="../選択型実験/index.html">選択型実験</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../BWS/index.html">BWS</a>
+  <a href="../オッズ比/index.html">オッズ・オッズ比</a>
+  <a href="../マーケティング分析の手法/index.html">マーケティング分析の手法</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+</p>
+<ul class="note">
+  <li>Arrow, K., Solow, R., Portney, P. R., Leamer, E. E., Radner, R., &amp; Schuman, H. (1993). Report of the NOAA Panel on Contingent Valuation. <i>Federal Register</i>, 58(10), 4601–4614.</li>
+  <li>Haab, T. C., &amp; McConnell, K. E. (1997). Referendum models and negative willingness to pay: Alternative solutions. <i>Journal of Environmental Economics and Management</i>, 32(2), 251–270.（ターンブルの下限）</li>
+  <li>Hanemann, W. M. (1984). Welfare evaluations in contingent valuation experiments with discrete responses. <i>American Journal of Agricultural Economics</i>, 66(3), 332–341.</li>
+  <li>Hanemann, M., Loomis, J., &amp; Kanninen, B. (1991). Statistical efficiency of double-bounded dichotomous choice contingent valuation. <i>American Journal of Agricultural Economics</i>, 73(4), 1255–1263.</li>
+  <li>Johnston, R. J., et al. (2017). Contemporary guidance for stated preference studies. <i>Journal of the Association of Environmental and Resource Economists</i>, 4(2), 319–405.</li>
+</ul>
+</section>
+
+<section>
+<h2>12. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。二肢選択の質問に答えて支払意思額の範囲を知る図と、600人の仮のデータで賛成率の曲線から支払意思額を計算する図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  function yen(v) { return Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+
+  // ---- 図1：ダブルバウンドの質問に答える ----
+  var st = 0, first = 500, second = 0, a1 = null;
+  function ask(t) { return "あなたの世帯の負担が、5年間、毎月" + yen(t) + "増えるとします。この計画に賛成しますか。"; }
+  function q1() {
+    $("q1").textContent = st === 2 ? "回答は終わりです。" : ask(st === 0 ? first : second);
+    $("qy").disabled = $("qnn").disabled = st === 2;
+  }
+  function ans(y) {
+    if (st === 0) { a1 = y; second = y ? 1000 : 200; st = 1; $("e1").textContent = "1回目：月" + yen(first) + "に" + (y ? "賛成" : "反対") + "。" + (y ? "賛成だったので、次は高い金額をたずねます。" : "反対だったので、次は低い金額をたずねます。"); }
+    else if (st === 1) {
+      st = 2;
+      var m = a1 && y ? "月1,000円以上" : a1 ? "月500円以上、1,000円未満" : y ? "月200円以上、500円未満" : "月200円未満（0円の場合も含む）";
+      $("e1").textContent = "2つの答えから、あなたの支払意思額は「" + m + "」と分かります。ぴったりの金額は分かりません。" + (!a1 && !y ? "反対した理由が「県の予算で払うべきだ」なら、0円と決めつけずに抵抗回答として扱います（5節）。" : "");
+    }
+    q1();
+  }
+  $("qy").addEventListener("click", function () { if (st < 2) ans(true); }); $("qnn").addEventListener("click", function () { if (st < 2) ans(false); });
+  function r1() { st = 0; $("e1").textContent = "答えると、支払意思額の範囲がここに出ます。"; q1(); }
+  $("qr").addEventListener("click", r1); r1();
+
+  // ---- 図2：賛成率の曲線と支払意思額 ----
+  var BID = [100, 300, 500, 1000, 2000, 3000], NB = 100, PEOPLE = (function () {
+    var r = rng(1729); return BID.map(function () { var a = []; for (var i = 0; i < NB; i++) a.push({ w: 600 * Math.exp(0.95 * randn(r)), u: (i + r()) / NB }); return a; });
+  })();
+  function counts(ys) { return PEOPLE.map(function (P, j) { return P.filter(function (p) { return p.u < ys || p.w >= BID[j]; }).length; }); }
+  function logit(Y, log) {                              // 最尤法（ニュートン法）。賛成の確率 = 1/(1+exp(-(a - b x)))。計算の安定のため、金額は1000円単位で扱う
+    var X = BID.map(function (t) { return log ? Math.log(t / 1000) : t / 1000; }), a = 0, b = 0, h;
+    for (var k = 0; k < 100; k++) {
+      var g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0;
+      X.forEach(function (x, j) { var p = 1 / (1 + Math.exp(-(a - b * x))), w = NB * p * (1 - p), e = Y[j] - NB * p; g0 += e; g1 -= e * x; h00 += w; h01 -= w * x; h11 += w * x * x; });
+      var dt = h00 * h11 - h01 * h01, da = (h11 * g0 - h01 * g1) / dt, db = (h00 * g1 - h01 * g0) / dt; a += da; b += db;
+      h = [h11 / dt, -h01 / dt, h00 / dt];             // 分散・共分散（a, ab, b）
+      if (Math.abs(da) + Math.abs(db) < 1e-12) break;
+    }
+    return { a: a, b: b, V: h, log: log };
+  }
+  function S(m, t) { if (t <= 0 && m.log) return 1; return 1 / (1 + Math.exp(-(m.a - m.b * (m.log ? Math.log(t / 1000) : t / 1000)))); }
+  function med(a, b, log) { return 1000 * (log ? Math.exp(a / b) : a / b); }
+  function meanAll(m) {                                 // 支払意思額は0円以上と考えた平均（曲線の下の面積）
+    if (m.b <= 0) return null;
+    if (!m.log) return 1000 * Math.log(1 + Math.exp(m.a)) / m.b;
+    return m.b <= 1 ? null : med(m.a, m.b, true) * (Math.PI / m.b) / Math.sin(Math.PI / m.b);
+  }
+  function tmean(m) { var n = 6000, T = 3000, s = 0, h = T / n; for (var i = 0; i <= n; i++) s += S(m, i * h) * (i === 0 || i === n ? 1 : i % 2 ? 4 : 2); return s * h / 3; }
+  function turnbull(Y) {                                // 賛成率が逆転したところは、まとめてから計算する
+    var G = []; Y.forEach(function (y, j) { G.push({ y: y, n: NB, t: [BID[j]] }); while (G.length > 1 && G[G.length - 1].y / G[G.length - 1].n > G[G.length - 2].y / G[G.length - 2].n) { var q = G.pop(), p = G[G.length - 1]; p.y += q.y; p.n += q.n; p.t = p.t.concat(q.t); } });
+    var prev = 0, s = 0; G.forEach(function (g) { g.t.forEach(function (t) { s += (t - prev) * g.y / g.n; prev = t; }); }); return s;
+  }
+  function ciMed(m) {                                   // クリンスキー・ロブ法
+    var r = rng(99), L = Math.sqrt(m.V[0]), c = m.V[1] / L, d = Math.sqrt(m.V[2] - c * c), A = [];
+    for (var k = 0; k < 4000; k++) { var z = randn(r), y = randn(r); A.push(med(m.a + L * z, m.b + c * z + d * y, m.log)); }
+    A.sort(function (p, q) { return p - q; }); return [A[99], A[3899]];
+  }
+  var mode = 1;
+  function draw2() {
+    var ys = +$("ys").value / 100, Y = counts(ys), m = logit(Y, mode === 1), o = logit(Y, mode === 0), svg = $("f2"); clear(svg);
+    $("ysv").textContent = pct(ys, 0);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-md]"), function (b) { b.setAttribute("aria-pressed", String(+b.getAttribute("data-md") === mode)); });
+    var L = 48, R = 446, T = 10, B = 240, mx = 4000, sx = function (v) { return L + v / mx * (R - L); }, sy = function (v) { return B - v * (B - T); };
+    el(svg, "rect", { x: sx(3000), y: T, width: R - sx(3000), height: B - T, fill: "#f0f1f3" }); el(svg, "text", { x: sx(3500), y: T + 18, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "データなし");
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#e3e7eb" }); el(svg, "text", { x: L - 4, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, pct(v, 0)); });
+    [0, 1000, 2000, 3000, 4000].forEach(function (v) { el(svg, "text", { x: sx(v), y: B + 18, "text-anchor": v === mx ? "end" : "middle", "font-size": 13, fill: "#57606a" }, v); });
+    el(svg, "text", { x: (L + R) / 2, y: B + 40, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "月の負担額（円）　縦は賛成した割合");
+    var d = ""; for (var v = 0; v <= mx; v += 20) d += (d ? "L" : "M") + sx(v).toFixed(1) + " " + sy(S(m, v)).toFixed(1);
+    el(svg, "path", { d: d, fill: "none", stroke: "#E69F00", "stroke-width": 3 });
+    var md = med(m.a, m.b, m.log);
+    if (md > 0 && md < mx) { el(svg, "line", { x1: sx(md), x2: sx(md), y1: sy(0.5), y2: B, stroke: "#009E73", "stroke-width": 2, "stroke-dasharray": "5 4" }); el(svg, "line", { x1: L, x2: sx(md), y1: sy(0.5), y2: sy(0.5), stroke: "#009E73", "stroke-width": 2, "stroke-dasharray": "5 4" }); }
+    BID.forEach(function (t, j) { el(svg, "circle", { cx: sx(t), cy: sy(Y[j] / NB), r: 5.5, fill: "#0072B2" }); });
+    var ci = ciMed(m), mn = meanAll(m), tm = tmean(m), tb = turnbull(Y), t = $("t2"); clear(t);
+    row(t, ["中央値（95%信頼区間）", yen(md) + "（" + yen(ci[0]) + "〜" + yen(ci[1]) + "）"]);
+    row(t, ["平均（打ち切りなし）", mn === null ? "決まらない（無限に大きい）" : yen(mn)]);
+    row(t, ["平均（一番高い提示額3,000円で打ち切り）", yen(tm)]);
+    row(t, ["平均の下限（ターンブル）", yen(tb)]);
+    var mo = meanAll(o);
+    $("e2").textContent = "賛成率は、月100円で " + pct(Y[0] / NB, 0) + "、月3,000円で " + pct(Y[5] / NB, 0) + " です。中央値は " + yen(md) + " です。打ち切りなしの平均は、この形では" + (mn === null ? "決まらず" : " " + yen(mn)) + "、もう一方の形では" + (mo === null ? "決まりません。" : " " + yen(mo) + " です。") +
+      "打ち切った平均なら " + yen(tm) + " で、形による違いは小さくなります（もう一方の形では " + yen(tmean(o)) + "）。" + (ys > 0 ? "金額を見ない賛成が " + pct(ys, 0) + " 混ざっているため、本来より高めに計算されています。" : "");
+  }
+  $("ys").addEventListener("input", draw2);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-md]"), function (b) { b.addEventListener("click", function () { mode = +b.getAttribute("data-md"); draw2(); }); });
+  draw2();
+  (function () { var Y = counts(0), m = logit(Y, true), c = ciMed(m); $("okv").textContent = "金額の対数を使ったロジスティック回帰から求めた支払意思額は、中央値が1世帯あたり月" + yen(med(m.a, m.b, true)) + "（95%信頼区間 " + yen(c[0]) + "〜" + yen(c[1]) + "、クリンスキー・ロブ法）、最大の提示額3,000円で打ち切った平均が月" + yen(tmean(m)) + "だった。"; })();
+  window.__v = { BID: BID, counts: counts, logit: logit, med: med, meanAll: meanAll, tmean: tmean, turnbull: turnbull, ciMed: ciMed };
+})();
+</script>
+</body>
+</html>

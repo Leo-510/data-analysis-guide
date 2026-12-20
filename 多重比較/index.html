@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多重比較・多重検定：検定の数が増えるほど、偶然の「有意」が出やすくなる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、多重比較（多重検定）の問題を説明する解説ページです。検定の数のつまみを動かすと、本当はどこにも差がなくても少なくとも1つが偶然に有意になる確率 1−0.95^k が増える様子と、それを確かめるシミュレーションを見られます。Bonferroni・Holm・Benjamini–Hochberg などの補正の使い分けと、卒業論文でよくある誤りも説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 多重比較</nav>
+<h1>多重比較・多重検定：検定の数が増えるほど、偶然の「有意」が出やすくなる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>有意水準5%の検定は、本当は差がないときに偶然「有意」と出る確率（<a href="../第一種の過誤/index.html">第一種の過誤</a>）を5%以下に抑える約束です。検定を1回だけするならその確率は5%以下ですが、<b>独立な検定を何回もくり返すと、どれか1つが偶然に有意になる確率はどんどん大きくなります</b>。これが<b>多重比較</b>（多重検定）の問題で、その確率を抑えるのが Bonferroni などの<b>補正</b>です。</p>
+  <p>たとえるなら、当たりの確率が5%のくじです。1枚なら外れることがほとんどですが、20枚引けば、1枚以上当たる確率は6割を超えます。当たった1枚だけを見せて「当たりやすいくじだ」と言うのが、多重比較を無視した報告です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：検定の数と、偶然の「有意」</h2>
+<p>アンケートの <i>k</i> 個の項目それぞれで、2つのグループ（各10人）の平均を t検定で比べる、という<b>作った仮の調査</b>です。データはすべて同じ正規分布から、項目どうし独立な乱数で作り、等分散の t検定で比べています。<b>本当はどの項目にも差がない</b>ので、1つの検定が偶然に有意になる確率はちょうど約5%です。それでも「有意」が出るかを見てください。</p>
+
+<div class="fig">
+  <div class="slider">
+    <label for="kk">検定の数 <i>k</i>：<b id="kVal"></b></label><br>
+    <input type="range" id="kk" min="1" max="50" step="1" value="20">
+  </div>
+  <div class="slider">
+    <label><input type="checkbox" id="bonf"> Bonferroni 補正を使う（境目を 0.05 ÷ <i>k</i> にする）</label>
+  </div>
+  <h3 style="margin-top:8px">少なくとも1つが偶然に有意になる確率</h3>
+  <svg id="curve" viewBox="0 0 640 260" role="img" aria-label="検定の数と、少なくとも1つが偶然に有意になる確率"></svg>
+  <div class="legend"><span style="--c:#E69F00">補正なし：1 − 0.95<sup><i>k</i></sup></span><span style="--c:#0072B2">Bonferroni 補正：1 − (1 − 0.05/<i>k</i>)<sup><i>k</i></sup></span><span style="--c:#1f2328">黒丸はいまの <i>k</i></span></div>
+  <div class="readout"><span>計算した確率：<b id="rTheo"></b></span></div>
+
+  <div class="steps" style="margin-top:12px">
+    <button type="button" id="b1" class="primary"><i>k</i> 個の検定を1回してみる</button>
+    <button type="button" id="b1000">この調査を1000回くり返す</button>
+  </div>
+  <svg id="grid" viewBox="0 0 640 160" role="img" aria-label="k個の検定の p値"></svg>
+  <div class="legend"><span style="--c:#E69F00">有意になった項目（偶然）</span><span style="--c:#8c959f">有意でない項目</span></div>
+  <div class="readout">
+    <span>1000回のうち、少なくとも1つが有意だった割合：<b id="rSim"></b></span>
+    <span>1回あたりの「有意」の数の平均：<b id="rAvg"></b></span>
+  </div>
+  <div class="explain" id="explain">ボタンを押すと、結果がここに出ます。</div>
+</div>
+<p><i>k</i> = 1 では約5%ですが、<i>k</i> = 14 で半分を超え、<i>k</i> = 20 では約64%になります。Bonferroni 補正にすると、検定の数を増やしても、少なくとも1つが偶然に有意になる確率は5%以下に保たれます。その代わり、本当に差がある項目も見のがしやすくなります。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<p>1つの検定で偶然に有意になる確率を α（ここでは 0.05）とします。<i>k</i> 個の検定が互いに独立なら、1つも有意にならない確率は (1 − α)<sup><i>k</i></sup> なので、</p>
+<div class="eq">少なくとも1つが偶然に有意になる確率 = 1 − (1 − α)<sup><i>k</i></sup></div>
+<p>です。この確率を<b>ファミリーワイズエラー率</b>（FWER）と呼びます。「ファミリー」は、ひとまとまりとして結論を出す検定の集まりのことです。</p>
+<h3>補正の考え方は2種類</h3>
+<ul>
+  <li><b>FWER を抑える</b>：誤って有意にする項目が1つでもあってはまずいとき。<a href="../Bonferroni補正とHolm補正/index.html">Bonferroni 補正・Holm 補正</a>。分散分析の後の対比較なら Tukey の方法もこの仲間です。</li>
+  <li><b>FDR（偽発見率）を抑える</b>：有意とした項目のうち、偶然のものの<b>割合</b>を抑えればよいとき。検定の数が多い探索的な分析向き。<a href="../BH補正/index.html">Benjamini–Hochberg 補正</a>。</li>
+</ul>
+<details>
+  <summary>検定どうしが独立でないとき</summary>
+  <p>1 − (1 − α)<sup><i>k</i></sup> は、検定どうしが独立なときの値です。同じ学生のアンケートの項目どうしのように結果が似通う（相関がある）ときは、この式は使えません。多くの場合は独立のときより低くなりますが、どれだけ低くなるかは依存の仕方によります（極端な例として、まったく同じ検定を20回くり返しても、確率は5%のままです）。Bonferroni 補正は、依存の仕方によらず FWER を α 以下に抑えられます（そのぶん控えめになります）。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>有意水準 α</td><td>1つの検定で、差がないのに有意と言う確率の上限</td></tr>
+    <tr><td>ファミリーワイズエラー率（FWER）</td><td>検定の集まりの中で、差がないのに有意と言うものが<b>1つでも</b>出る確率</td></tr>
+    <tr><td>偽発見率（FDR）</td><td>有意とした項目のうち、本当は差がないものの<b>割合</b>の期待値</td></tr>
+    <tr><td>多重比較</td><td>3つ以上のグループの対ごとの比較（分散分析の後など）を指すことが多い</td></tr>
+    <tr><td>多重検定</td><td>比較に限らず、たくさんの検定をすること全般</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>有意になったものだけを報告しない。</b>何個の検定をして、そのうちいくつが有意だったかを書きます。有意になるまで分析の仕方を変えるのも、見えない多重検定です。</li>
+  <li><b>どの検定を「ファミリー」とするかを先に決める。</b>研究の問いに対応する検定の集まりを、データを見る前に決めます。論文中のすべての検定を1つのファミリーにする必要はありません。</li>
+  <li><b>グループの対比較は、全部の対を数える。</b>4つのグループなら対は6つです。「差の大きそうな2つ」を見てから t検定を1回するのも、実質は6回の比較です。</li>
+  <li><b>補正後に有意でなくても、「差がない」とは言えない。</b>補正は誤って有意にするのを防ぐぶん、見のがしを増やします。</li>
+</ul>
+<div class="ng">アンケートの20項目で男女差を t検定したところ、1項目だけ p = 0.03 だったので、この項目には男女差がある。</div>
+<div class="ok">アンケートの20項目で男女差を t検定した。有意水準5%では1項目（p = 0.03）が有意だったが、Holm の方法で補正すると有意な項目はなかった。20項目を調べれば、差がなくても1項目程度は偶然に有意になりうる。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">p は検定ごとの p値を並べたものです。補正した p値を、有意水準0.05と比べます。</p>
+<h3>R</h3>
+<pre><code>p.adjust(p, method = "bonferroni")   # Bonferroni
+p.adjust(p, method = "holm")         # Holm（Bonferroni より見のがしが少ない）
+p.adjust(p, method = "BH")           # Benjamini–Hochberg（FDR）
+pairwise.t.test(d$点, d$グループ, p.adjust.method = "holm")   # 対比較をまとめて（全グループ共通の標準偏差を使う。各組でウェルチにするなら pool.sd = FALSE）
+TukeyHSD(aov(点 ~ グループ, data = d))                       # 分散分析の後の Tukey の方法</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>from statsmodels.stats.multitest import multipletests
+reject, p_adj, _, _ = multipletests(p, alpha=0.05, method="holm")   # "bonferroni"、"fdr_bh" も選べる
+print(reject, p_adj)</code></pre>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>R の <code>p.adjust</code> と <code>pairwise.t.test</code> は Holm の方法、Python の <code>multipletests</code> は <b>Holm–Šidák の方法</b>（<code>"hs"</code>）が初期設定です。計算のしかたが少し違うので、補正後の p値も少し変わります。<code>pairwise.t.test</code> は、分散が等しいとみなし、全グループ共通の標準偏差を使います。</p>
+<div class="ok">p値は、<b>Holm の方法</b>で補正した。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認</a>
+  <a href="../Bonferroni補正とHolm補正/index.html">Bonferroni・Holm 補正</a>
+  <a href="../BH補正/index.html">Benjamini–Hochberg 補正</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+  <a href="../分散分析/index.html">分散分析</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-15：作成（統計用語集の1語）。検定の数のつまみで 1 − 0.95<sup><i>k</i></sup> の曲線を動かし、差のないデータで実際に検定をくり返すシミュレーションと比べる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+var ALPHA = 0.05, NG = 10, k = 20, bonf = false, seed = 1;
+  function fwer(kk, b) { var a = b ? ALPHA / kk : ALPHA; return 1 - Math.pow(1 - a, kk); }
+  var DF = 2 * NG - 2;
+  function oneTest(r) {   // 同じ分布から2グループ（各10人）を作って t検定
+    var s1 = 0, s2 = 0, q1 = 0, q2 = 0;
+    for (var i = 0; i < NG; i++) { var a = randn(r), b = randn(r); s1 += a; s2 += b; q1 += a * a; q2 += b * b; }
+    var m1 = s1 / NG, m2 = s2 / NG, v = ((q1 - NG * m1 * m1) + (q2 - NG * m2 * m2)) / DF;
+    return pT2((m1 - m2) / Math.sqrt(v * 2 / NG), DF);
+  }
+  window.__page = { fwer: fwer, oneTest: oneTest };
+  var lastP = null, sim = null;
+
+  function drawCurve() {
+    var svg = $("curve"); clear(svg);
+    var L = 50, R = 620, T = 14, B = 210;
+    var sx = function (v) { return L + (v - 1) / 49 * (R - L); }, sy = function (v) { return B - v * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var y = 0; y <= 1.0001; y += 0.25) {
+      el(svg, "line", { x1: L, x2: R, y1: sy(y), y2: sy(y), stroke: y === 0 ? "#57606a" : "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(y) + 4, "text-anchor": "end" }, g).textContent = Math.round(y * 100) + "%";
+    }
+    [1, 10, 20, 30, 40, 50].forEach(function (x) { el(svg, "text", { x: sx(x), y: B + 16, "text-anchor": "middle" }, g).textContent = x; });
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "検定の数 k";
+    el(svg, "line", { x1: L, x2: R, y1: sy(0.05), y2: sy(0.05), stroke: "#8c959f", "stroke-dasharray": "4 4" });
+    el(svg, "text", { x: R, y: sy(0.05) - 4, "text-anchor": "end", "font-size": "11", fill: "#57606a" }).textContent = "5%";
+    [[false, "#E69F00"], [true, "#0072B2"]].forEach(function (c) {
+      var d = ""; for (var x = 1; x <= 50; x++) d += (x === 1 ? "M" : "L") + sx(x).toFixed(1) + "," + sy(fwer(x, c[0])).toFixed(1);
+      el(svg, "path", { d: d, fill: "none", stroke: c[1], "stroke-width": c[0] === bonf ? 3 : 1.5, "stroke-opacity": c[0] === bonf ? 1 : 0.5 });
+    });
+    var f = fwer(k, bonf);
+    el(svg, "circle", { cx: sx(k), cy: sy(f), r: 6, fill: "#1f2328" });
+    el(svg, "text", { x: sx(k) + (k > 40 ? -10 : 10), y: sy(f) - 10, "text-anchor": k > 40 ? "end" : "start", "font-size": "13", fill: "#1f2328", "font-weight": "700" }).textContent = (f * 100).toFixed(1) + "%";
+  }
+  function drawGrid() {
+    var svg = $("grid"); clear(svg);
+    if (!lastP) { el(svg, "text", { x: 320, y: 75, "text-anchor": "middle", "font-size": "14", fill: "#57606a" }).textContent = "「k 個の検定を1回してみる」を押してください"; return; }
+    var cut = bonf ? ALPHA / k : ALPHA, cols = 10, w = 60, h = 26;
+    lastP.forEach(function (p, i) {
+      var x = 18 + (i % cols) * w, y = 6 + Math.floor(i / cols) * (h + 3), sig = p < cut;
+      el(svg, "rect", { x: x, y: y, width: w - 6, height: h, rx: 4, fill: sig ? "#E69F00" : "#eef1f4", stroke: sig ? "#b06f00" : "#d0d7de" });
+      el(svg, "text", { x: x + (w - 6) / 2, y: y + 17, "text-anchor": "middle", "font-size": "11", fill: "#1f2328" }).textContent = (i + 1) + ": " + (p < 0.001 ? "<.001" : Math.abs(p - cut) < 0.0005 ? p.toFixed(4).replace(/^0/, "") : p.toFixed(3).replace(/^0/, ""));   // 境目の近くは桁を増やす
+    });
+  }
+  function update() {
+    $("kVal").textContent = k + " 個";
+    $("rTheo").textContent = (fwer(k, bonf) * 100).toFixed(1) + "%（" + (bonf ? "1 − (1 − 0.05/" + k + ")^" + k : "1 − 0.95^" + k) + "）";
+    drawCurve(); drawGrid();
+    var cut = bonf ? ALPHA / k : ALPHA, msg;
+    if (sim) {
+      $("rSim").textContent = (sim.any / 10).toFixed(1) + "%"; $("rAvg").textContent = (sim.tot / 1000).toFixed(2) + " 個";
+      msg = "本当は差のないデータで、" + k + "個の検定を1000回くり返しました。少なくとも1つが有意になったのは " + (sim.any / 10).toFixed(1) + "% で、計算した確率は " + (fwer(k, bonf) * 100).toFixed(1) + "% です（差 " + Math.abs(sim.any / 10 - fwer(k, bonf) * 100).toFixed(1) + "ポイント。乱数によるぶれです）。" +
+        (bonf && k === 1 ? "検定が1つなので、Bonferroni 補正をしても境目は 0.05 のままです。" : bonf ? "Bonferroni 補正で境目を " + cut.toPrecision(2) + " に下げたので、計算上は5%以下に抑えられます（シミュレーションの割合は、偶然のぶれで5%を少し上下します）。" : "1回の調査あたり平均 " + (sim.tot / 1000).toFixed(2) + "個（およそ " + k + " × 0.05 = " + (k * 0.05).toFixed(2) + "個）が偶然に有意になっています。");
+    } else if (lastP) {
+      var ns = lastP.filter(function (p) { return p < cut; }).length;
+      msg = k + "個の検定のうち " + ns + "個が有意になりました（境目 " + (bonf && k > 1 ? cut.toPrecision(2) : "0.05") + "）。データはすべて差のない分布から作ったので、" + (ns ? "これらはすべて偶然の「有意」です。" : "今回は偶然の「有意」は出ませんでした。ボタンを何度か押してみてください。");
+    } else msg = "ボタンを押すと、結果がここに出ます。";
+    if (!sim) { $("rSim").textContent = "—"; $("rAvg").textContent = "—"; }
+    $("explain").textContent = msg;
+  }
+  $("kk").addEventListener("input", function (e) { k = Number(e.target.value); lastP = null; sim = null; update(); });
+  $("bonf").addEventListener("change", function (e) { bonf = e.target.checked; sim = null; update(); });
+  $("b1").addEventListener("click", function () { var r = rng(seed++ * 7919); lastP = []; for (var i = 0; i < k; i++) lastP.push(oneTest(r)); sim = null; update(); });
+  $("b1000").addEventListener("click", function () {
+    var r = rng(seed++ * 104729), cut = bonf ? ALPHA / k : ALPHA, any = 0, tot = 0;
+    for (var s = 0; s < 1000; s++) { var c = 0; for (var i = 0; i < k; i++) { var p = oneTest(r); if (s === 0) { if (i === 0) lastP = []; lastP.push(p); } if (p < cut) c++; } tot += c; if (c) any++; }
+    sim = { any: any, tot: tot }; update();
+  });
+  update();
+})();
+</script>
+</body>
+</html>

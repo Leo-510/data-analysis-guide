@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自由度調整済み決定係数：変数を足すだけで上がる R² を割り引く</title>
+<meta name="description" content="回帰分析の決定係数（R²）と自由度調整済み決定係数（調整済み R²）の違いを、ゼミ生向けに説明する解説ページです。テストの点の仮のデータに、くじの番号のような意味のない変数をボタンで1つずつ足すと、R² は必ず上がるのに、調整済み R² は上がらないことがある様子を確かめられます。式の意味、調整済み R² が上がる条件、モデル選びに使うときの注意、R と Python での出し方も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>自由度調整済み決定係数：変数を足すだけで上がる R² を割り引く</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>決定係数（<i>R</i><sup>2</sup>）</b>は、目的変数のばらつきのうち、回帰式で説明できた割合です（0〜1）。ただし、説明変数を足すと、その変数がまったく意味のないものでも、<i>R</i><sup>2</sup> は下がらず、ほとんどの場合は少し上がります。</p>
+  <p><b>自由度調整済み決定係数（調整済み <i>R</i><sup>2</sup>）</b>は、説明変数の数のぶんだけ <i>R</i><sup>2</sup> を割り引いた値です。役に立たない変数を足すと下がることがあります。</p>
+  <p>たとえるなら、答えを当てるためのヒントの数です。ヒントを増やせば、でたらめなヒントでもたまたま答えに近づくことがあります。調整済み <i>R</i><sup>2</sup> は、ヒントを1つ使うごとに少し減点する採点のしかたです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：意味のない変数を足していく</h2>
+<p>学生20人のテストの点を、1週間の勉強時間で説明する<b>作った仮のデータ</b>です。本当の関係は「点 ＝ 10 ＋ 4×勉強時間 ＋ 5×睡眠時間 ＋ 誤差」で、誤差は標準偏差10点の正規分布から乱数で作っています。最初の回帰式には勉強時間だけが入っています。</p>
+<p>「意味のない変数を足す」は、くじで引いた番号のように<b>点とまったく関係のない乱数</b>を、説明変数として1つ足します。「睡眠時間を足す」は、本当に点と関係のある変数を足します。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="addNoise" class="primary">意味のない変数を1つ足す</button>
+    <button type="button" id="addSleep">睡眠時間を足す</button>
+    <button type="button" id="reset">最初に戻す</button>
+    <button type="button" id="redraw">データを取り直す</button>
+  </div>
+  <svg id="chart" viewBox="0 0 640 330" role="img" aria-label="説明変数の数と、決定係数・自由度調整済み決定係数の変化"></svg>
+  <div class="legend"><span style="--c:#0072B2">決定係数 R²（丸）</span><span style="--c:#E69F00">自由度調整済み決定係数（四角）</span><span style="--c:#8c959f">横軸の下の文字は足した変数（勉＝勉強時間、睡＝睡眠時間、乱＝意味のない変数）</span></div>
+  <div class="readout">
+    <span>人数：<b id="rN"></b></span>
+    <span>説明変数の数：<b id="rK"></b></span>
+    <span>R²：<b id="rR2"></b></span>
+    <span>調整済み R²：<b id="rAdj"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>意味のない変数を何回か足す</b>：青い丸（<i>R</i><sup>2</sup>）は1回も下がりません。オレンジの四角（調整済み <i>R</i><sup>2</sup>）は、下がる回の方が多くなります（意味のない変数を足すことを多数回くり返すと、およそ6〜7割の回で下がります）。</li>
+  <li><b>意味のない変数を十数個足す</b>：人数20人に対して変数が多すぎると、<i>R</i><sup>2</sup> は 0.9 を超えるほど高くなることがありますが、増えた分は見かけです。調整済み <i>R</i><sup>2</sup> は上がったり下がったりして、平均すると元の値の近くにとどまります。ただし「データを取り直す」たびの違いが大きくなり、大きく下がることもあります。</li>
+  <li><b>睡眠時間を足す</b>：本当に関係のある変数なので、多くの場合は両方とも上がります。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>決定係数</h3>
+<div class="eq"><i>R</i><sup>2</sup> = 1 − （残差の2乗和） ÷ （目的変数の偏差の2乗和）</div>
+<p>「残差の2乗和」は、回帰式で当てきれなかった部分の大きさ、「偏差の2乗和」は、目的変数がもともと平均のまわりにどれだけばらついているかです。変数を足すと、最小二乗法はその変数の係数を0にすることもできるので、残差の2乗和は前より大きくなりません。そのため <i>R</i><sup>2</sup> は下がりません。</p>
+
+<h3>自由度調整済み決定係数</h3>
+<div class="eq">調整済み <i>R</i><sup>2</sup> = 1 − （1 − <i>R</i><sup>2</sup>） × （<i>n</i> − 1） ÷ （<i>n</i> − <i>k</i> − 1）</div>
+<p><i>n</i> は人数（データの数）、<i>k</i> は説明変数の数（定数項は数えない）です。変数を1つ足すと <i>k</i> が増えて <i>n</i> − <i>k</i> − 1 が小さくなり、割り引きが大きくなります。<i>R</i><sup>2</sup> の上がり方がその割り引きより小さければ、調整済み <i>R</i><sup>2</sup> は下がります。</p>
+<p>実は、変数を1つ足したときに調整済み <i>R</i><sup>2</sup> が上がるのは、<b>足した変数の t値の絶対値が1より大きいとき</b>です（定数項のある最小二乗法で、同じデータに1つ足し、通常の標準誤差で計算した t値の場合。ちょうど1なら変わりません）。有意かどうかの境目（両側5%で、自由度が十分大きければ約2）より甘い基準なので、調整済み <i>R</i><sup>2</sup> が上がったことは、その変数が有意だという意味にはなりません。</p>
+<details>
+  <summary>なぜ「自由度」で調整するのか</summary>
+  <p>式を書き換えると、調整済み <i>R</i><sup>2</sup> は「残差の2乗和 ÷ （<i>n</i> − <i>k</i> − 1）」と「偏差の2乗和 ÷ （<i>n</i> − 1）」の比を1から引いたものです。分母の <i>n</i> − <i>k</i> − 1 と <i>n</i> − 1 は、それぞれの<a href="../自由度/index.html">自由度</a>です。係数を1つ推定するごとに、データが自由に動ける余地が1つ減ることを考えに入れて、ばらつきを比べています。それでも、調整済み <i>R</i><sup>2</sup> は母集団の当てはまりの偏りのない推定値になるわけではなく、あくまで目安です。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>指標</th><th>何を表すか</th><th>変数を足したとき</th></tr></thead>
+  <tbody>
+    <tr><td>決定係数 R²</td><td>このデータで回帰式が説明できたばらつきの割合</td><td>下がらない（ほとんどの場合は上がる）</td></tr>
+    <tr><td>調整済み R²</td><td>変数の数で割り引いた R²</td><td>足した変数の t値の絶対値が1より大きいときだけ上がる</td></tr>
+    <tr><td><a href="../F検定/index.html">F検定</a>（モデルの比較）</td><td>足した変数（いくつかまとめても可）の係数がすべて0かを検定する</td><td>p値で判断する。入れ子になったモデルどうしの比較に使う</td></tr>
+    <tr><td><a href="../AICとBIC/index.html">AIC・BIC</a></td><td>当てはまりの良さと変数の多さの両方を考えた、モデル選びの目安（小さいほど良い）</td><td>変数1つあたりの罰が調整済み R² より大きいことが多い</td></tr>
+    <tr><td><a href="../擬似決定係数/index.html">擬似決定係数</a></td><td>ロジスティック回帰などで R² の代わりに使う当てはまりの目安</td><td>R² と同じ目安では読まない</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>調整済み <i>R</i><sup>2</sup> が最大になるように変数を選ぶ、のはおすすめしません。</b>たくさんの組み合わせを試して一番よいものを選ぶと、たまたまこのデータに合った変数を拾いやすくなります。どの変数を入れるかは、分析の前に理論や先行研究から決めておくのが基本です。</li>
+  <li><b>目的変数が違うモデルどうしでは比べません。</b>「売上」と「売上の対数」を目的変数にした回帰の <i>R</i><sup>2</sup> は、測っているばらつきが違うので比べられません。データ（人数や対象）が違うモデルどうしも同じです。</li>
+  <li><b><i>R</i><sup>2</sup> が低くても、係数の分析が無意味になるわけではありません。</b>テストの点のように多くの要因で決まるものは、<i>R</i><sup>2</sup> が 0.1〜0.2 でも珍しくありません。関心のある係数の推定値と信頼区間が大事です。</li>
+  <li><b><i>R</i><sup>2</sup> が高くても、因果関係が示されたわけではありません。</b>同じ時期に増えている2つの量（時系列のデータ）は、関係がなくても <i>R</i><sup>2</sup> が高くなりがちです。</li>
+</ul>
+<div class="ng">調整済み R² が 0.31 から 0.33 に上がったので、睡眠時間は点に有意な影響を与えている。</div>
+<div class="ok">睡眠時間を加えると、調整済み R² は 0.31 から 0.33 に上がった。睡眠時間の係数は 2.1点（95%信頼区間 −0.5〜4.7点、p = 0.11）で、統計的に有意ではなかった。</div>
+<p class="note">例の文の数値は説明のための仮のものです。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>m1 &lt;- lm(点 ~ 勉強時間, data = d)
+m2 &lt;- lm(点 ~ 勉強時間 + 睡眠時間, data = d)
+summary(m2)$r.squared                         # 決定係数
+summary(m2)$adj.r.squared                     # 自由度調整済み決定係数
+anova(m1, m2)                                 # 睡眠時間を足した意味があるかの F検定</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+r1 = smf.ols("score ~ hours", data=df).fit()
+r2 = smf.ols("score ~ hours + sleep", data=df).fit()
+print(r2.rsquared, r2.rsquared_adj)            # 決定係数と調整済み決定係数
+print(r2.compare_f_test(r1))                   # (F値, p値, 増えた変数の数)</code></pre>
+<p class="note">比べる2つのモデルは、同じ行（同じ人）で推定します。睡眠時間に欠測がある人がいると、2つ目のモデルだけ人数が減ってしまうので、先に欠測のない行だけにそろえておきます。</p>
+<p class="note">どちらのソフトも、<code>summary()</code> の出力に「Multiple R-squared」「Adjusted R-squared」（Python は R-squared、Adj. R-squared）として両方が出ます。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../AICとBIC/index.html">AIC と BIC</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../自由度/index.html">自由度</a>
+  <a href="../F検定/index.html">F検定</a>
+  <a href="../擬似決定係数/index.html">擬似決定係数</a>
+  <a href="../多重共線性/index.html">多重共線性</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：統計用語集の1語として作成。意味のない変数をボタンで足していくと、R² と調整済み R² がどう動くかの図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function corr(a, b) {
+    var ma = mean(a), mb = mean(b), sab = 0, saa = 0, sbb = 0;
+    for (var i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+    return sab / Math.sqrt(saa * sbb);
+  }
+  function inv(A) {                                                                // 小さな行列の逆行列（掃き出し法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      var tmp = M[c]; M[c] = M[p]; M[p] = tmp;
+      var d = M[c][c]; for (var j = 0; j < 2 * n; j++) M[c][j] /= d;
+      for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = M[r2][c]; for (var j2 = 0; j2 < 2 * n; j2++) M[r2][j2] -= f * M[c][j2]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  // 最小二乗法。X は行ごとの説明変数（先頭に定数項の 1 を入れる）。通常の標準誤差と HC1 のロバスト標準誤差を返す
+  function ols(X, y) {
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, l;
+    for (j = 0; j < k; j++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) { Xty[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) XtX[j][l] += X[i][j] * X[i][l]; }
+    var V = inv(XtX), b = V.map(function (row) { return row.reduce(function (s, v, q) { return s + v * Xty[q]; }, 0); });
+    var e = [], rss = 0, my = mean(y), tss = 0;
+    for (i = 0; i < n; i++) { var f = 0; for (j = 0; j < k; j++) f += X[i][j] * b[j]; e.push(y[i] - f); rss += e[i] * e[i]; tss += (y[i] - my) * (y[i] - my); }
+    var df = n - k, s2 = rss / df;
+    var meat = []; for (j = 0; j < k; j++) meat.push(new Array(k).fill(0));
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) for (l = 0; l < k; l++) meat[j][l] += e[i] * e[i] * X[i][j] * X[i][l];
+    var hc = [];
+    for (j = 0; j < k; j++) { var s = 0; for (var a = 0; a < k; a++) for (var c = 0; c < k; c++) s += V[j][a] * meat[a][c] * V[c][j]; hc.push(Math.sqrt(s * n / df)); }
+    var r2 = 1 - rss / tss;
+    return { b: b, se: V.map(function (row, q) { return Math.sqrt(s2 * row[q]); }), hc1: hc, e: e, rss: rss, tss: tss, df: df,
+      r2: r2, adj: 1 - (1 - r2) * (n - 1) / df, V: V, s2: s2, n: n, k: k };
+  }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function sig(v, d) {                                                             // 有効数字 d 桁で表す（小さな係数用）
+    if (v === 0) return "0"; var a = Math.abs(v), p = Math.floor(Math.log10(a)), dec = Math.max(0, d - 1 - p);
+    return (v < 0 ? "−" : "") + a.toFixed(Math.min(dec, 8));
+  }
+  // 作った仮のデータ：点 = 10 + 4×勉強時間 + 5×睡眠時間 + 誤差（標準偏差10）
+  var N = 20, KMAX = 16, seed = 1;
+  var data, model, hist;
+  function makeData(sd) {
+    var r = rng(sd * 7919 + 11), hours = [], sleep = [], y = [], noise = [];
+    for (var i = 0; i < N; i++) {
+      var h = Math.max(0, 8 + 3 * randn(r)), s = 7 + randn(r);
+      hours.push(h); sleep.push(s); y.push(10 + 4 * h + 5 * s + 10 * randn(r));
+    }
+    for (var j = 0; j < KMAX; j++) { var col = []; for (var i2 = 0; i2 < N; i2++) col.push(randn(r)); noise.push(col); }
+    return { hours: hours, sleep: sleep, y: y, noise: noise };
+  }
+  function fit() {
+    var X = data.y.map(function (_, i) { return [1].concat(model.map(function (v) { return v.col[i]; })); });
+    return ols(X, data.y);
+  }
+  function start() { model = [{ tag: "勉", col: data.hours }]; hist = [{ tag: "勉", m: fit() }]; }
+  var nNoise = 0;
+  function add(kind) {
+    if (model.length >= KMAX) return;
+    if (kind === "睡") { if (model.some(function (v) { return v.tag === "睡"; })) return; model.push({ tag: "睡", col: data.sleep }); }
+    else { model.push({ tag: "乱", col: data.noise[nNoise++] }); }
+    hist.push({ tag: kind, m: fit() });
+  }
+  function draw() {
+    var svg = $("chart"); clear(svg);
+    var L = 56, R = 620, T = 14, B = 270;
+    var lo = Math.min(0, Math.floor(Math.min.apply(null, hist.map(function (h) { return h.m.adj; })) * 5) / 5);
+    var sx = function (k) { return L + (k - 0.5) / KMAX * (R - L); };
+    var sy = function (v) { return B - (v - lo) / (1 - lo) * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = lo; v <= 1.0001; v += 0.2) {
+      var vv = Math.round(v * 10) / 10;
+      el(svg, "line", { x1: L, x2: R, y1: sy(vv), y2: sy(vv), stroke: vv === 0 ? "#57606a" : "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(vv) + 4, "text-anchor": "end" }, g).textContent = num(vv, 1);
+    }
+    for (var k = 1; k <= KMAX; k++) el(svg, "text", { x: sx(k), y: B + 16, "text-anchor": "middle" }, g).textContent = k;
+    hist.forEach(function (h, i) { el(svg, "text", { x: sx(i + 1), y: B + 32, "text-anchor": "middle", "font-size": "11", fill: "#1f2328" }).textContent = h.tag; });
+    el(svg, "text", { x: (L + R) / 2, y: B + 52, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "説明変数の数";
+    ["r2", "adj"].forEach(function (key) {
+      var col = key === "r2" ? "#0072B2" : "#E69F00", pts = hist.map(function (h, i) { return sx(i + 1) + "," + sy(h.m[key]); }).join(" ");
+      el(svg, "polyline", { points: pts, fill: "none", stroke: col, "stroke-width": 2.5 });
+      hist.forEach(function (h, i) {
+        if (key === "r2") el(svg, "circle", { cx: sx(i + 1), cy: sy(h.m.r2), r: 5, fill: col });
+        else el(svg, "rect", { x: sx(i + 1) - 5, y: sy(h.m.adj) - 5, width: 10, height: 10, fill: col });
+      });
+    });
+  }
+  function report() {
+    var cur = hist[hist.length - 1], m = cur.m;
+    $("rN").textContent = N + " 人";
+    $("rK").textContent = (hist.length) + " 個";
+    $("rR2").textContent = m.r2.toFixed(3);
+    $("rAdj").textContent = num(m.adj, 3);
+    var msg;
+    if (hist.length === 1) {
+      msg = "勉強時間だけの回帰式です。R² は " + m.r2.toFixed(3) + "、調整済み R² は " + num(m.adj, 3) + " です。ボタンで変数を足してください。";
+    } else {
+      var prev = hist[hist.length - 2].m, j = m.b.length - 1, t = m.b[j] / m.se[j];
+      var dR = m.r2 - prev.r2, dA = m.adj - prev.adj;
+      msg = (cur.tag === "睡" ? "睡眠時間" : "意味のない変数") + "を足しました。R² は " + prev.r2.toFixed(3) + " から " + m.r2.toFixed(3) + " に" + (dR > 0.0005 ? "上がり" : "ほとんど変わらず") +
+        "、調整済み R² は " + num(prev.adj, 3) + " から " + num(m.adj, 3) + " に" + (dA >= 0 ? "上がりました" : "下がりました") +
+        "。足した変数の t値は " + (Math.abs(Math.abs(t) - 1) < 0.005 ? num(t, 4) : num(t, 2)) + " で、絶対値が1より" + (Math.abs(t) > 1 ? "大きい" : "小さい") + "ので、調整済み R² は" + (dA >= 0 ? "上がった" : "下がった") + "のです。";
+      if (cur.tag === "乱" && Math.abs(t) > 1) msg += "意味のない変数でも、たまたま点と少しそろって t値の絶対値が1を超えることがあります。";
+      if (hist.length >= KMAX) msg += "これ以上は足せません（20人に説明変数" + KMAX + "個で、自由度は " + m.df + " しか残っていません）。";
+      else if (hist.length >= 10) msg += "20人に説明変数 " + hist.length + " 個で、残りの自由度は " + m.df + " です。意味のない変数をたくさん足したので、このデータへの当てはまりを実際より良く見せやすい状態です。";
+    }
+    $("explain").textContent = msg;
+    $("addSleep").disabled = model.some(function (v) { return v.tag === "睡"; }) || hist.length >= KMAX;
+    $("addNoise").disabled = hist.length >= KMAX;
+  }
+  function refresh() { draw(); report(); }
+  $("addNoise").addEventListener("click", function () { add("乱"); refresh(); });
+  $("addSleep").addEventListener("click", function () { add("睡"); refresh(); });
+  $("reset").addEventListener("click", function () { nNoise = 0; start(); refresh(); });
+  $("redraw").addEventListener("click", function () { seed++; data = makeData(seed); nNoise = 0; start(); refresh(); });
+  data = makeData(seed); start(); refresh();
+  window.__stat = { ols: ols };
+})();
+</script>
+</body>
+</html>

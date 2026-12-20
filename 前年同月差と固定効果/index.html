@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>前年同月差と二方向の固定効果：月次パネルの季節性とトレンドをどう取り除くか</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、都道府県×月のような月次パネルデータで、定常性のために前年同月差をとる考え方と、県と年月の二方向の固定効果モデルで季節性やトレンドがどこまで取り除けるかを説明する解説ページです。仮のデータで、固定効果を順に入れると何が消えて何が残るかを図で確かめられます。県ごとに違う季節性が残ると見せかけの関係が出ることを示し、水準に県×暦の月の固定効果を入れる方法と、すべての変数を前年同月差にそろえる方法を比べます。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .9rem; padding: 6px 10px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 18px; height: 3px;
+    margin-right: 5px; background: var(--c); vertical-align: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.1rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td.c { text-align: center; white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  #estTable td, #estTable th { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › パネル・時系列</nav>
+<h1>前年同月差と二方向の固定効果：月次パネルの季節性とトレンドをどう取り除くか</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>都道府県×月のデータで、季節の型や長い期間のトレンドを取り除く方法は、大きく2つあります。<b>前年同月差をとる</b>方法と、<b>固定効果を入れる</b>方法です。どちらも正しい方法ですが、<b>すべての変数を同じ形にそろえる</b>ことと、<b>何が取り除けて何が残るかを知っておく</b>ことが要ります。</p>
+  <p>とくに、県と年月の<b>二方向の固定効果</b>で取り除けるのは、<b>全国の県に共通する</b>動きだけです。県ごとに違う季節の型（雪の多い県だけ冬に大きく減る、など）は残り、見せかけの関係を生むことがあります。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る（1）：固定効果を入れると、何が消えて何が残るか</h2>
+<p>仮の12県・6年分（72か月）の月次データです。ある数（たとえば犯罪率の対数）が、次のような動きが重なってできているとします。</p>
+<ul>
+  <li><b>全国共通</b>：毎年の季節の型、年3％ずつのゆるやかな減少、4年目の途中からの一時的な落ち込み（全国的な出来事）</li>
+  <li><b>県ごと</b>：県の水準の違い、<b>寒い県ほど冬に大きく下がる季節の型</b>、<b>県ごとに違う減り方の速さ</b>（寒い県ほど減り方がゆるい）</li>
+  <li>説明できない小さなゆれ</li>
+</ul>
+<p>ボタンを順に押して、取り除いた後に残る部分を見てください。線は、いちばん寒い県・中間の県・いちばん暖かい県の3つです。</p>
+<div class="fig">
+  <div class="steps" id="f1btns">
+    <button data-s="0" aria-pressed="true">① もとの値</button>
+    <button data-s="1" aria-pressed="false">② 県の固定効果</button>
+    <button data-s="2" aria-pressed="false">③ 県＋年月（二方向）</button>
+    <button data-s="3" aria-pressed="false">④ 方法A：③＋県×暦の月</button>
+    <button data-s="4" aria-pressed="false">⑤ 方法A：④＋県のトレンド</button>
+    <button data-s="5" aria-pressed="false">⑥ 方法B：前年同月差＋県＋年月</button>
+  </div>
+  <svg id="f1" viewBox="0 0 640 260" role="img" aria-label="3つの県の月次の値の折れ線。取り除いた後に残る部分"></svg>
+  <div class="legend">
+    <span style="--c:#0072B2">寒い県（実線）</span>
+    <span style="--c:#E69F00">中間の県（破線）</span>
+    <span style="--c:#009E73">暖かい県（点線）</span>
+  </div>
+  <div class="readout" id="f1read"></div>
+  <div class="explain" id="f1exp"></div>
+</div>
+<p class="note">「冬と夏の差」は、残った部分の12〜2月の平均から6〜8月の平均を引いた値です。0に近いほど、県ごとの季節の型が取り除けています。数値は、表示している仮のデータからその場で計算しています。</p>
+</section>
+
+<section>
+<h2>3. 図で見る（2）：残った県ごとの季節の型が、見せかけの関係を作る</h2>
+<p>次に、説明変数 <i>x</i> を加えます。<i>x</i> は「エネルギーの負担の指標」のような数で、<b>寒い県ほど冬に大きくなる</b>季節の型を持ち、全国の価格の上昇に県ごとの使用量の違いを掛けた動きも持っています。被説明変数 <i>y</i> は図（1）のデータに「本当の効果 β × <i>x</i>」を足したものです。この仮のデータでは、県ごとの季節の型とトレンドを除けば x と誤差が関係しないように作ってあるので、本当の β と比べられます。実際のデータでは、固定効果や前年同月差を入れただけで因果の効果が分かるとは限りません。</p>
+<p><i>x</i> も <i>y</i> も「寒い県の冬」に特有の動きを持ちますが、その季節の型どうしは本当の効果とは関係ありません。取り除き方によって、推定される β がどう変わるかを見てください。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="beta">本当の効果 β：<b id="betaVal"></b></label><br>
+    <input type="range" id="beta" min="0" max="0.2" step="0.02" value="0.1">
+  </div>
+  <div class="steps" style="margin-top:10px">
+    <button id="newData" class="primary">別の乱数でデータを作る</button>
+    <button id="rep">200回くり返す</button>
+  </div>
+  <svg id="f2" viewBox="0 0 640 300" role="img" aria-label="取り除き方ごとの β の推定値と、本当の値の縦線"></svg>
+  <div class="legend">
+    <span style="--c:#CC79A7">本当の β（縦線）</span>
+    <span style="--c:#0072B2">推定値（くり返したときは平均と、真ん中の95％の範囲）</span>
+  </div>
+  <div class="tablewrap"><table id="estTable"></table></div>
+  <div class="explain" id="f2exp"></div>
+</div>
+</section>
+
+<section>
+<h2>4. 考え方</h2>
+
+<h3>4.1 なぜ差をとるのか：定常性と見せかけの回帰</h3>
+<p>犯罪率や価格のように、上がり続けたり下がり続けたりして平均が一定でない系列を<b>非定常</b>といいます。非定常な系列どうしをそのまま回帰すると、本当は関係がなくても、高い相関や小さい p値が出ることがあります（<b>見せかけの回帰</b>）。差をとって「変化どうし」で回帰するのは、その標準的な対策です。</p>
+<p>月次データでは、前の月との差ではなく<b>前年同月差</b>（今年の3月 − 去年の3月）をとることがよくあります。前年同月差は、毎年決まった季節の型も同時に消すからです。</p>
+<div class="eq">Δ<sub>12</sub><i>y</i><sub><i>it</i></sub> = <i>y</i><sub><i>it</i></sub> − <i>y</i><sub><i>i</i>,<i>t</i>−12</sub></div>
+<p class="note"><i>i</i> は県、<i>t</i> は年月。<i>y</i> を対数にしておくと、Δ<sub>12</sub><i>y</i> を100倍した値が、およそ「去年の同じ月から何％変わったか」になります（正確な変化率は 100 ×（e<sup>Δ<sub>12</sub><i>y</i></sup> − 1））。</p>
+
+<p>この考え方は正しいのですが、次の3つが守られていないと意味が薄れます。</p>
+<ol>
+  <li><b>すべての変数を差にそろえる</b>：もとの水準のモデルから差のモデルを作るなら、時間とともに変わる右辺の変数にも同じ差をとります。被説明変数だけ差にして、右辺の物価・所得・失業率などを水準のままにすると、「変化」を「水準」で説明する、意味の分かりにくい回帰になります。定常性のために差をとるなら、右辺の非定常な変数も差にします（年に1回しか値がない変数は前年差）。</li>
+  <li><b>定常かどうかを確かめる</b>：差をとる理由が定常性なら、差をとる前は非定常で、とった後は定常になっていることを示すのが筋です（下の「開くと読める欄」）。</li>
+  <li><b>誤差の相関に合った標準誤差を使う</b>：前年同月差をとると、誤差のつながり方が変わります。どう変わるかは、もとの誤差の性質しだいです。もとの誤差が月ごとに独立なら、差の誤差は<b>ちょうど12か月離れた月どうしで負の相関</b>を持ちます（同じ月の誤差を共有するため）。もとの値がランダムウォークのように変化を積み重ねる系列なら、となりの月の前年同月差は11か月分の変化を共有し、<b>11か月先まで正の相関</b>を持ちます。県単位の<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>は、同じ県の中の月どうしの相関を形を問わず扱えるので、どちらにも対応できます。ただし、県と県の誤差が十分に独立であることと、県の数が十分にあること（目安として数十）が条件です。また、標準誤差を直しても、交絡などによる係数そのもののずれは直りません。</li>
+</ol>
+
+<details>
+<summary>定常性の確かめ方と、パネルデータでの考え方（開くと読める欄）</summary>
+<p><b>パネルの単位根検定</b>：県ごとの時系列をまとめて、「すべての県の系列に単位根がある（非定常）」という帰無仮説を検定します。IPS 検定（Im–Pesaran–Shin）がよく使われます。県どうしの誤差が同じ月にそろって動く（全国共通の出来事がある）ときは、その形の依存を考えた CIPS 検定（Pesaran）を使います。読み方には注意が要ります。帰無仮説を棄却できないことは「非定常の証明」ではなく、棄却しても「一部の県の系列が定常」という意味で、すべての県が定常とは限りません。トレンドを入れた検定で棄却したなら、「トレンドのまわりで定常」と整合的という意味です。そのため、「水準では単位根を棄却できず、差では棄却された」ことを、差をとる理由の<b>補助的な根拠</b>として示します。決定項（定数・トレンド）とラグの数の選び方も書きます。</p>
+<p><b>季節の単位根</b>：季節の型が年によって変わる理由には、構造の変化など決まった形の変化もあれば、季節の部分に加わったショックの影響がずっと残る「季節の単位根」もあります。前年同月差は季節の単位根を取り除く変換ですが、ふつうの IPS・CIPS 検定は季節の単位根を直接は調べません。月次データで季節の単位根が気になるときは、季節の単位根の検定（HEGY 検定など）を別に使います。</p>
+<p><b>パネルデータと非定常性</b>：県の数と期間がともに大きいとき、一定の条件のもとでは、全県をまとめた推定が「長い目で見た平均的な関係」をとらえることが理論的に示されています（Phillips and Moon, 1999）。ただしこれは条件つきの理論の結果で、ふつうの二方向の固定効果と県のクラスター標準誤差で、どんな非定常なパネルも扱えるという意味ではありません。年月の固定効果は全県に共通するトレンドを取り除きますが、県ごとに違う非定常な動きは残ります。水準のまま処理する方法（方法A）を使うなら、県ごとのトレンドが直線などの決まった形で説明できるか、ランダムウォークのような動きが残っていないかを確かめます。非定常な変数どうしの長い目で見た関係（共和分）を想定するなら、その確かめ方には専用の検定が要ります。</p>
+</details>
+
+<h3>4.2 二方向の固定効果で取り除けるもの、取り除けないもの</h3>
+<p>二方向の固定効果モデルは、次の形です。</p>
+<div class="eq"><i>y</i><sub><i>it</i></sub> = β <i>x</i><sub><i>it</i></sub> + α<sub><i>i</i></sub> + λ<sub><i>t</i></sub> + <i>e</i><sub><i>it</i></sub></div>
+<p class="note">α<sub><i>i</i></sub> は県ごとの定数（県の固定効果）、λ<sub><i>t</i></sub> は年月ごとの定数（年月の固定効果。2020年4月、2020年5月…それぞれに1つ）。</p>
+<p>λ<sub><i>t</i></sub> は、ある年月に<b>全県で同じだけ</b>上下する動きをまとめて取り除きます。全国共通の季節の型、全国共通のトレンド、全国的な出来事（感染症の流行、景気）は、どれもこれに含まれます。一方、<b>県によって大きさが違う動き</b>は残ります。</p>
+
+<div class="tablewrap">
+<table>
+  <tr><th>動き</th><th>県の固定効果だけ</th><th>二方向</th><th>方法A<br>（＋県×暦の月）</th><th>方法A<br>＋県のトレンド</th><th>方法B<br>（前年同月差＋県＋年月）</th></tr>
+  <tr><td>全国共通の季節の型</td><td class="c">×</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+  <tr><td>全国共通のトレンド</td><td class="c">×</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+  <tr><td>全国的な出来事（全県に同じ大きさで加わる部分）</td><td class="c">×</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+  <tr><td>県ごとに違う、毎年決まった季節の型</td><td class="c">×</td><td class="c">×</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+  <tr><td>県ごとに違う直線のトレンド</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">○</td><td class="c">○</td></tr>
+  <tr><td>県ごとの非定常な動き（ランダムウォーク）</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">○※</td></tr>
+  <tr><td>県ごとの季節の型が年によって変わる</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">×</td><td class="c">△</td></tr>
+</table>
+</div>
+<p class="note">表の○×は、それぞれの動きが<b>足し算で加わり、季節の型は毎年同じ、トレンドは直線</b>という条件のもとでのものです。○の意味も同じではなく、固定効果は「その成分を吸収する」、前年同月差は「毎年同じ成分を差で消す」という違いがあります。※ 前年同月差は、ランダムウォークのような動きを「取り除く」のではなく「定常にする」だけで、ゆれそのものは残ります。△ は、季節の型の変わり方が1年でわずかなら差は小さくなるが、取り除けることも定常になることも保証されない、という意味です。方法Bで県の固定効果が直線のトレンドを取り除くのは、前年同月差のモデルでは、県ごとの定数が「県ごとに一定の増減の速さ」を意味するからです。</p>
+
+<h3>4.3 なぜ残った季節の型が問題になるのか</h3>
+<p>説明変数 <i>x</i> と被説明変数 <i>y</i> の両方が、県ごとに違う季節の型を持っているとします。たとえば、暖房を多く使う寒い県では、エネルギーの負担は冬に大きくなります。同じ寒い県では、雪のために冬は外出が減り、窃盗も減るかもしれません。この2つは、本当の効果とは関係なく「寒い県の冬」という共通点で一緒に動きます。二方向の固定効果ではこの動きが残るので、推定値に混ざります（図（2）の「二方向」）。</p>
+<p>これは<a href="../交絡/index.html">交絡</a>の一種です。「県 × 暦の月」の固定効果を入れるか、前年同月差をとれば取り除けます。</p>
+
+<h3>4.4 前年同月差のモデルでは、固定効果やダミーの意味が変わる</h3>
+<p>前年同月差のモデルに何かを入れるときは、2つの場合を分けて考えます。(a) もとの水準のモデルにあった項に、同じ差をとったもの。(b) 差のモデルに、差をとらずに新しく入れたもの。同じ名前の項でも、(a) と (b) では意味が違います。</p>
+<div class="tablewrap">
+<table>
+  <tr><th>項</th><th>水準のモデルでの意味</th><th>(a) 差をとると</th><th>(b) 差のモデルにそのまま入れると</th></tr>
+  <tr><td>県の固定効果</td><td>県ごとの水準の違い</td><td>差で消える（0になる）</td><td>県ごとの<b>増減の速さ</b>の違い（水準のモデルでの県ごとの直線のトレンドにあたる）</td></tr>
+  <tr><td>年月の固定効果</td><td>その月の全国共通の水準</td><td>その月の全国共通の去年からの変化（これも年月ごとの定数なので、年月の固定効果で表せる）</td><td>その月の全国共通の<b>去年からの変化</b></td></tr>
+  <tr><td>季節ダミー（夏・冬）</td><td>季節による水準の違い</td><td>毎年同じなら差で消える（0になる）</td><td>季節ごとの<b>平均的な去年からの変化</b>の違い。年月の固定効果と一緒には推定できない（季節は年月で決まるため）</td></tr>
+  <tr><td>直線の時間トレンド</td><td>一定の速さの増減</td><td>一定の値（12）になり、定数項にまとまる</td><td>増減の<b>加速・減速</b>（水準のモデルでの2次のトレンドにあたる）。全国共通なら年月の固定効果と一緒には推定できない。県ごとの傾きなら推定できる</td></tr>
+  <tr><td>ある期間だけ1のダミー <i>D</i>（例：行動制限の期間）</td><td>その期間の水準のずれ</td><td><i>D</i><sub><i>t</i></sub> − <i>D</i><sub><i>t</i>−12</sub> になる。期間が12か月以上なら、<b>始まってからの12か月</b>は1、<b>終わってからの12か月</b>は −1、その間は0。12か月より短いと、1と −1 の区間が重なって打ち消し合う</td><td>その期間の<b>去年からの変化の平均</b>がほかの期間と違うか。水準のずれの大きさとは別のもの。全国一律なら、年月の固定効果と一緒には推定できない</td></tr>
+</table>
+</div>
+<p>水準で一定幅のずれをとらえたいなら、(a) の形（<i>D</i><sub><i>t</i></sub> − <i>D</i><sub><i>t</i>−12</sub>）で入れます。(b) の形で入れたなら、何を表すかを本文に書きます。</p>
+</section>
+
+<section>
+<h2>5. 方法Aと方法Bの比べ方</h2>
+<div class="tablewrap">
+<table>
+  <tr><th></th><th>方法A：水準（対数）＋固定効果</th><th>方法B：すべて前年同月差＋固定効果</th></tr>
+  <tr><td>式の形</td><td><i>y</i><sub><i>it</i></sub> = β<i>x</i><sub><i>it</i></sub> + 県×暦の月 + 年月 （＋県のトレンド）</td><td>Δ<sub>12</sub><i>y</i><sub><i>it</i></sub> = βΔ<sub>12</sub><i>x</i><sub><i>it</i></sub> + 県 + 年月</td></tr>
+  <tr><td>係数の意味</td><td>県×暦の月と年月の固定効果（とほかの変数）を調整した後で、<i>x</i> がいつもより高い月に <i>y</i> がどれだけ高いか</td><td>県と年月の固定効果（とほかの変数）を調整した後で、<i>x</i> が去年より多く増えた月に、<i>y</i> が去年よりどれだけ多く増えたか</td></tr>
+  <tr><td>県ごとの季節の型</td><td>県×暦の月で取り除く</td><td>差をとった時点で消える</td></tr>
+  <tr><td>県ごとのトレンド</td><td>県ごとのトレンドを加えれば取り除ける</td><td>県の固定効果で取り除ける（直線なら）</td></tr>
+  <tr><td>非定常な動き</td><td>県ごとに違うものは残る。残差を確かめる</td><td>定常になりやすい</td></tr>
+  <tr><td>使えるデータ</td><td>全期間</td><td>最初の12か月は差が作れない</td></tr>
+  <tr><td>標準誤差</td><td>県単位のクラスター</td><td>県単位のクラスター（差で生まれる誤差の相関にも対応）</td></tr>
+  <tr><td>向いている場面</td><td>水準どうしの関係を見たい。非定常性が強くない</td><td>系列が強く非定常。変化どうしの関係を見たい</td></tr>
+</table>
+</div>
+<p>どちらを選ぶかは、研究の問いと系列の性質で決めます。2つの方法が同じ β を推定するのは、x と y の関係が時期によらず同じで、x が誤差と関係しない、といった仮定が成り立つときです。一般には同じ値になるとは限りません。どちらを選んでも、(1) 同じ水準のモデルから差のモデルを作るなら、右辺の変数も同じように差をとる、(2) 県ごとの季節の型を取り除く、(3) どちらを選んだかと理由を書く、の3つは守ります。結果が方法によって大きく変わらないかを、もう一方の方法で確かめると、なおよい論文になります。</p>
+</section>
+
+<section>
+<h2>6. 注意点（卒論でよく見る誤り）</h2>
+<div class="ng">被説明変数だけ前年同月差にし、統制変数（物価・所得・失業率など）は水準のまま入れる。</div>
+<div class="ok">水準のモデルから差のモデルを作るなら、時間とともに変わる変数をすべて前年同月差にそろえる（年次の値は前年差）。差のモデルに水準の変数を入れるなら、その理由と係数の意味を書く。</div>
+
+<div class="ng">二方向の固定効果を入れたので、季節性やトレンドは取り除けたと書く。</div>
+<div class="ok">年月の固定効果が取り除くのは全国共通の動きだけ。県ごとの季節の型は「県×暦の月」の固定効果か前年同月差で取り除き、県ごとのトレンドも必要に応じて入れる。</div>
+
+<div class="ng">全国で同じ値の変数（原油の国際価格、全国一律のダミーなど）を、年月の固定効果と一緒に入れようとする。</div>
+<div class="ok">全国で同じ値の変数は、年月の固定効果と区別できず推定できない（ソフトが自動で外す）。県ごとに違う値（県ごとの使用量の違いを掛けた指標など）に作り直すか、年月の固定効果を入れない代わりに全国的な出来事と区別できないことを限界に書く。</div>
+
+<div class="ng">前年同月差のモデルの県の固定効果を「時間を通じて変わらない県の特徴を取り除く」と説明する。</div>
+<div class="ok">前年同月差では、変わらない特徴は差をとった時点で消えている。県の固定効果は「県ごとの増減の速さの違い」を取り除く、と書く（4.4節の表）。</div>
+
+<div class="ng">差をとった理由を「定常性のため」と書きながら、定常かどうかを確かめていない。</div>
+<div class="ok">パネルの単位根検定で「水準では単位根を棄却できず、差では棄却された」ことを、補助的な根拠として示す（棄却できないことは非定常の証明ではない）。</div>
+
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p>R の <code>fixest</code> と、Python の <code>pyfixest</code> の例です。<code>pref</code> は県、<code>ym</code> は年月（2020年4月などを1つの値にしたもの）、<code>cal_month</code> は暦の月（1〜12）、<code>t</code> は通し番号の月です。</p>
+<pre><code># R（fixest）
+library(fixest)
+library(dplyr)
+
+# 前年同月差を作る（県ごとに時間の順に並べ、12か月前と比べる。月の抜けがないことを先に確かめる）
+df &lt;- df |&gt;
+  arrange(pref, t) |&gt;
+  group_by(pref) |&gt;
+  mutate(d12_log_y = log_y - lag(log_y, 12),
+         d12_x     = x     - lag(x, 12)) |&gt;
+  ungroup()
+
+# 二方向の固定効果だけ（県ごとの季節の型が残る）
+m0 &lt;- feols(log_y ~ x | pref + ym, data = df, cluster = ~pref)
+
+# 方法A：県×暦の月 ＋ 年月
+mA &lt;- feols(log_y ~ x | pref^cal_month + ym, data = df, cluster = ~pref)
+
+# 方法A ＋ 県ごとの直線のトレンド（pref[t] は県ごとの t の傾き）
+mA2 &lt;- feols(log_y ~ x | pref^cal_month + ym + pref[t], data = df, cluster = ~pref)
+
+# 方法B：すべて前年同月差 ＋ 県 ＋ 年月
+mB &lt;- feols(d12_log_y ~ d12_x | pref + ym, data = df, cluster = ~pref)
+
+etable(m0, mA, mA2, mB)
+
+# パネルの単位根検定（plm）
+library(plm)
+pdf &lt;- pdata.frame(df, index = c("pref", "t"))
+purtest(pdf$log_y, test = "ips", exo = "trend", lags = "AIC", pmax = 12)
+cipstest(pdf$log_y, lags = 12, type = "trend")   # ラグの数は季節の相関も考えて決める（既定は2）
+# 差をとった系列でも同じように検定する（d12_log_y、x、d12_x など）</code></pre>
+<pre><code># Python（pyfixest）
+import pyfixest as pf
+
+df = df.sort_values(["pref", "t"])
+df["d12_log_y"] = df.groupby("pref")["log_y"].diff(12)   # 月の抜けがないことを先に確かめる
+df["d12_x"]     = df.groupby("pref")["x"].diff(12)
+
+m0 = pf.feols("log_y ~ x | pref + ym", data=df, vcov={"CRV1": "pref"})
+mA = pf.feols("log_y ~ x | pref:cal_month + ym", data=df, vcov={"CRV1": "pref"})   # 古い版では pref^cal_month
+mB = pf.feols("d12_log_y ~ d12_x | pref + ym", data=df, vcov={"CRV1": "pref"})
+pf.etable([m0, mA, mB])</code></pre>
+<p class="note">月の抜け（欠けている月）や、同じ県・同じ年月の行の重複があると、12行前が12か月前にならず、前年同月差がずれます。差を作る前に、県×年月が1行ずつそろっているかを確かめてください。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+<summary>定常性のために前年同月差をとるのは、間違いですか？</summary>
+<p>間違いではありません。非定常な系列どうしの見せかけの回帰を避けるための、標準的な考え方です。前年同月差は季節の型も同時に消すので、月次データでは自然な選択です。ただし、(1) 右辺の変数もすべて差にそろえる、(2) 定常かどうかを確かめる、(3) 前年同月差が生む誤差の相関に合った標準誤差（県単位のクラスターなど）を使う、の3つが必要です。また、パネルデータでは、年月の固定効果で全国共通のトレンドを取り除けるので、水準のまま固定効果で処理する方法（方法A）も選べます。</p>
+</details>
+<details>
+<summary>二方向の固定効果モデルにすれば、季節性や非定常性は考えなくてよいですか？</summary>
+<p>考える必要は残ります。年月の固定効果が取り除くのは、全国の県に共通する月ごとの動きだけです。県ごとに違う季節の型、県ごとに違うトレンド、県ごとの非定常な動きは残ります。とくに、説明変数と被説明変数の両方が県ごとの季節の型を持つと、見せかけの関係が出ます（図（2））。「県×暦の月」の固定効果を加える（方法A）か、すべての変数を前年同月差にそろえる（方法B）かで取り除きます。</p>
+</details>
+<details>
+<summary>前年同月差をとったうえで、さらに季節ダミーを入れる必要はありますか？</summary>
+<p>毎年決まった季節の型は、前年同月差で消えています。それでも季節ダミーを入れると、その係数は「その季節の、去年からの変化がほかの季節と違うか」という別の意味になります（4.4節の表）。この意味で入れるのでなければ、入れる必要はありません。また、年月の固定効果を入れたモデルでは、季節ダミーは一緒には推定できません（季節は年月で決まるため）。全国共通の月ごとの動きは、年月の固定効果でまとめて取り除けます。</p>
+</details>
+</section>
+
+<section>
+<h2>9. 関係する資料</h2>
+<p class="related">
+  <a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>
+  <a href="../固定効果モデル/index.html">固定効果モデル</a>
+  <a href="../系列相関/index.html">自己相関・系列相関</a>
+  <a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>
+  <a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>
+  <a href="../差の差法/index.html">差の差法</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../中断時系列分析/index.html">中断時系列分析</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-17：作成。固定効果を順に入れたときに3つの県の値から何が消えて何が残るかを見る図と、取り除き方ごとに β の推定値を比べる図（200回のくり返しつき）を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var COL = ["#0072B2", "#E69F00", "#009E73", "#CC79A7"];
+
+  // ---- 乱数（種を決められる） ----
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function num(v, d) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+
+  // ---- 仮のデータを作る ----
+  var N = 12, T = 72;
+  function makeData(seed, beta) {
+    var r = rng(seed);
+    var c = [], a = [], d = [], share = [];
+    for (var i = 0; i < N; i++) {
+      c.push(i / (N - 1));                              // 寒さ（0 = 暖かい、1 = 寒い）
+      a.push(randn(r) * 0.3);                           // 県の水準
+      d.push(0.03 * (c[i] - 0.5) + randn(r) * 0.005);   // 県ごとの年あたりの増減の速さの違い
+      share.push(0.6 + 0.8 * c[i]);                     // エネルギーの使用量の大きさ
+    }
+    // 全国共通の動き
+    var g = [], P = [], rw = 0;
+    for (var t = 0; t < T; t++) {
+      var m = t % 12;
+      var shock = (t >= 39 && t < 63) ? -0.15 : 0;      // 全国的な出来事
+      g.push(-0.03 * t / 12 + 0.08 * Math.sin(2 * Math.PI * m / 12) + shock);
+      rw += randn(r) * 0.02;
+      var surge = t < 42 ? 0 : Math.min(0.6, (t - 42) * 0.04);  // 4年目の途中からの値上がり
+      P.push(1 + surge + rw);
+    }
+    var pref = [], tt = [], ym = [], cm = [], prefcm = [], x = [], y = [];
+    for (i = 0; i < N; i++) {
+      var e = 0;
+      for (t = 0; t < T; t++) {
+        m = t % 12;
+        var winter = Math.cos(2 * Math.PI * m / 12);    // 1月で1、7月で−1
+        var use = 1 + 0.6 * c[i] * winter - 0.2 * (1 - c[i]) * winter;
+        var xv = share[i] * use * P[t] + randn(r) * 0.08;
+        e = 0.5 * e + randn(r) * 0.04;                  // 説明できないゆれ（となりの月と少し似る）
+        var y0 = a[i] + g[t] - 0.20 * c[i] * winter + d[i] * t / 12 + e;
+        pref.push(i); tt.push(t); ym.push(t); cm.push(m); prefcm.push(i * 12 + m);
+        x.push(xv); y.push(y0 + beta * xv);
+      }
+    }
+    return { pref: pref, t: tt, ym: ym, cm: cm, prefcm: prefcm, x: x, y: y };
+  }
+
+  // ---- 固定効果を取り除く（グループごとに平均を引く操作を、収束するまでくり返す） ----
+  function demeanBy(v, g, ng) {
+    var s = new Float64Array(ng), n = new Float64Array(ng), k;
+    for (k = 0; k < v.length; k++) { s[g[k]] += v[k]; n[g[k]] += 1; }
+    for (k = 0; k < v.length; k++) v[k] -= s[g[k]] / n[g[k]];
+  }
+  function detrendBy(v, g, ng, t) {                     // 県ごとに定数と直線のトレンドを取り除く
+    var st = new Float64Array(ng), sv = new Float64Array(ng), n = new Float64Array(ng), k;
+    for (k = 0; k < v.length; k++) { st[g[k]] += t[k]; sv[g[k]] += v[k]; n[g[k]] += 1; }
+    var sxy = new Float64Array(ng), sxx = new Float64Array(ng);
+    for (k = 0; k < v.length; k++) {
+      var dt = t[k] - st[g[k]] / n[g[k]], dv = v[k] - sv[g[k]] / n[g[k]];
+      sxy[g[k]] += dt * dv; sxx[g[k]] += dt * dt;
+    }
+    for (k = 0; k < v.length; k++) {
+      var b = sxx[g[k]] > 0 ? sxy[g[k]] / sxx[g[k]] : 0;
+      v[k] -= sv[g[k]] / n[g[k]] + b * (t[k] - st[g[k]] / n[g[k]]);
+    }
+  }
+  // spec: {groups: [[ids, ng], ...], trend: bool}
+  function resid(vals, D, spec) {
+    var v = Float64Array.from(vals);
+    if (!spec.groups.length && !spec.trend) { demeanBy(v, new Array(v.length).fill(0), 1); return v; }
+    for (var it = 0; it < 500; it++) {
+      var before = Float64Array.from(v);
+      for (var j = 0; j < spec.groups.length; j++) demeanBy(v, spec.groups[j][0], spec.groups[j][1]);
+      if (spec.trend) detrendBy(v, D.pref, N, D.t);
+      var ch = 0;
+      for (var k = 0; k < v.length; k++) ch = Math.max(ch, Math.abs(v[k] - before[k]));
+      if (ch < 1e-11) break;
+    }
+    return v;
+  }
+  // 前年同月差のデータ（最初の12か月は作れない）
+  function yoy(D) {
+    var o = { pref: [], t: [], ym: [], cm: [], prefcm: [], x: [], y: [], xlev: [] }, k;
+    for (k = 0; k < D.y.length; k++) {
+      if (D.t[k] < 12) continue;
+      o.pref.push(D.pref[k]); o.t.push(D.t[k]); o.ym.push(D.ym[k]); o.cm.push(D.cm[k]); o.prefcm.push(D.prefcm[k]);
+      o.y.push(D.y[k] - D.y[k - 12]); o.x.push(D.x[k] - D.x[k - 12]);
+      o.xlev.push(D.x[k]);
+    }
+    return o;
+  }
+
+  // ---- 取り除き方の一覧 ----
+  function specs(D) {
+    return {
+      none:  { groups: [], trend: false },
+      pref:  { groups: [[D.pref, N]], trend: false },
+      two:   { groups: [[D.pref, N], [D.ym, T]], trend: false },
+      A:     { groups: [[D.prefcm, N * 12], [D.ym, T]], trend: false },
+      Atr:   { groups: [[D.prefcm, N * 12], [D.ym, T]], trend: true },
+      B:     { groups: [[D.pref, N], [D.ym, T]], trend: false }
+    };
+  }
+
+  // ---- 図（1） ----
+  var f1 = document.getElementById("f1");
+  var SHOW = [11, 6, 0];        // 寒い県・中間の県・暖かい県
+  var DASH = ["", "6 4", "2 3"];
+  var base = makeData(20261217, 0);
+  var stage = 0;
+  var f1text = [
+    "もとの値です。全国共通の季節の型と減少、4年目の途中の落ち込みに加え、県ごとの水準の違いがあります。寒い県（実線）は、冬に大きく下がる型を持っています。",
+    "県の固定効果で、県ごとの水準の違いが消えました。全国共通の季節の型・減少・落ち込みは、そのまま残っています。",
+    "年月の固定効果も入れた二方向のモデルです。全国共通の動きは消えましたが、<b>寒い県は冬に下がり、暖かい県は冬に上がる</b>波が残っています。県ごとに違う季節の型は、二方向の固定効果では取り除けません。県ごとの減り方の速さの違いも、全国平均との差の傾き（寒い県は右上がり、暖かい県は右下がり）として残っています。",
+    "方法A：年月に加えて「県 × 暦の月」の固定効果を入れました。県ごとの季節の型が消えました。県ごとの減り方の速さの違い（全国平均との差の傾き）はまだ残っています。",
+    "方法A に県ごとの直線のトレンドを加えました。残ったのは、説明できない小さなゆれだけです。",
+    "方法B：前年同月差をとり、県と年月の固定効果を入れました。差をとった時点で県ごとの季節の型が消え、前年同月差の県の固定効果が県ごとの減り方の速さの違いを取り除きます。最初の12か月は差が作れないので、線は13か月目から始まります。"
+  ];
+  function stageSeries(s) {
+    var D = base, v, tIdx = D.t, prefIdx = D.pref, sp = specs(D);
+    if (s === 0) v = Float64Array.from(D.y);
+    else if (s === 1) v = resid(D.y, D, sp.pref);
+    else if (s === 2) v = resid(D.y, D, sp.two);
+    else if (s === 3) v = resid(D.y, D, sp.A);
+    else if (s === 4) v = resid(D.y, D, sp.Atr);
+    else {
+      var Y = yoy(D); v = resid(Y.y, Y, specs(Y).B); tIdx = Y.t; prefIdx = Y.pref;
+    }
+    var out = [];
+    SHOW.forEach(function (p) {
+      var pts = [];
+      for (var k = 0; k < v.length; k++) if (prefIdx[k] === p) pts.push([tIdx[k], v[k]]);
+      out.push(pts);
+    });
+    return out;
+  }
+  function winterSummer(pts) {
+    var w = 0, nw = 0, s = 0, ns = 0;
+    pts.forEach(function (q) {
+      var m = q[0] % 12;
+      if (m === 11 || m === 0 || m === 1) { w += q[1]; nw++; }
+      if (m >= 5 && m <= 7) { s += q[1]; ns++; }
+    });
+    return w / nw - s / ns;
+  }
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function drawF1() {
+    while (f1.firstChild) f1.removeChild(f1.firstChild);
+    var ser = stageSeries(stage);
+    var L = 46, R = 630, Tp = 14, B = 228;
+    var lo = Infinity, hi = -Infinity;
+    ser.forEach(function (p) { p.forEach(function (q) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }); });
+    var pad = (hi - lo) * 0.08 || 0.05; lo -= pad; hi += pad;
+    if (stage > 0) { var mx = Math.max(Math.abs(lo), Math.abs(hi)); lo = -mx; hi = mx; }
+    function X(t) { return L + (R - L) * t / (T - 1); }
+    function Y(v) { return B - (B - Tp) * (v - lo) / (hi - lo); }
+    el("line", { x1: L, y1: B, x2: R, y2: B, stroke: "#8c959f" }, f1);
+    el("line", { x1: L, y1: Tp, x2: L, y2: B, stroke: "#8c959f" }, f1);
+    for (var yr = 0; yr <= 6; yr++) {
+      var xx = X(Math.min(yr * 12, T - 1));
+      el("line", { x1: xx, y1: B, x2: xx, y2: B + 4, stroke: "#8c959f" }, f1);
+      if (yr < 6) el("text", { x: X(yr * 12 + 6), y: B + 18, "font-size": 12, "text-anchor": "middle", fill: "#57606a" }, f1, (yr + 1) + "年目");
+    }
+    if (lo < 0 && hi > 0) el("line", { x1: L, y1: Y(0), x2: R, y2: Y(0), stroke: "#d0d7de", "stroke-dasharray": "3 3" }, f1);
+    [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1].forEach(function (v) {
+      el("text", { x: L - 6, y: Y(v) + 4, "font-size": 11, "text-anchor": "end", fill: "#57606a" }, f1, num(v, 2));
+    });
+    el("text", { x: L + 4, y: Tp + 2, "font-size": 11, fill: "#57606a" }, f1, stage === 0 ? "値" : (stage === 5 ? "前年同月差の残り" : "取り除いた後の残り"));
+    ser.forEach(function (pts, j) {
+      var dstr = pts.map(function (q, k) { return (k ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1); }).join(" ");
+      var at = { d: dstr, fill: "none", stroke: COL[j], "stroke-width": 2 };
+      if (DASH[j]) at["stroke-dasharray"] = DASH[j];
+      el("path", at, f1);
+    });
+    var rd = document.getElementById("f1read");
+    rd.innerHTML = "冬と夏の差：寒い県 <b>" + num(winterSummer(ser[0]), 3) + "</b>　中間の県 <b>" + num(winterSummer(ser[1]), 3) +
+      "</b>　暖かい県 <b>" + num(winterSummer(ser[2]), 3) + "</b>";
+    document.getElementById("f1exp").innerHTML = f1text[stage];
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#f1btns button"), function (b) {
+    b.addEventListener("click", function () {
+      stage = +b.getAttribute("data-s");
+      Array.prototype.forEach.call(document.querySelectorAll("#f1btns button"), function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      drawF1();
+    });
+  });
+
+  // ---- 図（2） ----
+  var METHODS = [
+    { key: "none", label: "何も取り除かない" },
+    { key: "pref", label: "県の固定効果だけ" },
+    { key: "two",  label: "県＋年月（二方向）" },
+    { key: "A",    label: "方法A：＋県×暦の月" },
+    { key: "Atr",  label: "方法A：＋県のトレンド" },
+    { key: "B",    label: "方法B：前年同月差" },
+    { key: "bad",  label: "誤り：yだけ差、xは水準" }
+  ];
+  function slope(xr, yr) { var sxy = 0, sxx = 0; for (var k = 0; k < xr.length; k++) { sxy += xr[k] * yr[k]; sxx += xr[k] * xr[k]; } return sxy / sxx; }
+  function estimateAll(D) {
+    var sp = specs(D), out = {};
+    ["none", "pref", "two", "A", "Atr"].forEach(function (key) {
+      out[key] = slope(resid(D.x, D, sp[key]), resid(D.y, D, sp[key]));
+    });
+    var Y = yoy(D), spY = specs(Y);
+    out.B = slope(resid(Y.x, Y, spY.B), resid(Y.y, Y, spY.B));
+    out.bad = slope(resid(Y.xlev, Y, spY.B), resid(Y.y, Y, spY.B));
+    return out;
+  }
+  var f2 = document.getElementById("f2");
+  var betaIn = document.getElementById("beta");
+  var seed = 7;
+  var mode = "one", repRes = null, oneRes = null;
+  function beta() { return +betaIn.value; }
+  function runOne() { oneRes = estimateAll(makeData(seed, beta())); mode = "one"; drawF2(); }
+  function runRep() {
+    var b = beta(), all = {};
+    METHODS.forEach(function (m) { all[m.key] = []; });
+    for (var r = 0; r < 200; r++) {
+      var e = estimateAll(makeData(1000 + r, b));
+      METHODS.forEach(function (m) { all[m.key].push(e[m.key]); });
+    }
+    repRes = {};
+    METHODS.forEach(function (m) {
+      var a = all[m.key].slice().sort(function (p, q) { return p - q; });
+      var s = 0; a.forEach(function (v) { s += v; });
+      repRes[m.key] = { mean: s / a.length, lo: a[Math.floor(0.025 * (a.length - 1))], hi: a[Math.ceil(0.975 * (a.length - 1))] };
+    });
+    mode = "rep"; drawF2();
+  }
+  function drawF2() {
+    while (f2.firstChild) f2.removeChild(f2.firstChild);
+    var b = beta();
+    var L = 190, R = 625, Tp = 24, rowH = 36;
+    var vals = [b];
+    METHODS.forEach(function (m) {
+      if (mode === "one") vals.push(oneRes[m.key]);
+      else { vals.push(repRes[m.key].lo, repRes[m.key].hi); }
+    });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var pad = (hi - lo) * 0.1 || 0.05; lo -= pad; hi += pad;
+    function X(v) { return L + (R - L) * (v - lo) / (hi - lo); }
+    var B = Tp + rowH * METHODS.length;
+    el("line", { x1: L, y1: B, x2: R, y2: B, stroke: "#8c959f" }, f2);
+    [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1].forEach(function (v) {
+      el("line", { x1: X(v), y1: B, x2: X(v), y2: B + 4, stroke: "#8c959f" }, f2);
+      el("text", { x: X(v), y: B + 18, "font-size": 11, "text-anchor": "middle", fill: "#57606a" }, f2, num(v, 2));
+    });
+    if (lo < 0 && hi > 0) el("line", { x1: X(0), y1: Tp - 6, x2: X(0), y2: B, stroke: "#d0d7de", "stroke-dasharray": "3 3" }, f2);
+    el("line", { x1: X(b), y1: Tp - 10, x2: X(b), y2: B, stroke: COL[3], "stroke-width": 2.5 }, f2);
+    el("text", { x: X(b), y: Tp - 12, "font-size": 11, "text-anchor": "middle", fill: COL[3] }, f2, "本当の β = " + num(b, 2));
+    METHODS.forEach(function (m, j) {
+      var yy = Tp + rowH * j + rowH / 2;
+      el("text", { x: L - 8, y: yy + 4, "font-size": 12, "text-anchor": "end", fill: "#1f2328" }, f2, m.label);
+      if (mode === "one") {
+        el("circle", { cx: X(oneRes[m.key]), cy: yy, r: 5.5, fill: COL[0] }, f2);
+      } else {
+        var rr = repRes[m.key];
+        el("line", { x1: X(rr.lo), y1: yy, x2: X(rr.hi), y2: yy, stroke: COL[0], "stroke-width": 3 }, f2);
+        el("circle", { cx: X(rr.mean), cy: yy, r: 5.5, fill: COL[0] }, f2);
+      }
+    });
+    // 表
+    var tb = document.getElementById("estTable");
+    var h = "<tr><th>取り除き方</th>" + (mode === "one" ? "<th>推定値</th>" : "<th>200回の平均</th><th>真ん中の95％の範囲</th>") + "<th>本当の β とのずれ</th></tr>";
+    METHODS.forEach(function (m) {
+      var est = mode === "one" ? oneRes[m.key] : repRes[m.key].mean;
+      h += "<tr><td>" + m.label + "</td><td class='c'>" + num(est, 3) + "</td>";
+      if (mode === "rep") h += "<td class='c'>" + num(repRes[m.key].lo, 3) + " 〜 " + num(repRes[m.key].hi, 3) + "</td>";
+      h += "<td class='c'>" + (est - b >= 0 ? "+" : "−") + Math.abs(est - b).toFixed(3) + "</td></tr>";
+    });
+    tb.innerHTML = h;
+    // 説明
+    var get = function (k) { return mode === "one" ? oneRes[k] : repRes[k].mean; };
+    var dev = function (k) { return Math.abs(get(k) - b).toFixed(3); };
+    var txt = (mode === "one" ? "1組のデータでの推定値です。1組では偶然のずれも入るので、「200回くり返す」で平均も見てください。" : "データを200回作り直して推定した平均と、ばらつきの範囲です。") +
+      "二方向の固定効果だけでは、本当の値から " + dev("two") + " ずれています。x と y の両方にある「寒い県の冬」の型が、推定値に混ざるためです。" +
+      "県×暦の月を入れた方法Aでも、県のトレンドを入れないと " + dev("A") + " ずれます。寒い県ほど減り方がゆるく（全国平均と比べて右上がりで）、その県ほど値上がりの後に x が大きくなるので、トレンドの違いが混ざるためです。" +
+      "県のトレンドも入れた方法A（ずれ " + dev("Atr") + "）と、すべてを前年同月差にした方法B（ずれ " + dev("B") + "）は、くり返したときの平均が本当の値の近くに来ます。" +
+      "「y だけ差、x は水準」は、変化を水準で説明する形なので、β の意味がそもそも違い、本当の値とは合いません。";
+    document.getElementById("f2exp").innerHTML = txt;
+    document.getElementById("betaVal").textContent = num(b, 2);
+  }
+  betaIn.addEventListener("input", function () { if (mode === "rep") runRep(); else runOne(); });
+  document.getElementById("newData").addEventListener("click", function () { seed += 1; runOne(); });
+  document.getElementById("rep").addEventListener("click", runRep);
+
+  drawF1();
+  runOne();
+})();
+</script>
+</body>
+</html>

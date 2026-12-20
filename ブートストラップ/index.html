@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ブートストラップ：手元のデータから選び直しをくり返して、推定値のばらつきを知る</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、ブートストラップを説明する解説ページです。15人のアルバイトの月収の仮のデータから、同じ人を何度選んでもよい「復元抽出」をボタンでくり返し、平均や中央値の分布を作って、パーセンタイル法の95%信頼区間を求める様子を確かめられます。t分布による信頼区間との違い、人数が少ないときや中央値での注意点も説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>ブートストラップ：手元のデータから選び直しをくり返して、推定値のばらつきを知る</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>ブートストラップ</b>は、手元のデータを「母集団の代わり」と考え、そこから<b>同じ人を何度選んでもよい</b>やり方（<b>復元抽出</b>）で同じ人数を選び直し、平均や中央値を計算することを何千回もくり返して、推定値がどれくらいばらつくかを知る方法です。そのばらつきから信頼区間を作れます。</p>
+  <p>たとえるなら、15人分の名前を書いた札を袋に入れ、1枚引いて記録したら袋に戻す、を15回くり返して「もう1回調査したらどうなったか」を作るようなものです。標準誤差や信頼区間を簡単な式で求めにくい統計量（中央値など）でも、同じ手順で信頼区間が作れるのが長所です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：選び直しをくり返す</h2>
+<p>15人の学生の、1か月のアルバイト収入（万円、<b>作った仮のデータ</b>）です。少数の人の収入が大きく、右にすそが長い分布です。調べたい統計量を選んで、ボタンを押してください。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="kMean" aria-pressed="false">平均</button>
+    <button type="button" id="kMed" aria-pressed="true">中央値</button>
+  </div>
+  <div class="steps">
+    <button type="button" id="b1" class="primary">1回選び直す</button>
+    <button type="button" id="b100">100回</button>
+    <button type="button" id="b1000">1000回</button>
+    <button type="button" id="breset">記録を消す</button>
+  </div>
+  <h3 style="margin-top:6px">元のデータと、選び直したデータ</h3>
+  <svg id="dots" viewBox="0 0 640 190" role="img" aria-label="元のデータと、選び直したデータ"></svg>
+  <div class="legend"><span style="--c:#8c959f">元のデータ（15人）</span><span style="--c:#0072B2">選び直したデータ（同じ人が重なると上に積む）</span><span style="--c:#E69F00">縦の線は統計量</span></div>
+  <div class="readout"><span>元のデータの統計量：<b id="rOrig"></b></span><span>今回選び直したデータの統計量：<b id="rCur"></b></span><span>選ばれなかった人：<b id="rMiss"></b></span></div>
+
+  <h3>選び直しで出た統計量の分布</h3>
+  <svg id="hist" viewBox="0 0 640 250" role="img" aria-label="ブートストラップで出た統計量の分布"></svg>
+  <div class="legend"><span style="--c:#0072B2">選び直しごとの統計量</span><span style="--c:#CC79A7">点線は2.5%と97.5%の位置（パーセンタイル95%信頼区間）</span></div>
+  <div class="readout">
+    <span>選び直した回数：<b id="rN"></b></span>
+    <span>パーセンタイル95%信頼区間：<b id="rCI"></b></span>
+    <span>ブートストラップ標準誤差：<b id="rSE"></b></span>
+  </div>
+  <div class="readout"><span>参考：t分布による平均の95%信頼区間：<b id="rT"></b></span></div>
+  <div class="explain" id="explain">ボタンを押すと、結果がここに出ます。</div>
+</div>
+<p>「1回選び直す」を何度か押すと、同じ人が2回、3回と選ばれたり、一度も選ばれない人がいたりすることが分かります。1000回分たまったら、分布の両端2.5%ずつを切り落とした範囲が、パーセンタイル法の95%信頼区間です。中央値に切りかえると、分布がとびとびになることにも注目してください（15人の中央値は、元のデータのどれかの値にしかならないからです）。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<ol>
+  <li><b>復元抽出する</b>：元のデータ（<i>n</i> 人）から、1人選んでは戻すことを <i>n</i> 回くり返して、新しい <i>n</i> 人分のデータを作ります。</li>
+  <li><b>統計量を計算する</b>：作ったデータで、平均や中央値など調べたい量を計算します。</li>
+  <li><b>くり返す</b>：1と2を <i>B</i> 回（数千回）くり返し、<i>B</i> 個の統計量を記録します。</li>
+  <li><b>ばらつきを読む</b>：<i>B</i> 個の統計量の標準偏差が<b>ブートストラップ標準誤差</b>、小さい方から2.5%と97.5%の位置の値の間が<b>パーセンタイル法の95%信頼区間</b>です。</li>
+</ol>
+<p>本当に知りたいのは「母集団から何度も調査をくり返したら、統計量がどれくらいばらつくか」ですが、調査は1回しかできません。そこで、手元のデータを母集団の代わりにして、調査のくり返しをまねます。</p>
+<details>
+  <summary>パーセンタイル法のほかの作り方</summary>
+  <p>パーセンタイル法は分かりやすい反面、分布がゆがんでいたり、人数が少なかったりすると、区間が本当の値を含む割合が95%より低くなりがちです。その点を補正した <b>BCa 法</b>（偏りと加速を補正する方法）がよく使われ、Python の <code>scipy.stats.bootstrap</code> は初期設定で BCa 法を使います。ただし、人数が少ないときや、中央値のようにとびとびの値をとる統計量では、BCa 法でも区間が安定しないことがあります。卒業論文では、どの方法で作ったか（パーセンタイル法か BCa 法か）と、くり返しの回数を書けば十分です。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>手法</th><th>何をくり返すか</th><th>主な使い道</th></tr></thead>
+  <tbody>
+    <tr><td>ブートストラップ</td><td>手元のデータから復元抽出</td><td>標準誤差、<a href="../信頼区間/index.html">信頼区間</a>（式が分からない統計量にも）</td></tr>
+    <tr><td><a href="../置換検定/index.html">置換検定</a></td><td>グループの名札を並べ替える（同じ人は1回ずつ）</td><td>「違いがない」の検定（p値）</td></tr>
+    <tr><td>t分布による信頼区間</td><td>くり返さない（式で計算）</td><td>平均の信頼区間。人数が多いか、分布が正規分布に近いとき</td></tr>
+    <tr><td><a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a></td><td>くり返さない（式で計算）</td><td>同じ学校・同じ人のデータが似ているときの回帰の標準誤差。ブートストラップでは、クラスター（学校など）ごとに選び直す方法がこれに当たる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>データを増やす方法ではありません。</b>選び直しで新しい情報は生まれません。人数が少なければ、ブートストラップの区間も不安定です。15人程度では、区間の端は大まかな目安と考えます。</li>
+  <li><b>選び直す単位をデータの取り方に合わせます。</b>同じ人を何度も測ったデータや、クラスごとに集めたデータでは、人（クラス）ごとまとめて選び直します。同じ人・同じクラスの値が似ている（正の相関がある）のに1行ずつ選び直すと、ばらつきを小さく見積もりやすくなります。時系列のデータも、そのままでは使えません。</li>
+  <li><b>最大値や最小値のような統計量には向きません。</b>手元のデータの最大値より大きい値は決して出てこないためです。中央値も、人数が少ないと分布がとびとびになります。</li>
+  <li><b>くり返しの回数、方法、乱数の種を書きます。</b>信頼区間なら2,000回以上が目安です。</li>
+</ul>
+<div class="ng">ブートストラップで1000個のデータを作ったので、標本の大きさは1000人になった。</div>
+<div class="ok">月収の中央値は 4.0万円で、95%信頼区間はブートストラップ（復元抽出 2,000回、パーセンタイル法、乱数の種 1）で求めた。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">x は15人の月収を並べたデータです。</p>
+<h3>R（boot パッケージ）</h3>
+<pre><code>library(boot)
+set.seed(1)
+b &lt;- boot(x, statistic = function(d, i) median(d[i]), R = 2000)   # i が選び直した人の番号
+b                                     # 元の値と、ブートストラップ標準誤差（std. error）
+boot.ci(b, type = c("perc", "bca"))   # パーセンタイル法と BCa 法の95%信頼区間</code></pre>
+<h3>Python（scipy）</h3>
+<pre><code>import numpy as np
+from scipy import stats
+res = stats.bootstrap((x,), np.median, n_resamples=2000, confidence_level=0.95,
+                      method="percentile", random_state=1)   # 何も書かないと BCa 法
+print(res.confidence_interval, res.standard_error)</code></pre>
+<p class="note">新しい版の scipy では、乱数の種を <code>rng=</code> で指定するよう変わりつつあります。区間の端を決めるときの細かい計算（端の値の補間）はソフトによって少し違うので、同じ乱数でもこのページや別のソフトの値と完全には一致しません。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../置換検定/index.html">置換検定</a>
+  <a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成（統計用語集の1語）。復元抽出をボタンでくり返して平均・中央値の分布を作り、パーセンタイル法の95%信頼区間を求める図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+// ---- 仮のデータ（月収、万円） ----
+  var X = [0, 1.5, 2.0, 2.4, 3.0, 3.1, 3.6, 4.0, 4.2, 5.0, 5.5, 6.8, 8.0, 12.5, 18.0], N = X.length;
+  function median(a) { return quant(a.slice().sort(function (p, q) { return p - q; }), 0.5); }
+  var kind = "med", rec = [], cur = null, r = rng(2027), seedK = 0;
+  function stat(a) { return kind === "mean" ? mean(a) : median(a); }
+  function resample() { var idx = []; for (var i = 0; i < N; i++) idx.push(Math.floor(r() * N)); return idx; }
+  var tc = tCrit(N - 1), mX = mean(X), seX = sdev(X) / Math.sqrt(N);
+  window.__page = { X: X, tci: [mX - tc * seX, mX + tc * seX], median: median };
+
+  function drawDots() {
+    var svg = $("dots"); clear(svg);
+    var L = 120, R = 620, top = 20;
+    var sx = function (v) { return L + v / top * (R - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 0; v <= top; v += 2) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: 8, y2: 150, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: 166, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "text", { x: (L + R) / 2, y: 184, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "1か月のアルバイト収入（万円）";
+    el(svg, "text", { x: 8, y: 34, "font-size": "13", fill: "#1f2328" }).textContent = "元のデータ";
+    X.forEach(function (v) { el(svg, "circle", { cx: sx(v), cy: 30, r: 6, fill: "#8c959f" }); });
+    var so = stat(X); el(svg, "line", { x1: sx(so), x2: sx(so), y1: 14, y2: 46, stroke: "#E69F00", "stroke-width": 3 });
+    el(svg, "text", { x: 8, y: 124, "font-size": "13", fill: "#1f2328" }).textContent = "選び直した";
+    el(svg, "text", { x: 8, y: 140, "font-size": "13", fill: "#1f2328" }).textContent = "データ";
+    if (!cur) return;
+    var cnt = {}, kmax = 1;
+    cur.forEach(function (i) { cnt[i] = (cnt[i] || 0) + 1; kmax = Math.max(kmax, cnt[i]); });
+    var gap = Math.min(13, 72 / Math.max(1, kmax - 1)), seen = {};   // 同じ人が何度選ばれても枠に収まるように間隔を決める
+    cur.forEach(function (i) { var k = seen[i] || 0; seen[i] = k + 1; el(svg, "circle", { cx: sx(X[i]), cy: 140 - k * gap, r: 6, fill: "#0072B2" }); });
+    var sc = stat(cur.map(function (i) { return X[i]; }));
+    el(svg, "line", { x1: sx(sc), x2: sx(sc), y1: 70, y2: 150, stroke: "#E69F00", "stroke-width": 3 });
+  }
+  function drawHist() {
+    var svg = $("hist"); clear(svg);
+    var L = 46, R = 624, T = 12, B = 200, lo = 0, hi = Math.max(12, Math.ceil(Math.max.apply(null, rec.concat([0])))), bw = kind === "mean" ? 0.25 : 0.1;
+    var sx = function (v) { return L + (v - lo) / (hi - lo) * (R - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = lo; v <= hi; v += 1) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: B + 16, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "line", { x1: L, x2: R, y1: B, y2: B, stroke: "#57606a" });
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = (kind === "mean" ? "選び直したデータの平均" : "選び直したデータの中央値") + "（万円）";
+    if (!rec.length) { el(svg, "text", { x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", "font-size": "14", fill: "#57606a" }).textContent = "ボタンを押してください"; return; }
+    var bins = {}, cmax = 1;
+    rec.forEach(function (s) { var k = Math.round(s / bw); bins[k] = (bins[k] || 0) + 1; cmax = Math.max(cmax, bins[k]); });
+    Object.keys(bins).forEach(function (k) {
+      var c = bins[k], x = sx(k * bw), w = (sx(bw) - sx(0)) * 0.85, y = B - c / cmax * (B - T);
+      el(svg, "rect", { x: x - w / 2, y: y, width: w, height: B - y, fill: "#0072B2" });
+    });
+    el(svg, "text", { x: L - 6, y: T + 8, "text-anchor": "end", "font-size": "11" }).textContent = cmax;
+    if (rec.length >= 100) {
+      var s = rec.slice().sort(function (a, b) { return a - b; });
+      [quant(s, 0.025), quant(s, 0.975)].forEach(function (q) { el(svg, "line", { x1: sx(q), x2: sx(q), y1: T, y2: B, stroke: "#CC79A7", "stroke-width": 2.5, "stroke-dasharray": "6 4" }); });
+    }
+    var so = stat(X); el(svg, "line", { x1: sx(so), x2: sx(so), y1: T, y2: B, stroke: "#E69F00", "stroke-width": 2 });
+  }
+  function fm(v) { return v.toFixed(2) + " 万円"; }
+  function show(single) {
+    drawDots(); drawHist();
+    var label = kind === "mean" ? "平均" : "中央値";
+    $("rOrig").textContent = label + " " + fm(stat(X));
+    $("rCur").textContent = cur ? fm(stat(cur.map(function (i) { return X[i]; }))) : "—";
+    if (cur) { var seen = {}; cur.forEach(function (i) { seen[i] = 1; }); $("rMiss").textContent = (N - Object.keys(seen).length) + " 人"; } else $("rMiss").textContent = "—";
+    $("rN").textContent = rec.length ? rec.length + " 回" : "—";
+    var s = rec.slice().sort(function (a, b) { return a - b; });
+    var ok = rec.length >= 100;
+    $("rCI").textContent = ok ? fm(quant(s, 0.025)) + " 〜 " + fm(quant(s, 0.975)) : "100回以上で表示";
+    $("rSE").textContent = rec.length >= 2 ? fm(sdev(rec)) : "—";
+    $("rT").textContent = fm(window.__page.tci[0]) + " 〜 " + fm(window.__page.tci[1]);
+    var msg;
+    if (!rec.length) msg = "ボタンを押すと、結果がここに出ます。";
+    else if (single && rec.length < 100) {
+      var cnt = {}, dup = 0; cur.forEach(function (i) { cnt[i] = (cnt[i] || 0) + 1; }); Object.keys(cnt).forEach(function (k) { if (cnt[k] > 1) dup++; });
+      msg = "15人から、戻しながら15回選びました。2回以上選ばれた人が " + dup + "人、一度も選ばれなかった人が " + $("rMiss").textContent + " います。このデータの" + label + "は " + $("rCur").textContent + " です。";
+    } else {
+      msg = rec.length + "回選び直した" + label + "の、2.5%と97.5%の位置は " + $("rCI").textContent + " です。これがパーセンタイル法の95%信頼区間です。" +
+        (kind === "mean" ? "t分布による平均の区間（" + $("rT").textContent + "）と比べてみてください。元の平均（" + fm(mX) + "）から見て、今回のブートストラップの区間は " + (function () { var lw = mX - quant(s, 0.025), rw = quant(s, 0.975) - mX; return (rw > lw ? "右側（大きい方）が " + (rw - lw).toFixed(2) + "万円長く、右にすそが長いデータの形を反映しています。" : "左側が長くなりました（回数が少ないと、偶然でこうなることもあります）。"); })() + "一方、人数が少ないと、パーセンタイル法の区間は t分布の区間より狭くなりがちです（その分、本当の値を含む割合が95%を下回りやすくなります）。" :
+          "中央値には t分布の区間のような簡単な式がないので、ブートストラップが役に立ちます。分布がとびとびなのは、中央値が元のデータの値のどれかにしかならないためです。");
+    }
+    $("explain").textContent = msg;
+  }
+  function run(n) { for (var i = 0; i < n; i++) { cur = resample(); rec.push(stat(cur.map(function (j) { return X[j]; }))); } show(n === 1); }
+  $("b1").addEventListener("click", function () { run(1); });
+  $("b100").addEventListener("click", function () { run(100); });
+  $("b1000").addEventListener("click", function () { run(1000); });
+  function reset() { rec = []; cur = null; r = rng(2027 + (++seedK)); show(false); }
+  $("breset").addEventListener("click", reset);
+  function setKind(k) { kind = k; $("kMean").setAttribute("aria-pressed", k === "mean"); $("kMed").setAttribute("aria-pressed", k === "med"); reset(); }
+  $("kMean").addEventListener("click", function () { setKind("mean"); });
+  $("kMed").addEventListener("click", function () { setKind("med"); });
+  show(false);
+})();
+</script>
+</body>
+</html>

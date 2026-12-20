@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>オッズ・オッズ比：「オッズ比2」は「確率2倍」ではない</title>
+<meta name="description" content="オッズとオッズ比をゼミ生向けに説明する解説ページです。つまみで確率を動かすと、確率・オッズ・対数オッズの3つの目盛りがどう対応するかが分かります。2つ目の図では、オッズ比を固定したまま基準グループの確率を変えると、確率の比（リスク比）が大きく変わることを、単位を落とす学生の割合の仮のデータで確かめられます。ロジスティック回帰の係数との関係、R と Python の書き方も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>オッズ・オッズ比：「オッズ比2」は「確率2倍」ではない</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>オッズ</b>は「起こる確率 ÷ 起こらない確率」です。確率 0.2（5回に1回）なら、オッズは 0.2 ÷ 0.8 ＝ 0.25（「1対4」）です。</p>
+  <p><b>オッズ比</b>は、2つのグループのオッズの比です。ロジスティック回帰の係数を指数にした値（exp（係数））がオッズ比になるので、卒論でもよく出てきます。</p>
+  <p>いちばん多い読み違いは、<b>「オッズ比が2なので、確率が2倍」</b>と書くことです。確率の比（リスク比）とオッズ比が近いのは、比べる両方のグループで起こる確率が小さいとき（か、オッズ比が1に近いとき）です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る（1）：確率・オッズ・対数オッズ</h2>
+<p>つまみで確率を動かすと、同じ値が3つの目盛りのどこに当たるかが分かります。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="pp">確率：<b id="ppVal"></b></label><br>
+    <input type="range" id="pp" min="1" max="99" step="1" value="20">
+  </div>
+  <svg id="scales" viewBox="0 0 640 250" role="img" aria-label="確率、オッズ、対数オッズの3つの目盛りと、いまの値の位置"></svg>
+  <div class="readout">
+    <span>確率 <i>p</i>：<b id="rp"></b></span>
+    <span>オッズ <i>p</i> ÷ （1 − <i>p</i>）：<b id="ro"></b></span>
+    <span>対数オッズ ln（オッズ）：<b id="rl"></b></span>
+  </div>
+  <div class="explain" id="explain1"></div>
+</div>
+<p>確率は0〜1、オッズは0〜無限大、対数オッズはマイナス無限大〜プラス無限大の範囲をとります。確率 0.5 はオッズ1、対数オッズ0に当たります。ロジスティック回帰は、この<b>対数オッズ</b>を説明変数の直線の式で表すモデルです。</p>
+</section>
+
+<section>
+<h2>3. 図で見る（2）：オッズ比を固定して、確率を変える</h2>
+<p>アルバイトが週20時間未満の学生（基準グループ）と、週20時間以上の学生で、1年間に単位を1つ以上落とす割合を比べる<b>作った仮の例</b>です。オッズ比はつまみで決めた値に固定し、基準グループの割合だけを変えます。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="or">オッズ比（週20時間以上 ÷ 週20時間未満）：<b id="orVal"></b></label><br>
+    <input type="range" id="or" min="0" max="5" step="1" value="3">
+  </div>
+  <div class="slider">
+    <label for="p0">基準グループ（週20時間未満）で単位を落とす割合：<b id="p0Val"></b></label><br>
+    <input type="range" id="p0" min="1" max="90" step="1" value="5">
+  </div>
+  <p class="note">表の人数は各1000人に換算して四捨五入した概数です。割合・オッズ・比は、丸める前の確率から計算しています。</p>
+  <div class="tablewrap"><table id="tab2"><thead><tr><th>グループ（各1000人とする）</th><th>単位を落とした</th><th>落とさなかった</th><th>割合（確率）</th><th>オッズ</th></tr></thead><tbody></tbody></table></div>
+  <div class="readout">
+    <span>オッズ比：<b id="rOR"></b></span>
+    <span>リスク比（割合の比）：<b id="rRR"></b></span>
+    <span>割合の差：<b id="rRD"></b></span>
+  </div>
+  <svg id="rrplot" viewBox="0 0 640 280" role="img" aria-label="基準グループの割合ごとの、オッズ比とリスク比"></svg>
+  <div class="legend"><span style="--c:#0072B2">リスク比（実線）</span><span style="--c:#E69F00">オッズ比（破線、固定）</span><span style="--c:#1f2328">黒い点がいまの割合</span></div>
+  <div class="explain" id="explain2"></div>
+</div>
+<p>試してほしいのは次の2つです。</p>
+<ul>
+  <li><b>オッズ比を2にして、基準の割合を 5% にする</b>：リスク比は2に近く、「オッズ比2 ≒ 割合が約2倍」と読んでも大きくは外れません。</li>
+  <li><b>そのまま基準の割合を 50% や 80% に上げる</b>：オッズ比は2のままなのに、リスク比は2よりずっと小さくなります。割合が高いほど、「2倍」という読み方は大きく外れます。</li>
+</ul>
+</section>
+
+<section>
+<h2>4. 考え方</h2>
+<div class="eq">オッズ ＝ <i>p</i> ÷ （1 − <i>p</i>）　　オッズ比 ＝ オッズ<sub>1</sub> ÷ オッズ<sub>0</sub>　　リスク比 ＝ <i>p</i><sub>1</sub> ÷ <i>p</i><sub>0</sub></div>
+<p><i>p</i><sub>0</sub> は基準グループの確率、<i>p</i><sub>1</sub> は比べるグループの確率です。確率が小さいと 1 − <i>p</i> はほぼ1なので、オッズは確率とほぼ同じ値になり、オッズ比もリスク比に近くなります。確率が大きくなると、この近似が崩れます。オッズ比が1より大きいとき、オッズ比はリスク比より常に1から遠くなります（1より小さいときも同じです）。</p>
+<h3>ロジスティック回帰の係数との関係</h3>
+<div class="eq">ln（オッズ） ＝ <i>b</i><sub>0</sub> ＋ <i>b</i><sub>1</sub><i>x</i>　→　<i>x</i> が1増えるとオッズは exp（<i>b</i><sub>1</sub>） 倍</div>
+<p>係数 <i>b</i><sub>1</sub> は「<i>x</i> が1増えたときの対数オッズの変化」です。指数にした exp（<i>b</i><sub>1</sub>）がオッズ比です。たとえば <i>b</i><sub>1</sub> ＝ 0.69 なら、オッズ比は約2です。これは <i>x</i> の値によらず同じですが、確率がいくつ増えるかは、もとの確率によって変わります。</p>
+<details>
+  <summary>オッズ比が使われる理由</summary>
+  <p>リスク比の方が直感的ですが、オッズ比には使いやすい性質があります。ロジスティック回帰の係数からそのまま出せること、「起こる」と「起こらない」を入れ替えても逆数になるだけで扱いが対称なこと、病気の人と健康な人を別々に集める調査（症例対照研究）でもグループの比較に使えることです。</p>
+  <p>一方で、交絡がなくても、結果に関係するほかの変数をモデルに足すと、注目する変数のオッズ比が変わる（ふつうは1から遠ざかる）という、少し分かりにくい性質もあります（非収縮性と呼びます）。そのため、説明変数の組み合わせが違うモデルどうしで、オッズ比の大きさを単純に比べるのは避けます。</p>
+</details>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>指標</th><th>式</th><th>例（<i>p</i><sub>0</sub> ＝ 0.5、<i>p</i><sub>1</sub> ＝ 0.75）</th></tr></thead>
+  <tbody id="cmpTab"></tbody>
+</table>
+</div>
+<p class="note">右の列の値は、この表の確率からページの中で計算しています。</p>
+</section>
+
+<section>
+<h2>6. 注意点</h2>
+<ul>
+  <li><b>オッズ比を「確率が何倍」と書きません。</b>比べる両方のグループで確率が小さい（目安として10%くらいまで）なら近い値になりますが（基準のグループだけが小さくても、オッズ比が大きいと比べるグループの確率が大きくなり、ずれます）、それ以外では「オッズが何倍」と書くか、予測確率やリスク比に直して示します。</li>
+  <li><b>オッズ比が1より小さいときも同じです。</b>オッズ比 0.5 は「オッズが半分」で、「確率が半分」ではありません。</li>
+  <li><b>信頼区間はオッズ比の上で左右対称になりません。</b>係数の信頼区間を計算してから指数にするので、たとえば 1.2〜3.3 のように右に長くなります。</li>
+  <li><b>連続の変数のオッズ比は、単位に左右されます。</b>「年齢1歳あたり」のオッズ比 1.05 と「10歳あたり」の 1.63 は同じ内容です。どの単位あたりかを書きます。</li>
+</ul>
+<div class="ng">週20時間以上アルバイトをする学生は、単位を落とす確率が2倍である（オッズ比 2.0）。</div>
+<div class="ok">週20時間以上アルバイトをする学生は、単位を落とすオッズが2.0倍だった（95%信頼区間 1.3〜3.1）。モデルから計算した予測確率は、週20時間未満で 40%、週20時間以上で 57% だった。</div>
+<p class="note">例の文の数値は説明のための仮のものです（予測確率はオッズ比 2.0 と基準の 40% から計算）。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>m &lt;- glm(落単 ~ バイト20h以上 + factor(学年), family = binomial, data = d)
+exp(coef(m))                         # 切片は基準の条件でのオッズ、ほかはオッズ比
+exp(confint(m))                      # オッズ比の95%信頼区間（プロファイル尤度による）
+exp(confint.default(m))              # Wald 型の信頼区間（summary の標準誤差から計算）</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import numpy as np
+import statsmodels.formula.api as smf
+res = smf.logit("fail ~ work20 + C(grade)", data=df).fit()
+print(np.exp(res.params))            # 切片は基準の条件でのオッズ、ほかはオッズ比
+print(np.exp(res.conf_int()))        # オッズ比の95%信頼区間（Wald 型）</code></pre>
+<p class="note">R の <code>confint()</code> と Python の <code>conf_int()</code> は計算方法が違うので、信頼区間が違う値になることがあります（人数が少ないと、差が大きくなることもあります）。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../尤度と最尤法/index.html">尤度と最尤法</a>
+  <a href="../擬似決定係数/index.html">擬似決定係数</a>
+  <a href="../交差項/index.html">交差項</a>
+  <a href="../CMH検定/index.html">CMH検定</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：統計用語集の1語として作成。確率・オッズ・対数オッズの目盛りの図と、オッズ比を固定して基準の割合を変えるとリスク比がどう変わるかの図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function corr(a, b) {
+    var ma = mean(a), mb = mean(b), sab = 0, saa = 0, sbb = 0;
+    for (var i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+    return sab / Math.sqrt(saa * sbb);
+  }
+  function inv(A) {                                                                // 小さな行列の逆行列（掃き出し法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      var tmp = M[c]; M[c] = M[p]; M[p] = tmp;
+      var d = M[c][c]; for (var j = 0; j < 2 * n; j++) M[c][j] /= d;
+      for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = M[r2][c]; for (var j2 = 0; j2 < 2 * n; j2++) M[r2][j2] -= f * M[c][j2]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  // 最小二乗法。X は行ごとの説明変数（先頭に定数項の 1 を入れる）。通常の標準誤差と HC1 のロバスト標準誤差を返す
+  function ols(X, y) {
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, l;
+    for (j = 0; j < k; j++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) { Xty[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) XtX[j][l] += X[i][j] * X[i][l]; }
+    var V = inv(XtX), b = V.map(function (row) { return row.reduce(function (s, v, q) { return s + v * Xty[q]; }, 0); });
+    var e = [], rss = 0, my = mean(y), tss = 0;
+    for (i = 0; i < n; i++) { var f = 0; for (j = 0; j < k; j++) f += X[i][j] * b[j]; e.push(y[i] - f); rss += e[i] * e[i]; tss += (y[i] - my) * (y[i] - my); }
+    var df = n - k, s2 = rss / df;
+    var meat = []; for (j = 0; j < k; j++) meat.push(new Array(k).fill(0));
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) for (l = 0; l < k; l++) meat[j][l] += e[i] * e[i] * X[i][j] * X[i][l];
+    var hc = [];
+    for (j = 0; j < k; j++) { var s = 0; for (var a = 0; a < k; a++) for (var c = 0; c < k; c++) s += V[j][a] * meat[a][c] * V[c][j]; hc.push(Math.sqrt(s * n / df)); }
+    var r2 = 1 - rss / tss;
+    return { b: b, se: V.map(function (row, q) { return Math.sqrt(s2 * row[q]); }), hc1: hc, e: e, rss: rss, tss: tss, df: df,
+      r2: r2, adj: 1 - (1 - r2) * (n - 1) / df, V: V, s2: s2, n: n, k: k };
+  }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function sig(v, d) {                                                             // 有効数字 d 桁で表す（小さな係数用）
+    if (v === 0) return "0"; var a = Math.abs(v), p = Math.floor(Math.log10(a)), dec = Math.max(0, d - 1 - p);
+    return (v < 0 ? "−" : "") + a.toFixed(Math.min(dec, 8));
+  }
+  function odds(p) { return p / (1 - p); }
+  function fromOdds(o) { return o / (1 + o); }
+  function fmtO(o) { return o >= 10 ? o.toFixed(1) : o >= 1 ? o.toFixed(2) : o.toFixed(3); }
+  function ratioTxt(o) { return o >= 1 ? fmtO(o) + " 対 1" : "1 対 " + fmtO(1 / o); }
+  // ---- 図1：3つの目盛り ----
+  function draw1(p) {
+    var svg = $("scales"); clear(svg);
+    var L = 120, R = 610, rows = [40, 120, 200];
+    var LOGMAX = Math.log(99);
+    var sxP = function (v) { return L + v * (R - L); };
+    var sxO = function (o) { return L + (Math.log(o) + LOGMAX) / (2 * LOGMAX) * (R - L); };   // オッズは対数の目盛り
+    var sxL = function (l) { return L + (l + LOGMAX) / (2 * LOGMAX) * (R - L); };
+    var names = ["確率", "オッズ（対数目盛り）", "対数オッズ"];
+    rows.forEach(function (y, i) {
+      el(svg, "line", { x1: L, x2: R, y1: y, y2: y, stroke: "#57606a", "stroke-width": 1.5 });
+      el(svg, "text", { x: 8, y: y + 4, "font-size": "13", fill: "#1f2328" }).textContent = names[i];
+    });
+    var g = el(svg, "g", { "font-size": "11", fill: "#57606a" });
+    [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1].forEach(function (v) { el(svg, "line", { x1: sxP(v), x2: sxP(v), y1: rows[0] - 5, y2: rows[0] + 5, stroke: "#57606a" }, g); el(svg, "text", { x: sxP(v), y: rows[0] + 20, "text-anchor": "middle" }, g).textContent = String(v); });
+    [1 / 99, 1 / 9, 1 / 3, 1, 3, 9, 99].forEach(function (o) { el(svg, "line", { x1: sxO(o), x2: sxO(o), y1: rows[1] - 5, y2: rows[1] + 5, stroke: "#57606a" }, g); el(svg, "text", { x: sxO(o), y: rows[1] + 20, "text-anchor": "middle" }, g).textContent = o < 1 ? "1/" + Math.round(1 / o) : String(o); });
+    [-4, -2, 0, 2, 4].forEach(function (l) { el(svg, "line", { x1: sxL(l), x2: sxL(l), y1: rows[2] - 5, y2: rows[2] + 5, stroke: "#57606a" }, g); el(svg, "text", { x: sxL(l), y: rows[2] + 20, "text-anchor": "middle" }, g).textContent = num(l, 0); });
+    var xs = [sxP(p), sxO(odds(p)), sxL(Math.log(odds(p)))];
+    el(svg, "polyline", { points: xs.map(function (x, i) { return x + "," + rows[i]; }).join(" "), fill: "none", stroke: "#CC79A7", "stroke-width": 1.5, "stroke-dasharray": "4 3" });
+    xs.forEach(function (x, i) { el(svg, "circle", { cx: x, cy: rows[i], r: 7, fill: "#0072B2", stroke: "#fff", "stroke-width": 1.5 }); });
+  }
+  function upd1(pct) {
+    var p = pct / 100, o = odds(p);
+    draw1(p);
+    $("ppVal").textContent = p.toFixed(2);
+    $("rp").textContent = p.toFixed(2);
+    $("ro").textContent = fmtO(o) + "（" + ratioTxt(o) + "）";
+    $("rl").textContent = num(Math.log(o), 2);
+    $("explain1").textContent = "確率 " + p.toFixed(2) + " は、同じ条件で100回くり返すと、平均して " + pct + " 回起こり " + (100 - pct) + " 回起こらないということです。オッズは " + pct + " ÷ " + (100 - pct) + " ＝ " + fmtO(o) + " " +
+      (p < 0.15 ? "で、確率が小さいので確率とほぼ同じ値です。" : p > 0.85 ? "で、確率が1に近づくとオッズは急に大きくなります。" : "です。");
+  }
+  $("pp").addEventListener("input", function (e) { upd1(Number(e.target.value)); });
+  upd1(20);
+
+  // ---- 図2：オッズ比を固定して基準の割合を変える ----
+  var ORS = [0.5, 1, 1.5, 2, 3, 5], OR = 2, P0 = 0.05;
+  function p1Of(p0) { return fromOdds(OR * odds(p0)); }
+  function draw2() {
+    var svg = $("rrplot"); clear(svg);
+    var L = 56, R = 620, T = 12, B = 228, top = Math.max(1, OR) * 1.1, bot = Math.min(1, OR) * 0.9;
+    bot = Math.min(bot, 0.4);
+    var sx = function (v) { return L + v / 0.9 * (R - L); };
+    var sy = function (v) { return B - (v - bot) / (top - bot) * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 0; v <= 0.9001; v += 0.1) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }, g); el(svg, "text", { x: sx(v), y: B + 16, "text-anchor": "middle" }, g).textContent = Math.round(v * 100) + "%"; }
+    var st = top - bot > 3 ? 1 : 0.5;
+    for (var w = Math.ceil(bot / st) * st; w <= top; w += st) { el(svg, "line", { x1: L, x2: R, y1: sy(w), y2: sy(w), stroke: w === 1 ? "#8c959f" : "#eef1f4" }, g); el(svg, "text", { x: L - 6, y: sy(w) + 4, "text-anchor": "end" }, g).textContent = w.toFixed(1); }
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "基準グループで単位を落とす割合";
+    el(svg, "text", { x: 14, y: (T + B) / 2, "text-anchor": "middle", "font-size": "13", fill: "#1f2328", transform: "rotate(-90 14 " + (T + B) / 2 + ")" }).textContent = "比";
+    el(svg, "line", { x1: sx(0), x2: sx(0.9), y1: sy(OR), y2: sy(OR), stroke: "#E69F00", "stroke-width": 3, "stroke-dasharray": "7 5" });
+    var pts = [];
+    for (var p = 0.005; p <= 0.9001; p += 0.005) pts.push(sx(p) + "," + sy(p1Of(p) / p));
+    el(svg, "polyline", { points: pts.join(" "), fill: "none", stroke: "#0072B2", "stroke-width": 3 });
+    el(svg, "circle", { cx: sx(P0), cy: sy(p1Of(P0) / P0), r: 7, fill: "#1f2328", stroke: "#fff", "stroke-width": 1.5 });
+  }
+  function upd2() {
+    var p0 = P0, p1 = p1Of(p0), rr = p1 / p0;
+    draw2();
+    $("orVal").textContent = String(OR);
+    $("p0Val").textContent = Math.round(p0 * 100) + "%";
+    var tb = document.querySelector("#tab2 tbody"); clear(tb);
+    [["週20時間以上", p1], ["週20時間未満（基準）", p0]].forEach(function (rw) {
+      var a = Math.round(rw[1] * 1000), tr = document.createElement("tr");
+      [rw[0], a + " 人", (1000 - a) + " 人", (rw[1] * 100).toFixed(1) + "%", fmtO(odds(rw[1]))].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    $("rOR").textContent = String(OR);
+    $("rRR").textContent = rr.toFixed(2);
+    $("rRD").textContent = sgn((p1 - p0) * 100, 1) + " ポイント";
+    var msg;
+    if (OR === 1) msg = "オッズ比が1なので、2つのグループの割合は同じです。リスク比も1になります。";
+    else {
+      msg = "オッズ比は " + OR + " のままですが、基準の割合が " + Math.round(p0 * 100) + "% のとき、週20時間以上の割合は " + (p1 * 100).toFixed(1) + "% で、リスク比（割合の比）は " + rr.toFixed(2) + " です。";
+      var gap = Math.abs(Math.log(rr) - Math.log(OR)) / Math.abs(Math.log(OR));
+      msg += gap < 0.1 ? "基準の割合が小さいので、オッズ比とリスク比は近い値です。"
+        : gap < 0.3 ? "オッズ比とリスク比にずれが出ています。「確率が " + OR + " 倍」と書くと不正確です。"
+        : "オッズ比とリスク比は大きく違います。ここで「確率が " + OR + " 倍」と書くと誤りになります。";
+      if (OR > 1 && p0 * OR > 1 + 1e-9) msg += "基準の割合が " + Math.round(p0 * 100) + "% では、確率を " + OR + " 倍にすると100%を超えてしまうので、そもそも「確率が" + OR + "倍」はありえません。";
+      else if (OR > 1 && Math.abs(p0 * OR - 1) <= 1e-9) msg += "基準の割合が " + Math.round(p0 * 100) + "% では、確率を " + OR + " 倍にすると100%になってしまいますが、実際の割合は " + (p1 * 100).toFixed(1) + "% です。";
+    }
+    $("explain2").textContent = msg;
+  }
+  $("or").addEventListener("input", function (e) { OR = ORS[Number(e.target.value)]; upd2(); });
+  $("p0").addEventListener("input", function (e) { P0 = Number(e.target.value) / 100; upd2(); });
+  upd2();
+  (function () {
+    var p0 = 0.5, p1 = 0.75, tb = $("cmpTab");
+    [["確率の差（リスク差）", "<i>p</i><sub>1</sub> − <i>p</i><sub>0</sub>", (p1 - p0).toFixed(2) + "（25ポイント）"],
+     ["リスク比", "<i>p</i><sub>1</sub> ÷ <i>p</i><sub>0</sub>", (p1 / p0).toFixed(2)],
+     ["オッズ比", "オッズ<sub>1</sub> ÷ オッズ<sub>0</sub>", (odds(p1) / odds(p0)).toFixed(2) + "（" + fmtO(odds(p1)) + " ÷ " + fmtO(odds(p0)) + "）"],
+     ["ロジスティック回帰の係数", "ln（オッズ比）", Math.log(odds(p1) / odds(p0)).toFixed(2)]].forEach(function (rw) {
+      var tr = document.createElement("tr");
+      rw.forEach(function (c, i) { var td = document.createElement("td"); if (i === 1) td.innerHTML = c; else td.textContent = c; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+  })();
+  window.__stat = { odds: odds, p1Of: function (or, p0) { OR = or; return p1Of(p0); } };
+})();
+</script>
+</body>
+</html>

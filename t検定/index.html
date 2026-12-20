@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>t検定：2つの平均の差が偶然で説明できるかを調べる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、t検定の3つの種類（対応のない t検定、ウェルチの t検定、対応のある t検定）の違いを説明する解説ページです。同じ学生の授業前と授業後の点の仮のデータで、個人差が大きいほど対応のある t検定の方が差を見つけやすいことを確かめられます。ばらつきと人数が違う2グループで、差がないのに有意になる割合を、普通の t検定とウェルチの t検定で比べる図もあります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: .92rem; }
+  @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+  .pt td, .pt th { text-align: right; } .pt td:first-child, .pt th:first-child { text-align: left; }
+  @media (max-width: 560px) { .pt { font-size: .82rem; } .pt td, .pt th { padding: 6px 5px; } .pt td:first-child { white-space: normal; } }
+</style>
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>t検定：2つの平均の差が偶然で説明できるかを調べる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>t検定</b>は、2つの平均の差が、偶然のばらつきだけで説明できる大きさかを調べる検定です。差を、その差のぶれの大きさ（標準誤差）で割った <b>t値</b> を計算し、t分布から p値を求めます。</p>
+  <p>よく使うのは3種類です。別々の人の2グループを比べる「対応のない」t検定には、2グループのばらつきが等しいとする<b>普通の（等分散の）t検定</b>と、ばらつきの違いを考える<b>ウェルチの t検定</b>があります。同じ人を2回測って比べるときは<b>対応のある t検定</b>を使います。<b>どれを使うかは、データの取り方で決まります。</b></p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る</h2>
+<h3>図1：同じ人を2回測ったデータは「対応のある」t検定で</h3>
+<p>12人の学生が、新しい授業の前と後に同じ難しさのテストを受けた、という<b>作った仮のデータ</b>です。授業の前と後で、母集団の平均が3点上がる設定にしています（12人の標本の平均の差は、取り直すたびに3点の前後でぶれます）。学生ごとの学力の差（個人差）の大きさをつまみで変えて、2つの検定の結果を比べてください。線でつないだ2つの点が同じ学生です。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="ind">個人差の大きさ（学力の標準偏差）：<b id="indVal"></b></label><br>
+    <input type="range" id="ind" min="0" max="4" step="1" value="2">
+  </div>
+  <div class="steps" style="margin-top:10px">
+    <button type="button" id="redraw1" class="primary">別の12人で取り直す</button>
+  </div>
+  <svg id="pair" viewBox="0 0 640 300" role="img" aria-label="12人の授業前と授業後の点。同じ学生を線でつないでいる"></svg>
+  <div class="legend"><span style="--c:#0072B2">点が上がった学生</span><span style="--c:#E69F00">点が下がった学生</span><span style="--c:#1f2328">横の太線は平均</span></div>
+  <div class="two" style="margin-top:8px">
+    <div><b>対応のない t検定（この場合は誤った使い方）</b><br>t値 <b id="uT"></b>、自由度 <b id="uDf"></b>、p値 <b id="uP"></b></div>
+    <div><b>対応のある t検定（正しい使い方）</b><br>t値 <b id="pT"></b>、自由度 <b id="pDf"></b>、p値 <b id="pP"></b></div>
+  </div>
+  <div class="readout"><span>平均の差（後 − 前）：<b id="pD"></b></span><span>一人ひとりの差の標準偏差：<b id="pSd"></b></span></div>
+  <div class="explain" id="exp1"></div>
+</div>
+<p>個人差が大きいと、点の高い学生と低い学生がばらばらに並び、2つのグループの平均の差が埋もれます。対応のある t検定は、<b>一人ひとりの「後 − 前」の差</b>だけを見るので、前と後で変わらない個人差が消え、前後の変化をはっきり見られます。ただし、前後の比較だけでは、その変化が授業によるものか、テストに慣れたなど別の理由によるものかは区別できません。授業の効果を言うには、授業を受けなかったグループとの比較などが必要です（<a href="../差の差法/index.html">差の差法</a>）。</p>
+
+<h3>図2：ばらつきと人数が違うときは「ウェルチの」t検定で</h3>
+<p>2つのアルバイト先の時給を比べる、という<b>作った仮の設定</b>です。お店Aは40人で時給のばらつき（標準偏差）は50円、お店Bの人数とばらつきはつまみで決めます。2つのお店の本当の平均時給は<b>同じ</b>にしてあります。差がないので、有意になるのは第一種の過誤だけで、その割合は5%になってほしいところです。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="nb">お店Bの人数：<b id="nbVal"></b></label><br>
+    <input type="range" id="nb" min="0" max="2" step="1" value="0">
+  </div>
+  <div class="slider">
+    <label for="sb">お店Bの時給のばらつき（標準偏差）：<b id="sbVal"></b></label><br>
+    <input type="range" id="sb" min="0" max="2" step="1" value="2">
+  </div>
+  <div class="steps" style="margin-top:10px">
+    <button type="button" id="sim2" class="primary">差がないまま1,000回調べる</button>
+  </div>
+  <svg id="wel" viewBox="0 0 640 150" role="img" aria-label="お店Aとお店Bの時給の例"></svg>
+  <div class="legend"><span style="--c:#0072B2">お店A（40人）</span><span style="--c:#E69F00">お店B</span><span style="--c:#1f2328">縦の線は平均</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>検定</th><th>1,000回のうち有意になった割合（本来は5%）</th></tr></thead>
+    <tbody>
+      <tr><td>普通の t検定（分散が等しいとする）</td><td id="rStu">—</td></tr>
+      <tr><td>ウェルチの t検定</td><td id="rWel">—</td></tr>
+    </tbody>
+  </table></div>
+  <div class="explain" id="exp2">ボタンを押すと、結果がここに出ます。</div>
+</div>
+<p>人数の少ない方のグループのばらつきが大きいと、普通の t検定は差がないのに有意になりすぎます。ウェルチの t検定は、2つのグループのばらつきを別々に見積もるので、この誤りが起きにくくなります。人数とばらつきが同じなら、2つの検定の結果はほとんど同じです。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<p>どの t検定も、「差 ÷ 差の標準誤差」で t値を作る点は同じです。前提として、データが独立であること（対応のある t検定では<a href="#pairs">ペアどうしが独立</a>であること）と、人数が少ないときは各グループの分布（対応のある t検定では差の分布）が正規分布に近いことを置きます。違うのは標準誤差と自由度の計算です。<i>x̄</i> は平均、<i>s</i> は標準偏差、<i>n</i> は人数です。</p>
+<h3>対応のない t検定（分散が等しいとする）</h3>
+<div class="eq"><i>t</i> = (<i>x̄</i><sub>1</sub> − <i>x̄</i><sub>2</sub>) ÷ { <i>s</i><sub>p</sub> √(1/<i>n</i><sub>1</sub> + 1/<i>n</i><sub>2</sub>) }、　自由度 <i>n</i><sub>1</sub> + <i>n</i><sub>2</sub> − 2</div>
+<p><i>s</i><sub>p</sub> は2グループのばらつきを合わせた標準偏差です。2グループの本当のばらつきが同じだと仮定しています。</p>
+<h3>ウェルチの t検定</h3>
+<div class="eq"><i>t</i> = (<i>x̄</i><sub>1</sub> − <i>x̄</i><sub>2</sub>) ÷ √(<i>s</i><sub>1</sub><sup>2</sup>/<i>n</i><sub>1</sub> + <i>s</i><sub>2</sub><sup>2</sup>/<i>n</i><sub>2</sub>)</div>
+<p>ばらつきを別々に使います。自由度は2グループのばらつきと人数から近似式で計算し、38.6 のように小数になります。</p>
+<h3>対応のある t検定</h3>
+<div class="eq"><i>t</i> = <i>d̄</i> ÷ (<i>s<sub>d</sub></i> ÷ √<i>n</i>)、　自由度 <i>n</i> − 1</div>
+<p><i>d̄</i> は一人ひとりの差（後 − 前）の平均、<i>s<sub>d</sub></i> はその差の標準偏差、<i>n</i> はペアの数です。中身は、差のデータを使った「1つの平均が0かどうか」の t検定です。</p>
+<details>
+  <summary>もう少し詳しく：ウェルチの自由度の式</summary>
+  <div class="eq">自由度 = (<i>v</i><sub>1</sub> + <i>v</i><sub>2</sub>)<sup>2</sup> ÷ { <i>v</i><sub>1</sub><sup>2</sup>/(<i>n</i><sub>1</sub> − 1) + <i>v</i><sub>2</sub><sup>2</sup>/(<i>n</i><sub>2</sub> − 1) }、　<i>v</i><sub>1</sub> = <i>s</i><sub>1</sub><sup>2</sup>/<i>n</i><sub>1</sub>、<i>v</i><sub>2</sub> = <i>s</i><sub>2</sub><sup>2</sup>/<i>n</i><sub>2</sub></div>
+  <p>Welch–Satterthwaite の近似と呼ばれます。図2の計算もこの式を使っています。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 3つの t検定の違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>種類</th><th>データの取り方</th><th>例</th><th>自由度</th></tr></thead>
+  <tbody>
+    <tr><td>対応のない t検定</td><td>別々の人の2グループ。ばらつきが同じと仮定する</td><td>文系と理系の学生の通学時間</td><td><i>n</i><sub>1</sub> + <i>n</i><sub>2</sub> − 2</td></tr>
+    <tr><td>ウェルチの t検定</td><td>別々の人の2グループ。ばらつきの違いを考える</td><td>大きな店と小さな店の時給</td><td>近似式（小数）</td></tr>
+    <tr><td>対応のある t検定</td><td>同じ人（同じ物）を2回測る、またはペアを組む</td><td>授業の前と後の点、同じ店の先月と今月の売上</td><td>ペアの数 − 1</td></tr>
+  </tbody>
+</table>
+</div>
+<p>3つ以上のグループの平均を比べるときは、t検定をくり返さず<a href="../分散分析/index.html">分散分析</a>を使います。データの分布が大きく偏っていて人数が少ないときは、順位を使う方法も候補です。対応のない場合は <a href="../Mann-Whitney検定/index.html">Mann-Whitney 検定</a>ですが、これは一般には平均の差ではなく「一方の値が他方より大きくなりやすいか」を調べる検定です。対応のある場合は <a href="../Wilcoxon符号順位検定/index.html">Wilcoxon 符号順位検定</a>で、差の分布が左右対称に近いことを前提にします。差の分布が大きく歪んでいるときは、差の符号（上がったか下がったか）だけを使う符号検定も選択肢です。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>対応のあるデータに、対応のない t検定を使わないでください。</b>同じ人を2回測ったのに別々の2グループとして扱うと、個人差が差の判定を邪魔し、多くの場合、差を見逃しやすくなります。また、データが独立という前提も満たしません。</li>
+  <li><b>p値が小さくなる方の検定を選ばないでください。</b>どの t検定を使うかは、データの取り方を見て分析の前に決めます。</li>
+  <li><b>2グループの比較では、ウェルチの t検定を基本にする考え方が広まっています。</b>ばらつきが同じなら結果はほぼ同じで、違うときには誤りを防げるからです。R の <code>t.test</code> は、何も指定しないとウェルチになります。「等分散の検定で有意でなければ普通の t検定」と2段階で選ぶ方法は、勧められなくなっています。</li>
+  <li><b>3つ以上のグループの組み合わせを t検定でくり返すと、偶然の有意が増えます。</b>分散分析と<a href="../多重比較/index.html">多重比較</a>の方法を使います。</li>
+  <li><b>報告では、どの t検定かを書きます。</b>各グループの平均・標準偏差・人数、差とその95%信頼区間、t値、自由度、p値をそろえます。対応のある t検定では、<a href="#pairs">何と何を1組にしたか</a>も書きます。</li>
+  <li><b>対応のある t検定の組の数を、増やしすぎないでください。</b>同じ店を何週も測っても、店の数は増えません（下の<a href="#pairs">組の作り方</a>）。</li>
+</ul>
+<div class="ng">授業の前と後の点を、t検定で比べたところ有意だった（p = 0.02）。</div>
+<div class="ok">同じ12人の授業の前と後の点を、対応のある t検定で比べた。点は平均で○点上がり（95%信頼区間 ○〜○点）、<i>t</i>(11) = ○、p = ○ だった。</div>
+<p class="note">○には実際の値を入れます。</p>
+
+<h3 id="pairs">対応のある t検定では、何と何を1組にするかを決める</h3>
+<p>同じデータでも、<b>組の作り方で t値・自由度・p値が変わります。</b>4つの店で、店内の表示を変える前の3週間と、変えた後の3週間の売上を調べた、という<b>作った仮のデータ</b>で比べます。</p>
+<div class="fig">
+  <div class="tablewrap"><table class="pt">
+    <thead><tr><th>売上（万円）</th><th>前の1・2・3週目</th><th id="p3h">後の1・2・3週目</th><th>週ごとの差</th><th>店の平均の差</th></tr></thead>
+    <tbody id="p3t"></tbody>
+  </table></div>
+  <div class="steps" style="margin-top:10px"><button type="button" id="p3rot">後の週の組み合わせ方を変える</button></div>
+  <div class="tablewrap"><table class="pt">
+    <thead><tr><th>1組の作り方</th><th>組の数</th><th>平均の差</th><th>t値</th><th>自由度</th><th>p値（両側）</th></tr></thead>
+    <tbody id="p3r"></tbody>
+  </table></div>
+  <div class="explain" id="p3e" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>12組にしても、独立した12店を調べたことにはなりません。</b>店ごとの売上の大きさの違いは、差を取ると消えます。しかし「表示を変えて売上が伸びた店と、伸びなかった店」の違いは残るので、<b>同じ店の差どうしは似やすくなります</b>。似ているのに別々の12組として扱うと、標準誤差が小さく出すぎて、有意になりやすくなります。</li>
+  <li><b>「前の1週目」と「後の1週目」を組にする理由があるかを考えます。</b>理由がなければ、ボタンで試したように、並べ方しだいで12組の結果が変わってしまいます。店の平均を使う4組の結果は変わりません。組の作り方は結果を見る前に決めます。理由のある組でも、同じ店の差どうしが似る問題は残ります。</li>
+  <li><b>対処の例は2つあります。</b>店ごとに平均して<b>1店1組</b>にするか、店によって変化の大きさが違うことを考えた分析（混合モデルなど）を使います。店が4つほどだと混合モデルの推定も安定しないので、この例のように週の数がそろっているなら、まず1店1組を考えます。どちらも、店どうしは独立だという前提です。近くの店がそろって同じ販促をした、などのときは別の工夫が要ります。</li>
+  <li><b>1店1組にすると、本当に差があっても見つけにくくなります。</b>独立した店が4つしかないためです。同じ店の差が似ているときは、測る回数の合計が同じなら、少ない店を何週も測るより、多くの店を測る方が差を見つけやすくなります（<a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>）。有意でなかったことを「差がない」と書かないようにします。</li>
+</ul>
+<div class="fig">
+  <p style="margin:0 0 4px"><b>本当は差がないのに、有意（5%）になる割合</b></p>
+  <div class="slider"><label for="p4">同じ店の差どうしの似かた（相関）：<b id="p4v"></b></label><br><input type="range" id="p4" min="0" max="0.9" step="0.1" value="0.5"></div>
+  <div class="readout"><span>12組として検定：<b id="p4a"></b></span><span>1店1組（4組）で検定：<b id="p4b"></b></span></div>
+  <div class="explain" id="p4e" aria-live="polite"></div>
+</div>
+<p class="note">4店×3週で、表示を変えても平均が変わらない仮のデータを2万回作って数えています。1週ごとの差は正規分布に従い、同じ店の3つの差がどれも同じ強さで似ていて、店どうしは独立だとしています。似かたの強さは級内相関（ICC）と呼ばれる数で、<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>のページで説明しています。ただし、まとまりが4つほどしかないと、その方法の p値や信頼区間も信頼しにくくなります。</p>
+<p>そこで、対応のある t検定の報告では、<b>何と何を1組にしたか、組の数、t値、自由度、片側か両側か</b>を必ず書きます。自由度は「組の数 − 1」なので、読者は組の作り方が説明と合っているかを確かめられます。</p>
+<div class="ng">4店の前後の売上を対応のある t検定で比べたところ、有意だった（p = <span id="ng3"></span>）。</div>
+<div class="ok">店ごとに前の3週間と後の3週間の平均を求め、同じ店の前後を1組とした（4組）。対応のある t検定（両側）の結果、売上は平均で<span id="ok3"></span>。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>t.test(a, b, var.equal = TRUE)      # 対応のない t検定（分散が等しいとする）
+t.test(a, b)                        # ウェルチの t検定（R ではこれが既定）
+t.test(後, 前, paired = TRUE)        # 対応のある t検定（同じ人の順に並べておく）</code></pre>
+<h3>Python（scipy）</h3>
+<pre><code>from scipy import stats
+print(stats.ttest_ind(a, b, equal_var=True))    # 対応のない t検定
+print(stats.ttest_ind(a, b, equal_var=False))   # ウェルチの t検定（Python では指定が必要）
+print(stats.ttest_rel(after, before))           # 対応のある t検定</code></pre>
+<p class="note"><code>a</code>、<code>b</code> は2グループのデータ、<code>後</code>・<code>前</code>（<code>after</code>・<code>before</code>）は同じ人の順に並べた2回分のデータです。scipy の <code>ttest_ind</code> は、何も指定しないと分散が等しいとする t検定になり、R と既定が逆です。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<details>
+  <summary>同じ店を何週も測ったとき、週ごとに組を作れば、組の数を増やせますか？</summary>
+  <p>計算はできますが、同じ店の差どうしが似ていると、有意になりやすくなりすぎます。店どうしが独立なら、店ごとに平均して1店1組にするのが分かりやすい対処です。5節の<a href="#pairs">組の作り方</a>で、4組と12組の結果を比べられます。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../自由度/index.html">自由度</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../分散分析/index.html">分散分析</a>
+  <a href="../Mann-Whitney検定/index.html">Mann-Whitney検定</a>
+  <a href="../Wilcoxon符号順位検定/index.html">Wilcoxon符号順位検定</a>
+  <a href="../置換検定/index.html">置換検定</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：対応のある t検定の組の作り方の注意を5節に足した。4店の仮のデータで4組と12組の結果を比べる図と、同じ店の差が似ているときに誤って有意になる割合の図を入れた。</li>
+  <li>2026-12-15：作成。個人差の大きさを変えて対応のある t検定と対応のない t検定を比べる図と、ばらつきと人数が違うときに普通の t検定とウェルチの t検定で誤りの割合を比べる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                                                        // 正則化不完全ベータ関数
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function gammq(a, x) {                                                           // 正則化不完全ガンマ関数（上側）
+    if (x <= 0) return 1;
+    var lpre = -x + a * Math.log(x) - lgamma(a), FPMIN = 1e-300;
+    if (x < a + 1) {
+      var ap = a, sum = 1 / a, del = sum;
+      for (var n = 0; n < 1000; n++) { ap += 1; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; }
+      return 1 - sum * Math.exp(lpre);
+    }
+    var b = x + 1 - a, c = 1 / FPMIN, d = 1 / b, h = d;
+    for (var i = 1; i < 1000; i++) {
+      var an = -i * (i - a); b += 2;
+      d = an * d + b; if (Math.abs(d) < FPMIN) d = FPMIN;
+      c = b + an / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var dl = d * c; h *= dl; if (Math.abs(dl - 1) < 1e-15) break;
+    }
+    return Math.exp(lpre) * h;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pChi(x, k) { return gammq(k / 2, x / 2); }                              // カイ二乗分布の上側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function pnorm(x) { return 0.5 * erfc(-x / Math.SQRT2); }                        // 正規分布の下側確率
+  function crit(pfun, alpha, hi) {                                                 // 上側確率が alpha になる境目（二分法）
+    var lo = 0; hi = hi || 1000;
+    for (var e = 0; e < 20 && pfun(hi) > alpha; e++) { lo = hi; hi *= 2; }        // 上限が足りなければ広げる
+    for (var k = 0; k < 100; k++) { var mid = (lo + hi) / 2; if (pfun(mid) > alpha) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function tCrit(df, alpha) { alpha = alpha || 0.05; return crit(function (t) { return pT2(t, df); }, alpha, 1000); }   // 両側の境目
+  function zCrit(alpha) { alpha = alpha || 0.05; return crit(pZ2, alpha, 40); }
+  function chiCrit(k, alpha) { alpha = alpha || 0.05; return crit(function (x) { return pChi(x, k); }, alpha, 1000); }
+  function fCrit(d1, d2, alpha) { alpha = alpha || 0.05; return crit(function (f) { return pF(f, d1, d2); }, alpha, 1000); }
+  function dnorm(x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
+  function dt(x, df) { return Math.exp(lgamma((df + 1) / 2) - lgamma(df / 2) - 0.5 * Math.log(df * Math.PI) - (df + 1) / 2 * Math.log(1 + x * x / df)); }
+  function dchi(x, k) { if (x <= 0) return x < 0 ? 0 : (k === 2 ? 0.5 : k < 2 ? Infinity : 0); return Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lgamma(k / 2)); }
+  function df_(x, d1, d2) {
+    if (x <= 0) return x < 0 ? 0 : (d1 === 2 ? 1 : d1 < 2 ? Infinity : 0);
+    return Math.exp(0.5 * (d1 * Math.log(d1 * x) + d2 * Math.log(d2) - (d1 + d2) * Math.log(d1 * x + d2)) - Math.log(x)
+      - (lgamma(d1 / 2) + lgamma(d2 / 2) - lgamma((d1 + d2) / 2)));
+  }
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var d = 3; while (d < 6 && Number(p.toFixed(d)) === 0.05) d++; return p.toFixed(d); }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0 && d < 2) d = 2; var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function vari(a) { var m = mean(a); return a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1); }
+  window.__stat = { pT2: pT2, pChi: pChi, pF: pF, pZ2: pZ2, pnorm: pnorm, tCrit: tCrit, zCrit: zCrit, chiCrit: chiCrit, fCrit: fCrit, dt: dt, dchi: dchi, df_: df_, ibeta: ibeta, gammq: gammq };
+
+  // ---- SVG の小道具 ----
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+  function student(a, b) {
+    var n1 = a.length, n2 = b.length, df = n1 + n2 - 2, sp2 = ((n1 - 1) * vari(a) + (n2 - 1) * vari(b)) / df;
+    var t = (mean(b) - mean(a)) / Math.sqrt(sp2 * (1 / n1 + 1 / n2));
+    return { t: t, df: df, p: pT2(t, df) };
+  }
+  function welch(a, b) {
+    var v1 = vari(a) / a.length, v2 = vari(b) / b.length, t = (mean(b) - mean(a)) / Math.sqrt(v1 + v2);
+    var df = (v1 + v2) * (v1 + v2) / (v1 * v1 / (a.length - 1) + v2 * v2 / (b.length - 1));
+    return { t: t, df: df, p: pT2(t, df) };
+  }
+  window.__ttest = { student: student, welch: welch };
+
+  // ---- 図1：対応のあるデータ ----
+  var N1 = 12, IND = [0, 5, 10, 15, 20], EFF = 3, NOISE = 3, ind = 10, seed1 = 7, Z = [];
+  function gen1() {
+    var r = rng(seed1 * 977 + 1); Z = [];
+    for (var i = 0; i < N1; i++) Z.push({ z: randn(r), e1: randn(r), e2: randn(r) });
+  }
+  function draw1() {
+    $("indVal").textContent = ind + " 点";
+    var pre = Z.map(function (o) { return 60 + ind * o.z + NOISE * o.e1; });
+    var post = Z.map(function (o) { return 60 + EFF + ind * o.z + NOISE * o.e2; });
+    var dif = post.map(function (v, i) { return v - pre[i]; });
+    var u = student(pre, post);
+    var md = mean(dif), sd = Math.sqrt(vari(dif)), tp = md / (sd / Math.sqrt(N1)), pp = pT2(tp, N1 - 1);
+    var svg = $("pair"); clear(svg);
+    var L = 60, R = 620, T = 12, B = 260, lo = 0, hi = 120;
+    var all = pre.concat(post); lo = Math.min(lo, Math.floor(Math.min.apply(null, all) / 10) * 10); hi = Math.max(hi, Math.ceil(Math.max.apply(null, all) / 10) * 10);
+    var sy = function (v) { return B - (v - lo) / (hi - lo) * (B - T); }, xa = 220, xb = 460;
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = lo; v <= hi; v += 20) {
+      el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = num(v, 0);
+    }
+    el(svg, "text", { x: 16, y: (T + B) / 2, "font-size": "13", fill: "#1f2328", transform: "rotate(-90 16 " + (T + B) / 2 + ")", "text-anchor": "middle" }).textContent = "テストの点";
+    el(svg, "text", { x: xa, y: B + 24, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "授業の前";
+    el(svg, "text", { x: xb, y: B + 24, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "授業の後";
+    pre.forEach(function (p0, i) {
+      var col = post[i] >= p0 ? "#0072B2" : "#E69F00";
+      el(svg, "line", { x1: xa, x2: xb, y1: sy(p0), y2: sy(post[i]), stroke: col, "stroke-width": 1.6, "stroke-opacity": 0.8, "stroke-dasharray": post[i] >= p0 ? "" : "5 3" });
+      el(svg, "circle", { cx: xa, cy: sy(p0), r: 4.5, fill: col });
+      el(svg, "circle", { cx: xb, cy: sy(post[i]), r: 4.5, fill: col });
+    });
+    [[xa, mean(pre)], [xb, mean(post)]].forEach(function (q) {
+      el(svg, "line", { x1: q[0] - 40, x2: q[0] + 40, y1: sy(q[1]), y2: sy(q[1]), stroke: "#1f2328", "stroke-width": 3 });
+      el(svg, "text", { x: q[0] + (q[0] === xa ? -46 : 46), y: sy(q[1]) + 4, "text-anchor": q[0] === xa ? "end" : "start", "font-size": "12", fill: "#1f2328" }).textContent = "平均 " + q[1].toFixed(1);
+    });
+    $("uT").textContent = num(u.t, 2); $("uDf").textContent = u.df; $("uP").textContent = fmtP(u.p);
+    $("pT").textContent = num(tp, 2); $("pDf").textContent = N1 - 1; $("pP").textContent = fmtP(pp);
+    $("pD").textContent = sgn(md, 1) + " 点"; $("pSd").textContent = sd.toFixed(1) + " 点";
+    var msg = "対応のない t検定の p値は " + fmtP(u.p) + "、対応のある t検定の p値は " + fmtP(pp) + " です。";
+    if (ind === 0) msg += "個人差が0なので、対応を無視しても個人差による不利はありません。それでも2つの検定の p値は、標本によって違うことがあります。つまみで個人差を大きくしてみてください。";
+    else msg += "個人差が " + ind + "点のとき、各グループの点の標準偏差は約" + Math.sqrt(ind * ind + NOISE * NOISE).toFixed(0) +
+      "点です。個人差が大きいほど、対応を無視した t検定では本当の3点の差がこのばらつきに埋もれ、差を見つけにくくなる傾向があります。対応のある t検定は一人ひとりの差だけを見るので、個人差の大きさを変えても結果が変わりません。";
+    $("exp1").textContent = msg;
+  }
+  $("ind").addEventListener("input", function (e) { ind = IND[Number(e.target.value)]; draw1(); });
+  $("redraw1").addEventListener("click", function () { seed1++; gen1(); draw1(); });
+  gen1(); draw1();
+
+  // ---- 図2：普通の t検定とウェルチの t検定 ----
+  var NA = 40, SA = 50, NBS = [10, 20, 40], SBS = [25, 50, 100], nb = 10, sb = 100, r2 = rng(31337), MUW = 1100;
+  function sample2(r) {
+    var a = [], b = [];
+    for (var i = 0; i < NA; i++) a.push(MUW + SA * randn(r));
+    for (var j = 0; j < nb; j++) b.push(MUW + sb * randn(r));
+    return { a: a, b: b };
+  }
+  function drawEx(s) {
+    var svg = $("wel"); clear(svg);
+    var L = 70, R = 620, lo = 800, hi = 1400, sx = function (v) { return L + (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (R - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = lo; v <= hi; v += 100) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: 8, y2: 112, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: 128, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "text", { x: (L + R) / 2, y: 146, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = "時給（円）。1回分の例";
+    var r = rng(5);
+    [[s.a, 35, "#0072B2", "お店A"], [s.b, 85, "#E69F00", "お店B"]].forEach(function (q) {
+      el(svg, "text", { x: 6, y: q[1] + 4, "font-size": "13", fill: "#1f2328" }).textContent = q[3];
+      q[0].forEach(function (v) { el(svg, "circle", { cx: sx(v), cy: q[1] + (r() - 0.5) * 30, r: 4, fill: q[2], "fill-opacity": 0.7 }); });
+      var m = mean(q[0]);
+      el(svg, "line", { x1: sx(m), x2: sx(m), y1: q[1] - 20, y2: q[1] + 20, stroke: "#1f2328", "stroke-width": 3 });
+    });
+  }
+  function reset2() {
+    $("nbVal").textContent = nb + " 人"; $("sbVal").textContent = sb + " 円";
+    $("rStu").textContent = "—"; $("rWel").textContent = "—";
+    $("exp2").textContent = "ボタンを押すと、結果がここに出ます。";
+    drawEx(sample2(rng(nb * 1000 + sb)));
+  }
+  function sim2() {
+    var cs = 0, cw = 0, R = 1000;
+    for (var k = 0; k < R; k++) {
+      var s = sample2(r2);
+      if (student(s.a, s.b).p < 0.05) cs++;
+      if (welch(s.a, s.b).p < 0.05) cw++;
+    }
+    $("rStu").textContent = (cs / R * 100).toFixed(1) + "%（" + cs + "回）";
+    $("rWel").textContent = (cw / R * 100).toFixed(1) + "%（" + cw + "回）";
+    var msg = "差がないのに有意になった割合は、普通の t検定で " + (cs / R * 100).toFixed(1) + "%、ウェルチの t検定で " + (cw / R * 100).toFixed(1) + "% でした。";
+    if (sb > SA && nb < NA) msg += "人数の少ないお店Bのばらつきが大きいので、普通の t検定は5%を大きく超えて有意になりすぎます。";
+    else if (sb < SA && nb < NA) msg += "人数の少ないお店Bのばらつきが小さいと、普通の t検定は逆に有意になりにくく（5%より少なく）なり、本当の差も見逃しやすくなります。";
+    else msg += "人数かばらつきがそろっていると、2つの検定はどちらも5%前後になります。";
+    msg += "1,000回の結果なので、本当の割合が5%でも、表示はおよそ3.6〜6.4%の範囲でぶれます。";
+    $("exp2").textContent = msg;
+  }
+  $("nb").addEventListener("input", function (e) { nb = NBS[Number(e.target.value)]; reset2(); });
+  $("sb").addEventListener("input", function (e) { sb = SBS[Number(e.target.value)]; reset2(); });
+  $("sim2").addEventListener("click", sim2);
+  reset2();
+
+  // ---- 図3：組の作り方（4組と12組） ----
+  var SH = ["A店", "B店", "C店", "D店"], PRE = [[50, 53, 51], [42, 40, 43], [61, 58, 60], [35, 37, 34]], POST = [[55, 60, 54], [43, 40, 46], [65, 61, 66], [35, 35, 35]], rot = 0;
+  function paired(d) { var n = d.length, m = mean(d), se = Math.sqrt(vari(d) / n), t = m / se; return { n: n, m: m, se: se, t: t, df: n - 1, p: pT2(t, n - 1) }; }
+  function pairDiff(k) { return PRE.map(function (x, i) { return x.map(function (v, j) { return POST[i][(j + k) % 3] - v; }); }); }
+  function cells(tb, a) { var tr = document.createElement("tr"); a.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr); }
+  function flat(D) { return D.reduce(function (s, x) { return s.concat(x); }, []); }
+  function draw3() {
+    var D = pairDiff(rot), w = paired(flat(D)), s = paired(D.map(mean)), t = $("p3t"), r = $("p3r"); clear(t); clear(r);
+    $("p3h").textContent = "後の" + [0, 1, 2].map(function (j) { return (j + rot) % 3 + 1; }).join("・") + "週目";
+    D.forEach(function (d, i) { cells(t, [SH[i], PRE[i].join("、"), [0, 1, 2].map(function (j) { return POST[i][(j + rot) % 3]; }).join("、"), d.map(function (v) { return v === 0 ? "0" : sgn(v, 0); }).join("、"), sgn(mean(d), 1)]); });
+    cells(r, ["店ごとの平均どうし", s.n + "組", sgn(s.m, 2), num(s.t, 2), s.df, fmtP(s.p)]);
+    $("ng3").textContent = fmtP(w.p);
+    cells(r, ["週ごとの値どうし", w.n + "組", sgn(w.m, 2), num(w.t, 2), w.df, fmtP(w.p)]);
+    $("p3e").textContent = "平均の差はどちらも " + sgn(s.m, 2) + "万円で同じですが、p値は4組で " + fmtP(s.p) + "、12組で " + fmtP(w.p) + " です。5%水準では、4組なら" + (s.p < 0.05 ? "有意" : "有意でなく") + "、12組なら" + (w.p < 0.05 ? "有意" : "有意でない") + "という、" + ((s.p < 0.05) === (w.p < 0.05) ? "同じ" : "違う") + "判定になります。" +
+      (rot ? "表の後の週は、前の1週目に" + (rot + 1) + "週目を合わせるように、" + rot + "週ずらして組み合わせています。" : "いまは、前の1週目と後の1週目、のように同じ番号の週を組にしています。");
+  }
+  $("p3rot").addEventListener("click", function () { rot = (rot + 1) % 3; draw3(); });
+  draw3();
+  (function () {
+    var s = paired(pairDiff(0).map(mean)), h = tCrit(3) * s.se;
+    $("ok3").textContent = num(s.m, 2) + "万円増えたが、5%水準では有意でなかった（95%信頼区間 " + num(s.m - h, 2) + "〜" + num(s.m + h, 2) + "万円、t(" + s.df + ") = " + num(s.t, 2) + "、p = " + fmtP(s.p) + "）";
+  })();
+  function falseRate(icc, R) {                           // 差がないときに有意になる割合
+    var r = rng(2468), c11 = tCrit(11), c3 = tCrit(3), a = 0, b = 0, su = Math.sqrt(icc), se = Math.sqrt(1 - icc);
+    for (var k = 0; k < R; k++) {
+      var all = [], ms = [];
+      for (var i = 0; i < 4; i++) { var u = su * randn(r), x = [u + se * randn(r), u + se * randn(r), u + se * randn(r)]; all.push(x[0], x[1], x[2]); ms.push((x[0] + x[1] + x[2]) / 3); }
+      if (Math.abs(mean(all)) / Math.sqrt(vari(all) / 12) > c11) a++;
+      if (Math.abs(mean(ms)) / Math.sqrt(vari(ms) / 4) > c3) b++;
+    }
+    return [a / R, b / R];
+  }
+  function draw4() {
+    var icc = Number($("p4").value), q = falseRate(icc, 20000);
+    $("p4v").textContent = icc.toFixed(1); $("p4a").textContent = (q[0] * 100).toFixed(1) + "%"; $("p4b").textContent = (q[1] * 100).toFixed(1) + "%";
+    $("p4e").textContent = icc < 0.05 ? "同じ店の差がまったく似ていなければ、12組として検定しても、誤って有意になる割合は5%前後です。この場合は12組の方が差を見つけやすくなりますが、似ていないと言える根拠が要ります。" :
+      "本来は5%のはずが、12組として検定すると " + (q[0] * 100).toFixed(1) + "% になります。1店1組なら5%前後のままです。";
+  }
+  $("p4").addEventListener("input", draw4); draw4();
+  window.__pairs = { paired: paired, pairDiff: pairDiff, falseRate: falseRate, PRE: PRE, POST: POST };
+})();
+</script>
+</body>
+</html>

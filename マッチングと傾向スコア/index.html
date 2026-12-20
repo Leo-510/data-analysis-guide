@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マッチングと傾向スコア：似た相手を見つけて比べる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、マッチングと傾向スコアを説明する解説ページです。太陽光パネルの有無という仮の例で、似た世帯を組にする図、標準化平均差によるバランスの確認、傾向スコアの重なり、調べていない要因があるとずれが残ることを確かめられます。逆確率の重み付け、分析の手順、重回帰との違い、論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 因果推論・研究設計</nav>
+<h1>マッチングと傾向スコア：似た相手を見つけて比べる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け、やや発展）。傾向スコア、バランスの確認、逆確率の重み付け</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>太陽光パネルのある世帯とない世帯を比べても、所得や家の広さが違うので、パネルの効果は分かりません。<b>マッチング</b>は、パネルのある世帯1つ1つに、<b>所得や広さの似た、パネルのない世帯</b>を見つけて、その組どうしを比べる方法です。</p>
+  <p>そろえたい特徴がたくさんあると、全部が似た相手は見つかりません。そこで、特徴を<b>「パネルを付ける確率」という1つの数</b>にまとめます。これが<b>傾向スコア</b>です。</p>
+  <p>そろえられるのは、<b>調べてある特徴だけ</b>です。調べていない要因の影響は、重回帰と同じように残ります。結果の差を<b>効果</b>と読めるのは、処置と結果の両方に関わる要因をそろえられていて、どの特徴の世帯にも比べる相手がいるときです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：似た世帯を見つける</h2>
+<p>500世帯の<b>作った仮のデータ</b>です。所得が高く、家の広い世帯ほど、パネルを付けています。電力会社から買う電気の量への本当の効果は、月 <b>−80 kWh</b> にしてあります。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-md="0">マッチングの前</button><button type="button" data-md="1">マッチングの後</button></div>
+  <div class="steps"><label><input type="checkbox" id="hid"> 調べていない「節電意識」も、パネルと使用量の両方に影響するデータにする</label></div>
+  <svg id="f1" viewBox="0 0 460 290" role="img" aria-label="所得と床面積の散布図。マッチングで選ばれた世帯を線でつなぐ"></svg>
+  <div class="legend"><span style="--c:#D55E00">パネルあり</span><span style="--c:#0072B2">パネルなし</span><span style="--c:#c5ccd3">比較に使わない世帯</span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<h3>そろったかどうかを確かめる</h3>
+<p>マッチングの後は、<b>必ず、特徴がそろったか</b>（バランス）を確かめます。下は、2つのグループの平均の差を、マッチング前のパネルあり世帯の標準偏差で割った値（<b>標準化平均差</b>）です。</p>
+<div class="fig">
+  <svg id="f2" viewBox="0 0 460 190" role="img" aria-label="特徴ごとの標準化平均差。マッチングの前と後"></svg>
+  <div class="legend"><span style="--c:#8c959f">前</span><span style="--c:#009E73">後</span><span style="--c:#1f2328">点線：±0.1（よく使われる目安）</span></div>
+  <div class="tablewrap"><table class="num tight">
+    <thead><tr><th>比べ方</th><th>差・推定値（kWh）</th><th>使った世帯</th></tr></thead>
+    <tbody id="t2"></tbody>
+  </table></div>
+  <p class="note">± は95%信頼区間の幅の目安です（組を固定して計算した、近似の値）。</p>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<p>そろったかどうかを<b>検定の p値で判断しない</b>でください。世帯の数が減るだけでも、有意でなくなるからです。差の大きさで見ます。±0.1に入っていても、調べていない要因までそろったことにはなりません。</p>
+</section>
+
+<section>
+<h2>3. 考え方：傾向スコア</h2>
+<p><b>傾向スコア</b>は、調べてある特徴から計算した、「パネルを付ける確率」です。ふつう、<a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>で求めます。</p>
+<div class="eq">傾向スコア = P( パネルを付ける | 所得、床面積、世帯人数、… )</div>
+<p>理論上は、<b>本当の</b>傾向スコアが同じ世帯を集めると、その中では、パネルの有無と、計算に入れた特徴（所得や床面積など）の関係がなくなります。だから、1つの数をそろえることで、たくさんの特徴をまとめてそろえることを目指せます。ただし、実際に使うのは<b>推定した</b>傾向スコアなので、そろったかどうかは、2節のように毎回確かめます。</p>
+<ul>
+  <li><b>傾向スコアのモデルは、当てはまりの良さを競うものではありません。</b>目的は「そろうこと」です。<a href="../AUCとROC/index.html">AUC</a> が高いほどよいわけではなく、とても高いときは、2つのグループの重なりが少ないおそれがあるので、下のような図で確かめます。</li>
+  <li><b>入れるのは、パネルを付ける前に決まっていた特徴です。</b>パネルを付けた後に変わるもの（電気代の支払額、節電の習慣）を入れると、効果の一部を消してしまいます。</li>
+  <li><b>結果（使用量）は、傾向スコアの計算に使いません。</b></li>
+</ul>
+<h3>比べられる範囲（共通のサポート）</h3>
+<div class="fig">
+  <svg id="f3" viewBox="0 0 460 230" role="img" aria-label="パネルの有無ごとの、傾向スコアの分布"></svg>
+  <div class="explain" id="e3"></div>
+</div>
+<p>2つのグループの傾向スコアが重ならない所では、似た相手がいないので、比べられません。重なりがほとんどないなら、その問いにはこのデータでは答えられない、ということです。</p>
+</section>
+
+<section>
+<h2>4. 傾向スコアの使い方</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>使い方</th><th>どうするか</th><th>特徴</th></tr></thead>
+  <tbody>
+    <tr><td>マッチング</td><td>傾向スコアの近い相手と組にする</td><td>分かりやすい。相手のいない人が抜けるので、<b>だれについての効果か</b>が変わる</td></tr>
+    <tr><td>逆確率の重み付け<br>（IPW）</td><td>「付けにくいのに付けた世帯」などを重く数え、2つのグループの特徴をそろえる</td><td>重なりが十分なら、全員を使える。傾向スコアが0や1に近い世帯に、極端な重みが付くことがある</td></tr>
+    <tr><td>層別</td><td>傾向スコアで5つくらいの層に分け、層の中で比べて平均する</td><td>簡単。層の中に違いが残ることがある</td></tr>
+    <tr><td>回帰と組み合わせる</td><td>マッチングや重み付けをしたうえで、特徴も入れて回帰する</td><td>残った小さな違いも調整できることが多い。実際の研究でよく使われる</td></tr>
+  </tbody>
+</table>
+</div>
+<details>
+  <summary>もう少し詳しく：重みの式と、だれについての効果か</summary>
+  <p>傾向スコアを <i>e</i> とすると、<b>全員についての平均の効果</b>（ATE）を求める重みは、パネルありが 1 ÷ <i>e</i>、なしが 1 ÷ (1 − <i>e</i>) です。<b>パネルを付けた世帯についての平均の効果</b>（ATT）なら、ありが 1、なしが <i>e</i> ÷ (1 − <i>e</i>) です。</p>
+  <p>パネルのある世帯ごとに相手を探すマッチングは、ATT を求める方法です。相手が見つからずに一部の世帯を除くと、「相手が見つかった、パネルのある世帯」の効果になります。</p>
+</details>
+</section>
+
+<section>
+<h2>5. 分析の手順</h2>
+<ol>
+  <li><b>何の効果を、だれについて知りたいかを書く。</b></li>
+  <li><b>そろえる特徴を、理由と一緒に選ぶ。</b>処置を受けるかどうかと、結果の<b>両方に関わる</b>、処置の前の特徴です（<a href="../交絡/index.html">交絡</a>）。</li>
+  <li><b>傾向スコアを計算し、2つのグループの重なりを図で見る。</b></li>
+  <li><b>マッチングか重み付けをする。</b>近さの限度（キャリパー）は、傾向スコアの対数オッズの標準偏差の0.2倍がよく使われます。</li>
+  <li><b>そろったかを確かめる。</b>そろっていなければ、<b>結果を見る前に</b>、2乗の項を足すなどして傾向スコアのモデルを直し、3に戻ります。</li>
+  <li><b>結果を比べる。</b></li>
+  <li><b>調べていない要因が、どれくらい強ければ結論が変わるかを考える</b>（<a href="../頑健性の確認/index.html">感度分析</a>）。</li>
+</ol>
+</section>
+
+<section>
+<h2>6. 重回帰と、何が違うのか</h2>
+<p>どちらも「調べた要因をそろえる」方法で、<b>調べていない要因に弱い</b>のは同じです。2節の図で「節電意識」のチェックを入れると、マッチングでも重回帰でも、効果がずれたままになります。「傾向スコアを使ったので、因果効果が分かった」とは言えません。</p>
+<ul>
+  <li><b>マッチングのよい点</b>：比べられる相手がいるかどうかが、はっきり見えます。重回帰は、相手のいない範囲でも、直線を延ばして答えを出してしまいます。また、結果を見る前に、比べ方を決められます。</li>
+  <li><b>重回帰のよい点</b>：全部のデータを使え、簡単です。式の形が合っていれば、マッチングより幅が狭くなることがあります。</li>
+  <li>2つの結果を並べて、同じ結論になるかを見るのがよい使い方です。ただし、効果が世帯によって違うときは、「だれについての効果か」の違いで、値がずれることもあります。</li>
+</ul>
+</section>
+
+<section>
+<h2>7. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>調べた特徴の一覧と、調べられなかった要因を書く。</b></li>
+  <li><b>方法の細かい決まりを書く。</b>1対1か1対多か、同じ相手を何度も使うか、キャリパーの大きさ、除いた人数。</li>
+  <li><b>バランスの表か図を載せる。</b></li>
+  <li><b>決まりを変えても、結論が同じかを確かめる。</b></li>
+  <li>傾向スコアだけで組を作るより、所得や床面積などの特徴そのものの近さで組を作る方が、よくそろう場合もあります。目的は傾向スコアを使うことではなく、そろえることです。</li>
+</ul>
+<div class="ng">傾向スコアマッチングを用いて交絡を除去したため、得られた差は太陽光パネルの因果効果である。</div>
+<div class="ok"><span id="ok1"></span>ただし、節電への関心など、調べていない要因の影響は残っている可能性がある。</div>
+<p class="note">例の数値は、2節の図（節電意識のチェックなし）から計算しています。</p>
+</section>
+
+<section>
+<h2>8. 分析ソフトでの書き方</h2>
+<p><code>use</code> は使用量、<code>x</code> はパネル（1・0）、<code>inc</code>・<code>area</code>・<code>size</code> は所得・床面積・世帯人数です。</p>
+<h3>R（MatchIt、WeightIt、cobalt）</h3>
+<pre><code>library(MatchIt); library(cobalt); library(sandwich); library(lmtest)
+m &lt;- matchit(x ~ inc + area + size, data = d, method = "nearest",
+             distance = "glm", link = "linear.logit", caliper = 0.2)  # 1対1、相手は1回だけ
+summary(m)                                  # 残った人数と、標準化平均差
+love.plot(m, abs = TRUE, thresholds = 0.1)  # バランスの図
+
+md &lt;- match.data(m)
+fit &lt;- lm(use ~ x + inc + area + size, data = md, weights = weights)
+coeftest(fit, vcov = vcovCL, cluster = ~subclass)["x", ]   # 組を単位にした標準誤差
+
+library(WeightIt)                           # 逆確率の重み付け（パネルのある世帯の効果）
+w &lt;- weightit(x ~ inc + area + size, data = d, method = "glm", estimand = "ATT")
+summary(lm_weightit(use ~ x, data = d, weightit = w))</code></pre>
+<h3>Python（statsmodels、numpy）</h3>
+<pre><code>import numpy as np, pandas as pd
+import statsmodels.formula.api as smf
+
+d = d.reset_index(drop=True)
+ps = smf.logit("x ~ inc + area + size", data=d).fit(disp=0).predict(d)
+d["lp"] = np.log(ps / (1 - ps))                       # 傾向スコアの対数オッズ
+cal = 0.2 * d["lp"].std()                             # キャリパー
+
+pairs, free = [], d.index[d["x"] == 0].tolist()
+for i in d[d["x"] == 1].sort_values("lp", ascending=False).index:    # 1対1、相手は1回だけ
+    if not free: break
+    j = min(free, key=lambda k: abs(d.at[k, "lp"] - d.at[i, "lp"]))
+    if abs(d.at[j, "lp"] - d.at[i, "lp"]) &lt;= cal:
+        pairs.append((i, j)); free.remove(j)
+
+t, c = d.loc[[p[0] for p in pairs]], d.loc[[p[1] for p in pairs]]
+diff = t["use"].to_numpy() - c["use"].to_numpy()
+print(len(pairs), diff.mean(), diff.std(ddof=1) / np.sqrt(len(diff)))   # 組の数、効果、標準誤差の目安
+
+for v in ["inc", "area", "size"]:                     # 標準化平均差（分母は、前のパネルありの標準偏差）
+    s = d.loc[d["x"] == 1, v].std()
+    print(v, (d.loc[d.x == 1, v].mean() - d.loc[d.x == 0, v].mean()) / s, (t[v].mean() - c[v].mean()) / s)
+
+w = np.where(d["x"] == 1, 1, ps / (1 - ps))           # 逆確率の重み（ATT）
+print(smf.wls("use ~ x", data=d, weights=w).fit(cov_type="HC1").params["x"])</code></pre>
+<p class="note">R の例は、マッチングの後に特徴も入れて回帰しています。Python の例と2節の図は、組ごとの差の平均なので、値は少し違います。欠損値のある行は、先に扱いを決めておきます。</p>
+<p class="note">傾向スコアを推定したことによるぶれまで標準誤差に入れるには、工夫が要ります。重み付けなら、傾向スコアの計算から毎回やり直す<a href="../ブートストラップ/index.html">ブートストラップ</a>がよく使われます。</p>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>R の <code>matchit</code> は、何も指定しないと、1対1、同じ相手は1回だけ、そして<b>キャリパーなし</b>です。相手がどれだけ似ていなくても組になるので、<code>caliper</code> を指定し、バランスを確かめます。初期設定では、処置を受けた人を基準に相手を探します（ATT）。ただし、相手が見つからずに外れた人がいれば、<b>相手の見つかった人についての効果</b>になります。</p>
+<div class="ok">1対1、<b>復元なし</b>（同じ相手は1回だけ）、<b>キャリパー</b>は対数オッズの標準偏差の0.2倍とした。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>9. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../操作変数法/index.html">操作変数法</a>
+  <a href="../差の差法/index.html">差の差法</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認</a>
+  <a href="../妥当性と標本の偏り/index.html">妥当性と標本の偏り</a>
+</p>
+<ul class="note">
+  <li>Rosenbaum, P. R., &amp; Rubin, D. B. (1983). The central role of the propensity score in observational studies for causal effects. <i>Biometrika</i>, 70(1), 41–55.</li>
+  <li>Stuart, E. A. (2010). Matching methods for causal inference: A review and a look forward. <i>Statistical Science</i>, 25(1), 1–21.</li>
+  <li>Austin, P. C. (2011). An introduction to propensity score methods for reducing the effects of confounding in observational studies. <i>Multivariate Behavioral Research</i>, 46(3), 399–424.</li>
+  <li>King, G., &amp; Nielsen, R. (2019). Why propensity scores should not be used for matching. <i>Political Analysis</i>, 27(4), 435–454.（傾向スコアだけで組を作ることへの批判）</li>
+</ul>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-20：作成。似た世帯を組にする図、バランスの図、傾向スコアの重なりの図、使い方の表を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function mean(a) { return sum(a) / a.length; }
+  function sdv(a) { var m = mean(a); return Math.sqrt(sum(a.map(function (v) { return (v - m) * (v - m); })) / (a.length - 1)); }
+  function logit(X, y) { var b = X[0].map(function () { return 0; }); for (var it = 0; it < 50; it++) { var g = b.map(function () { return 0; }), H = b.map(function () { return b.map(function () { return 0; }); }); X.forEach(function (x, i) { var p = ex(dot(x, b)), w = p * (1 - p); for (var a = 0; a < b.length; a++) { g[a] += (y[i] - p) * x[a]; for (var c = 0; c < b.length; c++) H[a][c] += w * x[a] * x[c]; } }); var d = mv(inv(H), g); b = b.map(function (v, j) { return v + d[j]; }); if (Math.max.apply(null, d.map(Math.abs)) < 1e-11) break; } return b; }
+  function ols(X, y, w) { var k = X[0].length, A = [], g = [], i, j; for (i = 0; i < k; i++) { A.push([]); g.push(0); for (j = 0; j < k; j++) A[i].push(0); } X.forEach(function (x, r) { var q = w ? w[r] : 1; for (i = 0; i < k; i++) { g[i] += q * x[i] * y[r]; for (j = 0; j < k; j++) A[i][j] += q * x[i] * x[j]; } }); return mv(inv(A), g); }
+  var V = ["inc", "area", "size"], VN = ["所得", "床面積", "世帯人数"];
+  function gen(seed, hid) {                              // 本当の効果は −80。hid：見えない節電意識も両方に影響する
+    var r = rng(seed), D = []; for (var i = 0; i < 500; i++) { var inc = Math.max(1.8, 5.6 + 1.9 * randn(r)), ar = Math.max(25, 78 + 7 * (inc - 5.6) + 18 * randn(r)), sz = Math.max(1, Math.min(6, Math.round(2.7 + 0.012 * (ar - 78) + 1.1 * randn(r)))), u = randn(r), x = r() < ex(-1.55 + 0.42 * (inc - 5.6) + 0.028 * (ar - 78) + 0.12 * (sz - 2.7) + (hid ? 0.9 * u : 0)) ? 1 : 0; D.push({ inc: Math.round(inc * 100) / 100, area: Math.round(ar * 10) / 10, size: sz, x: x, u: u, use: Math.round(60 + 14 * inc + 1.5 * ar + 38 * sz - 80 * x - (hid ? 40 * u : 0) + 45 * randn(r)) }); } return D;
+  }
+  function run(D) {
+    var X = D.map(function (d) { return [1, d.inc, d.area, d.size]; }), y = D.map(function (d) { return d.x; }), b = logit(X, y), lp = X.map(function (x) { return dot(x, b); }), cal = 0.2 * sdv(lp), T = [], F = [], P = []; D.forEach(function (d, i) { d.lp = lp[i]; d.ps = ex(lp[i]); (d.x ? T : F).push(i); });
+    T.slice().sort(function (a, c) { return lp[c] - lp[a] || a - c; }).forEach(function (i) { if (!F.length) return; var q = 0; F.forEach(function (j, k) { if (Math.abs(lp[j] - lp[i]) < Math.abs(lp[F[q]] - lp[i])) q = k; }); if (Math.abs(lp[F[q]] - lp[i]) <= cal) { P.push([i, F[q]]); F.splice(q, 1); } });
+    var tr = D.filter(function (d) { return d.x; }), co = D.filter(function (d) { return !d.x; }), mt = P.map(function (p) { return D[p[0]]; }), mc = P.map(function (p) { return D[p[1]]; }), g = function (A, k) { return mean(A.map(function (d) { return d[k]; })); }, df = P.map(function (p) { return D[p[0]].use - D[p[1]].use; });
+    return { D: D, P: P, b: b, cal: cal, nT: tr.length, smd: V.map(function (k) { var s = sdv(tr.map(function (d) { return d[k]; })); return [(g(tr, k) - g(co, k)) / s, (g(mt, k) - g(mc, k)) / s]; }), raw: g(tr, "use") - g(co, "use"), mat: mean(df), se: sdv(df) / Math.sqrt(df.length),
+      reg: ols(D.map(function (d) { return [1, d.x, d.inc, d.area, d.size]; }), D.map(function (d) { return d.use; }))[1], ipw: ols(D.map(function (d) { return [1, d.x]; }), D.map(function (d) { return d.use; }), D.map(function (d) { return d.x ? 1 : d.ps / (1 - d.ps); }))[1] };
+  }
+  var R = [run(gen(62, false)), run(gen(62, true))], md = 0, h = 0;
+  function draw() {
+    h = $("hid").checked ? 1 : 0; var q = R[h], D = q.D, svg = $("f1"), sx = function (v) { return 44 + v / 13 * 402; }, sy = function (v) { return 238 - (v - 20) / 140 * 226; }, use = {}; clear(svg); press("data-md", md);
+    q.P.forEach(function (p) { use[p[0]] = use[p[1]] = 1; });
+    [0, 3, 6, 9, 12].forEach(function (v) { el(svg, "text", { x: sx(v), y: 256, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v * 100); }); [25, 50, 75, 100, 125, 150].forEach(function (v) { el(svg, "line", { x1: 44, x2: 446, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }); el(svg, "text", { x: 38, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v); }); el(svg, "text", { x: 245, y: 280, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "所得（万円、横）　縦は床面積（m²）");
+    if (md) q.P.forEach(function (p) { el(svg, "line", { x1: sx(D[p[0]].inc), y1: sy(D[p[0]].area), x2: sx(D[p[1]].inc), y2: sy(D[p[1]].area), stroke: "#8c959f", "stroke-opacity": 0.45 }); });
+    D.map(function (d, i) { return i; }).sort(function (a, b) { return (use[a] || 0) - (use[b] || 0); }).forEach(function (i) { var d = D[i], on = !md || use[i]; el(svg, "circle", { cx: sx(Math.min(12.8, d.inc)), cy: sy(d.area), r: 3.6, fill: on ? (d.x ? "#D55E00" : "#0072B2") : "#c5ccd3", "fill-opacity": on ? 0.75 : 0.5 }); });
+    $("e1").textContent = md ? "パネルのある " + q.nT + "世帯のうち " + q.P.length + "世帯に、傾向スコアの近い相手が見つかりました。相手が見つからなかった " + (q.nT - q.P.length) + "世帯（所得が高く、家の広い世帯が多い）は、比較に使いません。組は傾向スコアで決めているので、所得だけ、床面積だけを見ると、離れた組もあります。" : "橙の点（パネルあり）は、右上の、所得が高く家の広い所に多くあります。このまま平均を比べると、所得や広さの違いも混ざります。";
+    var g = $("f2"), gx = function (v) { return 96 + (v + 0.3) / 1.5 * 350; }; clear(g); [0, 0.5, 1].forEach(function (v) { el(g, "line", { x1: gx(v), x2: gx(v), y1: 6, y2: 140, stroke: v ? "#eef1f4" : "#57606a" }); el(g, "text", { x: gx(v), y: 158, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v); }); [-0.1, 0.1].forEach(function (v) { el(g, "line", { x1: gx(v), x2: gx(v), y1: 6, y2: 140, stroke: "#1f2328", "stroke-dasharray": "4 3" }); }); el(g, "text", { x: 271, y: 180, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "標準化平均差（パネルあり − なし）");
+    q.smd.forEach(function (s, k) { var y = 30 + k * 42; el(g, "text", { x: 84, y: y + 5, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, VN[k]); el(g, "line", { x1: gx(s[0]), x2: gx(s[1]), y1: y, y2: y, stroke: "#c5ccd3", "stroke-width": 2 }); el(g, "circle", { cx: gx(s[0]), cy: y, r: 6, fill: "#8c959f" }); el(g, "circle", { cx: gx(s[1]), cy: y, r: 6, fill: "#009E73" }); });
+    var t = $("t2"); clear(t); row(t, ["そのままの差", mi(q.raw, 1), "500"]); row(t, ["マッチング", mi(q.mat, 1) + "（±" + (1.959964 * q.se).toFixed(1) + "）", q.P.length * 2]); row(t, ["逆確率の重み付け（ATT）", mi(q.ipw, 1), "500"]); row(t, ["重回帰", mi(q.reg, 1), "500"]); row(t, ["本当の効果", "−80.0", "—"]);
+    var wmax = Math.max.apply(null, q.smd.map(function (s) { return Math.abs(s[1]); }));
+    $("e2").textContent = "標準化平均差は、前は最大 " + Math.max.apply(null, q.smd.map(function (s) { return Math.abs(s[0]); })).toFixed(2) + "、後は最大 " + wmax.toFixed(2) + " です。" + (h ? "調べた特徴はそろったのに、マッチング、重み付け、重回帰のどれも、減った量を本当の値より大きく見積もっています。節電意識の高い世帯がパネルを付けているためで、バランスの図を見ても、このずれには気づけません。" : "そのままの差は " + mi(q.raw, 1) + " kWh で、効果が小さく見えていました。広くて所得の高い世帯は、もともと多く使うためです。特徴をそろえると、どの方法でも本当の効果に近づきました。");
+    var f = $("f3"), bx = function (v) { return 44 + v * 402; }, H = [[], []]; clear(f); [0, 1].forEach(function (x) { var A = D.filter(function (d) { return d.x === x; }); for (var k = 0; k < 20; k++) H[x].push(A.filter(function (d) { return d.ps >= k / 20 && d.ps < (k + 1) / 20; }).length / A.length); }); var mx = Math.max.apply(null, H[0].concat(H[1]));
+    [1, 0].forEach(function (x) { var y = 100; H[x].forEach(function (v, k) { var hh = v / mx * 84; el(f, "rect", { x: bx(k / 20), y: x ? y - hh : y, width: bx(0.05) - bx(0) - 1, height: hh, fill: x ? "#D55E00" : "#0072B2", "fill-opacity": 0.8 }); }); el(f, "text", { x: 446, y: x ? 22 : 180, "text-anchor": "end", "font-size": 14, fill: x ? "#A33F00" : "#0072B2" }, x ? "上：パネルあり" : "下：パネルなし"); }); el(f, "line", { x1: 44, x2: 446, y1: 100, y2: 100, stroke: "#1f2328" }); [0, 0.25, 0.5, 0.75, 1].forEach(function (v) { el(f, "text", { x: bx(v), y: 202, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, pct(v, 0)); }); el(f, "text", { x: 245, y: 224, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "傾向スコア（パネルを付ける確率）");
+    var hiT = D.filter(function (d) { return d.x && d.ps > 0.6; }).length, hiC = D.filter(function (d) { return !d.x && d.ps > 0.6; }).length; $("e3").textContent = "棒の高さは、それぞれのグループの中での割合です。傾向スコアが60%を超える世帯は、パネルありに " + hiT + "、なしに " + hiC + " あります。このあたりでは、相手の数が足りません。低い所には、パネルなしの世帯がたくさんあります。";
+  }
+  onAll("data-md", function (v) { md = +v; draw(); }); $("hid").addEventListener("change", draw); draw();
+  (function () { var q = R[0]; $("ok1").textContent = "所得、床面積、世帯人数から傾向スコアを求め、1対1の最近傍マッチング（同じ相手は1回だけ、キャリパーは対数オッズの標準偏差の0.2倍）を行った。パネルのある" + q.nT + "世帯のうち" + q.P.length + "世帯に相手が見つかり、標準化平均差はすべて" + (Math.ceil(Math.max.apply(null, q.smd.map(function (s) { return Math.abs(s[1]); })) * 100) / 100).toFixed(2) + "以下になった（図○）。相手の見つかったパネルのある世帯では、買う電気の量が月" + (-q.mat).toFixed(0) + " kWh 少なかった（組を固定して計算した近似の95%信頼区間 " + (-q.mat - 1.959964 * q.se).toFixed(0) + "〜" + (-q.mat + 1.959964 * q.se).toFixed(0) + " kWh）。重回帰でも" + (-q.reg).toFixed(0) + " kWh と、近い値だった。"; })();
+  window.__f = { gen: gen, run: run, R: R };
+})();
+</script>
+</body>
+</html>

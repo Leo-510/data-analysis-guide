@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonferroni・Holm 補正：たくさん検定しても、誤りが1つでも出る確率を5%以下に抑える</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、Bonferroni 補正と Holm 補正を説明する解説ページです。同じ6つの仮の p値に2つの補正を当てはめ、Bonferroni はすべての p値を α/m と比べ、Holm は小さい順に α/m、α/(m−1)… と基準をゆるめながら1歩ずつ比べて、有意でない p値が出たらそこで止まる様子を、ボタンで確かめられます。補正後の p値の計算と報告の仕方も説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 多重比較</nav>
+<h1>Bonferroni・Holm 補正：たくさん検定しても、誤りが1つでも出る確率を5%以下に抑える</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>Bonferroni 補正</b>は、<i>m</i> 個の検定をするとき、有意水準 α（ふつう 0.05）を <i>m</i> で割った α/<i>m</i> を、すべての p値の境目にする方法です。<b>Holm 補正</b>は、p値を小さい順に並べ、境目を α/<i>m</i>、α/(<i>m</i>−1)、α/(<i>m</i>−2)… と少しずつゆるめながら順に比べる方法です。どちらも、本当は差がないのに有意と言うものが<b>1つでも</b>出る確率（<a href="../多重比較/index.html">ファミリーワイズエラー率</a>、FWER）を α 以下に抑えます。</p>
+  <p>同じ p値と有意水準なら、Holm は Bonferroni が有意とするものを必ず有意とし、それより多く有意にできることもあります。仮定も同じなので、迷ったら Holm を使えば十分です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：同じ p値に、2つの補正を当てはめる</h2>
+<p>4つのグループのすべての対（6通り）を比べて得た、<b>作った仮の p値</b>が6つあります（<i>m</i> = 6、α = 0.05）。例を選び、「Holm を1歩進める」を押していってください。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="ex1" aria-pressed="true">例1：Holm の方が多く見つける</button>
+    <button type="button" id="ex2" aria-pressed="false">例2：同じ結果になる</button>
+    <button type="button" id="ex3" aria-pressed="false">例3：途中で止まる</button>
+  </div>
+  <div class="steps">
+    <button type="button" id="next" class="primary">Holm を1歩進める</button>
+    <button type="button" id="restart">最初から</button>
+  </div>
+  <svg id="plot" viewBox="0 0 640 310" role="img" aria-label="小さい順の p値と、Bonferroni・Holm の境目"></svg>
+  <div class="legend"><span style="--c:#CC79A7">点線：Bonferroni の境目 α/<i>m</i></span><span style="--c:#0072B2">青い階段：Holm の境目 α/(<i>m</i> − <i>i</i> + 1)</span><span style="--c:#E69F00">Holm で有意</span><span style="--c:#1f2328">黒い縁：Holm で比べている p値</span><span style="--c:#8c959f">まだ比べていない・有意でない</span></div>
+  <p class="note" style="margin:4px 0 0">縦軸は 0〜0.06 を表示しています。それより大きい p値は上の端に三角で示します。</p>
+  <div class="explain" id="explain"></div>
+  <div class="tablewrap"><table id="tab"><thead><tr><th>順位 <i>i</i></th><th>p値</th><th>Bonferroni の境目</th><th>Bonferroni</th><th>Holm の境目</th><th>Holm</th><th>補正後の p値（Bonferroni / Holm）</th></tr></thead><tbody></tbody></table></div>
+  <div class="readout"><span>有意な数：Bonferroni <b id="rB"></b>、Holm <b id="rH"></b></span></div>
+</div>
+<p>例3では、5位と6位の p値がそれぞれの Holm の境目より小さいのに、有意になりません。Holm は「小さい方から順に比べ、1つでも境目を超えたら、そこから後ろはすべて有意でない」と決めているからです。この止まり方があるので、FWER を α 以下に保てます。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>Bonferroni 補正</h3>
+<div class="eq">p<sub><i>i</i></sub> ≤ α ÷ <i>m</i> なら有意　（補正後の p値 = min(1, <i>m</i> × p<sub><i>i</i></sub>)）</div>
+<p>誤りが1つでも出る確率は、それぞれの検定で誤る確率の合計以下です。各検定の境目を α/<i>m</i> にすれば、合計は <i>m</i> × α/<i>m</i> = α 以下になります。検定どうしが独立でなくても成り立つのが長所ですが、<i>m</i> が大きいと境目がとても厳しくなります。</p>
+<h3>Holm 補正</h3>
+<ol>
+  <li>p値を小さい順に p<sub>(1)</sub> ≤ p<sub>(2)</sub> ≤ … ≤ p<sub>(<i>m</i>)</sub> と並べます。</li>
+  <li><i>i</i> = 1 から順に、p<sub>(<i>i</i>)</sub> を α/(<i>m</i> − <i>i</i> + 1) と比べます。1番目は α/<i>m</i>（Bonferroni と同じ）、2番目は α/(<i>m</i>−1)、…、最後は α です。</li>
+  <li>境目以下なら有意として次へ進みます。境目を超えたら、その p値と、それより後ろはすべて有意でないとして終わります。</li>
+</ol>
+<div class="eq">Holm の補正後の p値<sub>(<i>i</i>)</sub> = max<sub><i>j</i> ≤ <i>i</i></sub> min(1, (<i>m</i> − <i>j</i> + 1) × p<sub>(<i>j</i>)</sub>)</div>
+<p>「自分より前の順位も含めて、(<i>m</i> − <i>j</i> + 1) × p値 のいちばん大きい値」です。前の項目が有意でなければ自分も有意にならない、という止まり方が、この max に表れています。表の補正後の p値は、この式で計算しています。</p>
+<details>
+  <summary>なぜ Holm でも FWER が α 以下になるのか（大まかに）</summary>
+  <p>本当は差がない検定が <i>m</i><sub>0</sub> 個あるとします。誤りが1つでも出るなら、最初に誤る時点では、まだ有意になっていない検定が少なくとも <i>m</i><sub>0</sub> 個残っているので、その境目は α/<i>m</i><sub>0</sub> 以下です。つまり、差のない <i>m</i><sub>0</sub> 個のどれかが α/<i>m</i><sub>0</sub> 以下になったときにしか誤りは起こらず、その確率は Bonferroni と同じ理屈で α 以下です。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>方法</th><th>抑えるもの</th><th>特徴</th></tr></thead>
+  <tbody>
+    <tr><td>Bonferroni</td><td>FWER</td><td>計算がいちばん簡単。検定が多いと厳しすぎる</td></tr>
+    <tr><td>Holm</td><td>FWER</td><td>同じ p値なら、有意になる数は必ず Bonferroni 以上。仮定も同じ</td></tr>
+    <tr><td>Tukey の方法</td><td>FWER</td><td><a href="../分散分析/index.html">分散分析</a>の後に、すべてのグループの対を比べるとき専用。対比較では Holm より有意を見つけやすいことが多い</td></tr>
+    <tr><td><a href="../BH補正/index.html">Benjamini–Hochberg</a></td><td>FDR（有意とした中の偶然の割合の期待値）</td><td>検定が多い探索的な分析向き。一般には FWER を α 以下に抑える保証はない</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b><i>m</i> は、実際にした検定の数です。</b>結果を見て有意になりそうなものだけを数えると、補正が甘くなります。</li>
+  <li><b>補正した p値を書くか、補正した境目を書くか、どちらかにそろえます。</b>「補正後の p値（Holm）= 0.036」のように方法を書きます。補正前の p値を α/<i>m</i> と比べたなら、そう書きます。</li>
+  <li><b>補正で有意でなくなっても、「差がない」とは言えません。</b>補正は見のがしを増やします。差の大きさと<a href="../信頼区間/index.html">信頼区間</a>もそえます。</li>
+  <li><b>検定が1つしかないなら、補正は要りません。</b>研究の問いが1つの検定で答えられるなら、それを主な分析と決めておきます。</li>
+</ul>
+<div class="ng">6つの対比較のうち、補正前の p値が0.05未満だった5つに差があった。</div>
+<div class="ok">6つの対比較の p値を Holm の方法で補正したところ、<span id="okH"></span>つが有意水準5%で有意だった（Bonferroni では <span id="okB"></span>つ）。</div>
+<p class="note">よい書き方の数は、図の例1から計算しています。</p>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">Holm, S. (1979). A simple sequentially rejective multiple test procedure. <i>Scandinavian Journal of Statistics</i>, 6(2), 65–70.</p>
+</details>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">p は6つの p値を並べたものです。</p>
+<h3>R</h3>
+<pre><code>p &lt;- c(0.003, 0.009, 0.012, 0.020, 0.047, 0.380)   # 図の例1
+p.adjust(p, method = "bonferroni")   # 補正後の p値。0.05 と比べる
+p.adjust(p, method = "holm")</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>from statsmodels.stats.multitest import multipletests
+p = [0.003, 0.009, 0.012, 0.020, 0.047, 0.380]
+for method in ["bonferroni", "holm"]:
+    reject, p_adj, _, _ = multipletests(p, alpha=0.05, method=method)
+    print(method, reject, p_adj)</code></pre>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../多重比較/index.html">多重比較・多重検定</a>
+  <a href="../BH補正/index.html">Benjamini–Hochberg 補正</a>
+  <a href="../分散分析/index.html">分散分析</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成（統計用語集の1語）。同じ6つの p値に Bonferroni と Holm を当てはめ、Holm を1歩ずつ進めて止まる様子を見る図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+var ALPHA = 0.05;
+  var EX = [
+    [0.003, 0.009, 0.012, 0.020, 0.047, 0.380],
+    [0.004, 0.011, 0.019, 0.030, 0.041, 0.380],
+    [0.005, 0.020, 0.021, 0.022, 0.024, 0.025]
+  ];
+  var ex = 0, step = 0;
+  function analyze(p) {
+    var m = p.length, s = p.slice().sort(function (a, b) { return a - b; }), stop = m, run = 0;
+    var rows = s.map(function (v, i) {
+      var hc = ALPHA / (m - i), adjB = Math.min(1, m * v);
+      run = Math.max(run, Math.min(1, (m - i) * v));
+      return { rank: i + 1, p: v, bc: ALPHA / m, bsig: v <= ALPHA / m, hc: hc, adjB: adjB, adjH: run };
+    });
+    for (var i = 0; i < m; i++) if (rows[i].p > rows[i].hc) { stop = i; break; }
+    rows.forEach(function (r, i) { r.hsig = i < stop; });
+    return { rows: rows, stop: stop, m: m };
+  }
+  window.__page = { analyze: analyze, EX: EX };
+
+  function draw(a) {
+    var svg = $("plot"); clear(svg);
+    var L = 60, R = 620, T = 18, B = 256, ymax = 0.06, m = a.m;
+    var sx = function (i) { return L + (i - 0.5) / m * (R - L); }, sy = function (v) { return B - Math.min(v, ymax) / ymax * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var y = 0; y <= ymax + 1e-9; y += 0.01) {
+      el(svg, "line", { x1: L, x2: R, y1: sy(y), y2: sy(y), stroke: y === 0 ? "#57606a" : "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(y) + 4, "text-anchor": "end" }, g).textContent = y.toFixed(2);
+    }
+    for (var i = 1; i <= m; i++) el(svg, "text", { x: sx(i), y: B + 16, "text-anchor": "middle" }, g).textContent = i;
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "p値の小さい方からの順位 i";
+    el(svg, "text", { x: 14, y: (T + B) / 2, "text-anchor": "middle", "font-size": "12", fill: "#1f2328", transform: "rotate(-90 14 " + (T + B) / 2 + ")" }).textContent = "p値";
+    el(svg, "line", { x1: L, x2: R, y1: sy(ALPHA / m), y2: sy(ALPHA / m), stroke: "#CC79A7", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    var d = "";
+    a.rows.forEach(function (r, i) { var x0 = sx(i + 0.5), x1 = sx(i + 1.5); d += (i === 0 ? "M" : "L") + x0 + "," + sy(r.hc) + "L" + x1 + "," + sy(r.hc); });
+    el(svg, "path", { d: d, fill: "none", stroke: "#0072B2", "stroke-width": 2.5 });
+    a.rows.forEach(function (r, i) {
+      var x = sx(r.rank), done = i < step, col = done && r.hsig ? "#E69F00" : "#8c959f", cur = i === step - 1;
+      var shape = r.p > ymax ? el(svg, "path", { d: "M" + (x - 7) + "," + (T + 8) + "L" + (x + 7) + "," + (T + 8) + "L" + x + "," + (T - 4) + "Z", fill: col }) :
+        el(svg, "circle", { cx: x, cy: sy(r.p), r: 7, fill: col });
+      if (cur) shape.setAttribute("stroke", "#1f2328"), shape.setAttribute("stroke-width", 2.5);
+      if (r.p <= ymax) el(svg, "text", { x: x + 10, y: sy(r.p) + 4, "font-size": "11", fill: "#57606a" }).textContent = r.p.toFixed(3);
+    });
+    el(svg, "text", { x: R, y: sy(ALPHA / m) + 14, "text-anchor": "end", "font-size": "11", fill: "#CC79A7" }).textContent = "α/m = " + (ALPHA / m).toFixed(4);
+  }
+  function update() {
+    var a = analyze(EX[ex]), m = a.m, maxStep = Math.min(m, a.stop + 1);
+    ["ex1", "ex2", "ex3"].forEach(function (id, i) { $(id).setAttribute("aria-pressed", i === ex); });
+    draw(a);
+    var msg;
+    if (step === 0) msg = "Bonferroni は、6つの p値すべてを α/m = 0.05 ÷ 6 ≈ " + (ALPHA / m).toFixed(4) + " と比べるだけです（点線）。Holm は、小さい方から1つずつ、青い階段の高さと比べます。「Holm を1歩進める」を押してください。";
+    else {
+      var r = a.rows[step - 1], ok = r.p <= r.hc;
+      msg = step + "番目に小さい p値 " + r.p.toFixed(3) + " を、Holm の境目 0.05 ÷ " + (m - step + 1) + " = " + r.hc.toFixed(4) + " と比べます。" +
+        (ok ? "境目以下なので有意です。" + (step < m ? "次の p値へ進みます（境目は少しゆるくなります）。" : "すべての p値が有意になりました。") :
+          "境目を超えたので有意ではありません。Holm はここで止まり、" + (step < m ? "これより後ろの " + (m - step) + "つも、境目より小さいかどうかにかかわらず有意でないとします。" : "これで終わりです。"));
+      if (step >= maxStep) {
+        var nb = a.rows.filter(function (x) { return x.bsig; }).length, nh = a.stop;
+        msg += "結果は Bonferroni で " + nb + "つ、Holm で " + nh + "つが有意です。";
+      }
+    }
+    $("explain").textContent = msg;
+    $("next").disabled = step >= maxStep;
+    var tb = $("tab").querySelector("tbody") || $("tab"); tb.innerHTML = "";
+    a.rows.forEach(function (r, i) {
+      var tr = document.createElement("tr"), done = i < step || step >= maxStep;
+      [r.rank, r.p.toFixed(3), r.bc.toFixed(4), r.bsig ? "有意" : "—", r.hc.toFixed(4), done ? (r.hsig ? "有意" : (i === a.stop ? "有意でない（ここで止まる）" : "有意でない")) : "（未）",
+       r.adjB.toFixed(3) + " / " + (done ? r.adjH.toFixed(3) : "（未）")].forEach(function (c) {
+        var td = document.createElement("td"); td.textContent = c; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    $("rB").textContent = a.rows.filter(function (x) { return x.bsig; }).length + "つ";
+    $("rH").textContent = step >= maxStep ? a.stop + "つ" : "（Holm を最後まで進めると表示）";
+  }
+  ["ex1", "ex2", "ex3"].forEach(function (id, i) { $(id).addEventListener("click", function () { ex = i; step = 0; update(); }); });
+  $("next").addEventListener("click", function () { var a = analyze(EX[ex]); if (step < Math.min(a.m, a.stop + 1)) step++; update(); });
+  $("restart").addEventListener("click", function () { step = 0; update(); });
+  update();
+  (function () { var a = analyze(EX[0]); $("okH").textContent = a.stop; $("okB").textContent = a.rows.filter(function (x) { return x.bsig; }).length; })();
+})();
+</script>
+</body>
+</html>

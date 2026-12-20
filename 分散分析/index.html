@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分散分析（ANOVA）：3つ以上のグループの平均に差があるかを、ばらつきの比で調べる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、一元配置の分散分析（ANOVA）を説明する解説ページです。3つの教え方のクラスのテストの点の仮のデータで、群の平均の差、群の中のばらつき、人数をつまみで変え、群の間のばらつきと群の中のばらつきの比（F値）と p値がどう変わるかを確かめられます。有意になったら多重比較でどの群が違うかを調べること、t検定をくり返さないことも説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  #aov td, #aov th { text-align: right; } #aov td:first-child, #aov th:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>分散分析（ANOVA）：3つ以上のグループの平均に差があるかを、ばらつきの比で調べる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>分散分析</b>（ANOVA）は、グループの平均が<b>すべて等しいか</b>を調べる検定で、3つ以上のグループを比べるときによく使います（2つでも使え、そのときは t検定と同じ結果です）。名前は「分散」ですが、調べるのは平均の差です。</p>
+  <p>「グループの平均どうしのばらつき（群の間）」が、「同じグループの中の一人ひとりのばらつき（群の中）」に比べて大きいかを、2つの比（<b>F値</b>）で判定します。</p>
+  <p>たとえるなら、3つのクラスの点数の違いが、クラスの中で人によって点数が違う程度の「ふつうの違い」で説明できるか、それよりはっきり大きいかを見る方法です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：群の間と群の中のばらつき</h2>
+<p>3つのクラスで違う教え方（講義・グループ学習・動画）をして、同じテストを受けた、という<b>作った仮のデータ</b>です。真ん中の「グループ学習」の本当の平均を60点とし、「講義」はそこから差の分だけ低く、「動画」は差の分だけ高くなるように作っています。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="dd">群の平均の差：<b id="ddVal"></b></label><br>
+    <input type="range" id="dd" min="0" max="10" step="1" value="4">
+  </div>
+  <div class="slider">
+    <label for="sd">群の中のばらつき（標準偏差）：<b id="sdVal"></b></label><br>
+    <input type="range" id="sd" min="0" max="3" step="1" value="1">
+  </div>
+  <div class="slider">
+    <label for="nn">1クラスの人数：<b id="nVal"></b></label><br>
+    <input type="range" id="nn" min="0" max="3" step="1" value="1">
+  </div>
+  <div class="steps" style="margin-top:10px">
+    <button type="button" id="redraw" class="primary">別の学生で取り直す</button>
+  </div>
+  <svg id="dots" viewBox="0 0 640 300" role="img" aria-label="3つのクラスの点の分布と、クラスの平均、全体の平均"></svg>
+  <div class="legend"><span style="--c:#0072B2">講義</span><span style="--c:#E69F00">グループ学習</span><span style="--c:#009E73">動画</span><span style="--c:#1f2328">太い横線はクラスの平均、灰色の点線は全体の平均</span></div>
+  <svg id="bars" viewBox="0 0 640 110" role="img" aria-label="群の間と群の中の平均平方の比較"></svg>
+  <div class="tablewrap"><table id="aov">
+    <thead><tr><th>ばらつきの源</th><th>平方和</th><th>自由度</th><th>平均平方</th><th>F値</th><th>p値</th></tr></thead>
+    <tbody>
+      <tr><td>群の間（教え方）</td><td id="ssb"></td><td id="dfb"></td><td id="msb"></td><td id="fv"></td><td id="pv"></td></tr>
+      <tr><td>群の中（残差）</td><td id="ssw"></td><td id="dfw"></td><td id="msw"></td><td></td><td></td></tr>
+      <tr><td>全体</td><td id="sst"></td><td id="dft"></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table></div>
+  <div class="readout"><span>η<sup>2</sup>（この標本の全体の平方和のうち、群の間の平方和が占める割合）：<b id="eta"></b></span></div>
+  <p class="note">η<sup>2</sup> は、標本から計算すると本当の値より少し大きめに出やすい指標です。</p>
+  <div class="explain" id="explain"></div>
+</div>
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>群の中のばらつきを大きくする</b>：平均の差が同じでも、点が重なり合って F値が小さくなり、有意になりにくくなります。</li>
+  <li><b>群の平均の差を0にする</b>：多くの場合、有意になりません。群の間の平均平方も、偶然のばらつきだけを表すからです。F値は平均すると1くらいですが、標本によって0に近いことも、2や3になることもあります。</li>
+  <li><b>人数を増やす</b>：同じ差でも有意になりやすくなります。η<sup>2</sup>（効果の大きさ）は、人数を増やしても大きくなるわけではありません。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<p>全体のばらつき（各人の点と全体の平均の差の2乗の合計）を、2つに分けます。</p>
+<div class="eq">全体の平方和 = 群の間の平方和 + 群の中の平方和</div>
+<ul>
+  <li><b>群の間の平方和</b>：各クラスの平均と全体の平均の差を2乗し、人数を掛けて合計したもの。クラスごとの標本平均の違いから計算されるばらつきで、教え方の違いと、偶然の違いの両方が含まれます。</li>
+  <li><b>群の中の平方和</b>：各人の点と自分のクラスの平均の差を2乗して合計したもの。教え方では説明できない、一人ひとりのばらつきです。</li>
+</ul>
+<p>それぞれを自由度で割って<b>平均平方</b>にし、その比を F値とします。群の数を <i>g</i>、全体の人数を <i>N</i> とすると、</p>
+<div class="eq"><i>F</i> = { 群の間の平方和 ÷ (<i>g</i> − 1) } ÷ { 群の中の平方和 ÷ (<i>N</i> − <i>g</i>) }</div>
+<p>本当に平均がすべて等しいなら、2つの平均平方はどちらも同じ大きさのばらつきを見積もるので、F値は平均すると1くらいになります。ただし、その比は標本によって大きくぶれ、0に近いことも、1よりかなり大きいこともあります。平均に差があると、群の間の平均平方が大きくなりやすく、F値が大きくなります。p値は自由度（<i>g</i> − 1, <i>N</i> − <i>g</i>）の <a href="../F検定/index.html">F分布</a>から求めます。</p>
+<details>
+  <summary>もう少し詳しく：回帰分析との関係と、前提</summary>
+  <p>一元配置の分散分析は、教え方をダミー変数にした回帰分析で「ダミーの係数がまとめて0」を調べる F検定と同じ結果になります。2つのグループだけなら、分散が等しいとする <a href="../t検定/index.html">t検定</a>と同じ p値になります（F = t<sup>2</sup>）。</p>
+  <p>前提は、(1) 各人のデータが独立であること、(2) 各グループの中のばらつきが同じくらいであること、(3) 各グループの中の分布が正規分布に近いこと、です。(2) が怪しいときは、ばらつきの違いを考えるウェルチの分散分析を使います。人数が少なく分布が大きく偏っているときは、順位を使う Kruskal–Wallis 検定も候補です。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>手法</th><th>使う場面</th></tr></thead>
+  <tbody>
+    <tr><td><a href="../t検定/index.html">t検定</a></td><td>グループが2つのとき</td></tr>
+    <tr><td>一元配置の分散分析</td><td>グループを分ける要因が1つで、グループが3つ以上のとき（このページ）</td></tr>
+    <tr><td>ウェルチの分散分析</td><td>同上で、グループによってばらつきが違いそうなとき</td></tr>
+    <tr><td>二元配置の分散分析</td><td>要因が2つ（教え方と学年など）。2つの組み合わせで効果が変わるか（交互作用）も調べられる。回帰分析なら<a href="../交差項/index.html">交差項</a>にあたる</td></tr>
+    <tr><td>反復測定の分散分析</td><td>同じ人を3回以上測ったとき（1学期・2学期・3学期など）。独立したグループを前提とする通常の一元配置の分散分析は使えない</td></tr>
+    <tr><td>Kruskal–Wallis 検定</td><td>順位を使う方法。人数が少なく、分布が大きく偏っているとき。一般には平均の差ではなく、値の分布のずれを調べる（分布の形がそろっていれば、位置の違いと読める）</td></tr>
+    <tr><td><a href="../多重比較/index.html">多重比較</a></td><td>分散分析で有意になった後、どのグループとどのグループが違うかを調べる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>有意になっても、どのグループが違うかは分かりません。</b>分散分析が教えてくれるのは「少なくとも1つのグループの平均が他と違う」ことだけです。どこが違うかは、Tukey の方法などの多重比較で調べます。ウェルチの分散分析を使ったときは、ばらつきの違いを考える Games–Howell の方法などを使います。</li>
+  <li><b>t検定をくり返さないでください。</b>3つのグループの組み合わせは3通りあり、それぞれ5%水準で t検定をすると、差がなくてもどれかが有意になる確率は5%より大きくなります（<a href="../第一種の過誤/index.html">第一種の過誤</a>）。</li>
+  <li><b>同じ人を何回も測ったデータには、独立したグループを前提とする通常の一元配置の分散分析を使いません。</b>データが独立でないためです。反復測定の分散分析や、個人ごとの違いを考えるモデル（<a href="../固定効果モデル/index.html">固定効果モデル</a>など）を使います。</li>
+  <li><b>効果の大きさも報告します。</b>人数が多いと、ほんの小さな差でも有意になります。各グループの平均と標準偏差、η<sup>2</sup> も書きます。</li>
+  <li><b>クラスごとに教え方を変えた調査では、教え方以外の違いも混ざります。</b>クラスによって先生や時間帯が違えば、その影響も「群の間」に入ります（<a href="../交絡/index.html">交絡</a>）。教え方ごとに1クラスしかないと、教え方の影響とそのクラスの特徴は区別できません。同じクラスの学生どうしは似やすいので、データが独立という前提も崩れることがあります。分散分析は差があるかを調べるだけで、原因までは教えてくれません。</li>
+</ul>
+<div class="ng">分散分析で有意だったので、動画で教えるのがいちばん効果的である。</div>
+<div class="ok">教え方によってテストの平均点に差があった（F(2, ○) = ○、p = ○、η<sup>2</sup> = ○）。Tukey の方法で多重比較をすると、動画と講義の差は有意だったが、動画とグループ学習の差は有意ではなかった。</div>
+<p class="note">○には実際の値を入れます。多重比較の結果の文は書き方の例で、図のデータの結果ではありません。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>m &lt;- aov(点 ~ 教え方, data = d)
+summary(m)                                  # 分散分析の表（F値と p値）
+TukeyHSD(m)                                 # 多重比較（Tukey の方法）
+oneway.test(点 ~ 教え方, data = d)            # ウェルチの分散分析（ばらつきが違うとき）
+kruskal.test(点 ~ 教え方, data = d)           # Kruskal–Wallis 検定</code></pre>
+<h3>Python（scipy、statsmodels）</h3>
+<pre><code>from scipy import stats
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from statsmodels.stats.multicomp import pairwise_tukeyhsd
+print(stats.f_oneway(a, b, c))                       # 3つのグループのデータを渡す
+res = smf.ols("score ~ C(method)", data=df).fit()
+print(sm.stats.anova_lm(res, typ=2))                 # 分散分析の表
+print(pairwise_tukeyhsd(df["score"], df["method"]))  # 多重比較（Tukey の方法）</code></pre>
+<p class="note">列の名前は、R の例では日本語、Python の例では英語にしています。R の <code>教え方</code> は文字か factor（因子）にしておきます。数値のままだと、分散分析ではなく傾きを1つ推定する回帰になってしまいます。</p>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>Python の <code>f_oneway</code> と R の <code>aov</code> は、<b>分散が等しいとする</b>分散分析です。R の <code>oneway.test</code> は Welch の分散分析です。要因が2つ以上あるときは、R の <code>aov</code> も Python の <code>anova_lm</code> も<b>タイプI</b>の平方和で、人数が不ぞろいだと、<b>要因を書く順番で結果が変わることがあります</b>。順番に意味がなければタイプIIなどを指定します（Python は <code>typ=2</code>、R は <code>car::Anova</code>）。交互作用を入れるときは、何を検定したいのかを先に決めてから、タイプを選びます。要因が1つなら、タイプによる違いはありません。</p>
+<div class="ok"><b>一元配置分散分析</b>（分散が等しいと仮定）を行った。／二元配置分散分析（<b>タイプIIの平方和</b>）を行った。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>
+  <a href="../F検定/index.html">F検定</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../多重比較/index.html">多重比較</a>
+  <a href="../交差項/index.html">交差項</a>
+  <a href="../自由度/index.html">自由度</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-15：作成。3つの教え方のクラスの仮のデータで、群の平均の差・群の中のばらつき・人数を変えて、F値と p値、η<sup>2</sup> の変わり方を確かめる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                                                        // 正則化不完全ベータ関数
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function gammq(a, x) {                                                           // 正則化不完全ガンマ関数（上側）
+    if (x <= 0) return 1;
+    var lpre = -x + a * Math.log(x) - lgamma(a), FPMIN = 1e-300;
+    if (x < a + 1) {
+      var ap = a, sum = 1 / a, del = sum;
+      for (var n = 0; n < 1000; n++) { ap += 1; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; }
+      return 1 - sum * Math.exp(lpre);
+    }
+    var b = x + 1 - a, c = 1 / FPMIN, d = 1 / b, h = d;
+    for (var i = 1; i < 1000; i++) {
+      var an = -i * (i - a); b += 2;
+      d = an * d + b; if (Math.abs(d) < FPMIN) d = FPMIN;
+      c = b + an / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var dl = d * c; h *= dl; if (Math.abs(dl - 1) < 1e-15) break;
+    }
+    return Math.exp(lpre) * h;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pChi(x, k) { return gammq(k / 2, x / 2); }                              // カイ二乗分布の上側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function pnorm(x) { return 0.5 * erfc(-x / Math.SQRT2); }                        // 正規分布の下側確率
+  function crit(pfun, alpha, hi) {                                                 // 上側確率が alpha になる境目（二分法）
+    var lo = 0; hi = hi || 1000;
+    for (var e = 0; e < 20 && pfun(hi) > alpha; e++) { lo = hi; hi *= 2; }        // 上限が足りなければ広げる
+    for (var k = 0; k < 100; k++) { var mid = (lo + hi) / 2; if (pfun(mid) > alpha) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function tCrit(df, alpha) { alpha = alpha || 0.05; return crit(function (t) { return pT2(t, df); }, alpha, 1000); }   // 両側の境目
+  function zCrit(alpha) { alpha = alpha || 0.05; return crit(pZ2, alpha, 40); }
+  function chiCrit(k, alpha) { alpha = alpha || 0.05; return crit(function (x) { return pChi(x, k); }, alpha, 1000); }
+  function fCrit(d1, d2, alpha) { alpha = alpha || 0.05; return crit(function (f) { return pF(f, d1, d2); }, alpha, 1000); }
+  function dnorm(x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
+  function dt(x, df) { return Math.exp(lgamma((df + 1) / 2) - lgamma(df / 2) - 0.5 * Math.log(df * Math.PI) - (df + 1) / 2 * Math.log(1 + x * x / df)); }
+  function dchi(x, k) { if (x <= 0) return x < 0 ? 0 : (k === 2 ? 0.5 : k < 2 ? Infinity : 0); return Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lgamma(k / 2)); }
+  function df_(x, d1, d2) {
+    if (x <= 0) return x < 0 ? 0 : (d1 === 2 ? 1 : d1 < 2 ? Infinity : 0);
+    return Math.exp(0.5 * (d1 * Math.log(d1 * x) + d2 * Math.log(d2) - (d1 + d2) * Math.log(d1 * x + d2)) - Math.log(x)
+      - (lgamma(d1 / 2) + lgamma(d2 / 2) - lgamma((d1 + d2) / 2)));
+  }
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var d = 3; while (d < 6 && Number(p.toFixed(d)) === 0.05) d++; return p.toFixed(d); }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0 && d < 2) d = 2; var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function vari(a) { var m = mean(a); return a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1); }
+  window.__stat = { pT2: pT2, pChi: pChi, pF: pF, pZ2: pZ2, pnorm: pnorm, tCrit: tCrit, zCrit: zCrit, chiCrit: chiCrit, fCrit: fCrit, dt: dt, dchi: dchi, df_: df_, ibeta: ibeta, gammq: gammq };
+
+  // ---- SVG の小道具 ----
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+  // ---- 図：一元配置の分散分析 ----
+  var SDS = [5, 10, 15, 20], NLIST = [5, 10, 20, 50], COLS = ["#0072B2", "#E69F00", "#009E73"], NAMES = ["講義", "グループ学習", "動画"];
+  var d = 4, sd = 10, n = 10, seed = 1, Z = [];
+  function gen() { var r = rng(seed * 4231 + 9); Z = [[], [], []]; for (var g = 0; g < 3; g++) for (var i = 0; i < 50; i++) Z[g].push(randn(r)); }
+  function anova(groups) {
+    var all = [].concat.apply([], groups), gm = mean(all), ssb = 0, ssw = 0;
+    groups.forEach(function (x) { var m = mean(x); ssb += x.length * (m - gm) * (m - gm); x.forEach(function (v) { ssw += (v - m) * (v - m); }); });
+    var dfb = groups.length - 1, dfw = all.length - groups.length, F = (ssb / dfb) / (ssw / dfw);
+    return { gm: gm, ssb: ssb, ssw: ssw, dfb: dfb, dfw: dfw, msb: ssb / dfb, msw: ssw / dfw, F: F, p: pF(F, dfb, dfw) };
+  }
+  window.__anova = anova;
+  function draw() {
+    $("ddVal").textContent = d + " 点（講義 " + (60 - d) + "点、グループ学習 60点、動画 " + (60 + d) + "点）";
+    $("sdVal").textContent = sd + " 点"; $("nVal").textContent = n + " 人";
+    var groups = [0, 1, 2].map(function (g) { return Z[g].slice(0, n).map(function (z) { return 60 + (g - 1) * d + sd * z; }); });
+    var a = anova(groups);
+    var svg = $("dots"); clear(svg);
+    var L = 50, R = 620, T = 12, B = 260, lo = 0, hi = 120;
+    groups.forEach(function (x) { x.forEach(function (v) { lo = Math.min(lo, Math.floor(v / 20) * 20); hi = Math.max(hi, Math.ceil(v / 20) * 20); }); });   // 点がはみ出さないように軸を広げる
+    var sy = function (v) { return B - (v - lo) / (hi - lo) * (B - T); };
+    var gg = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = lo; v <= hi; v += 20) {
+      el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, gg);
+      el(svg, "text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end" }, gg).textContent = num(v, 0);
+    }
+    el(svg, "line", { x1: L, x2: R, y1: sy(a.gm), y2: sy(a.gm), stroke: "#8c959f", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    var jr = rng(77), w = (R - L) / 3;
+    groups.forEach(function (x, g) {
+      var cx = L + w * (g + 0.5), m = mean(x);
+      x.forEach(function (v) { el(svg, "circle", { cx: cx + (jr() - 0.5) * w * 0.5, cy: sy(v), r: n > 20 ? 3 : 4.5, fill: COLS[g], "fill-opacity": 0.65 }); });
+      el(svg, "line", { x1: cx - w * 0.32, x2: cx + w * 0.32, y1: sy(m), y2: sy(m), stroke: "#1f2328", "stroke-width": 3 });
+      el(svg, "line", { x1: cx + w * 0.36, x2: cx + w * 0.36, y1: sy(a.gm), y2: sy(m), stroke: "#CC79A7", "stroke-width": 3 });
+      el(svg, "text", { x: cx, y: B + 20, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = NAMES[g] + "（平均 " + m.toFixed(1) + "）";
+    });
+    el(svg, "text", { x: R, y: T + 8, "text-anchor": "end", "font-size": "11", fill: "#a0457f" }).textContent = "赤紫の縦線：クラスの平均と全体の平均の差（群の間）";
+    // 平均平方の棒
+    var bs = $("bars"); clear(bs);
+    var BL = 150, BR = 600, mx = Math.max(a.msb, a.msw) * 1.05, bw = function (x) { return (BR - BL) * x / mx; };
+    [["群の間の平均平方", a.msb, "#CC79A7", 14], ["群の中の平均平方", a.msw, "#8c959f", 52]].forEach(function (q) {
+      el(bs, "text", { x: BL - 8, y: q[3] + 17, "text-anchor": "end", "font-size": "13", fill: "#1f2328" }).textContent = q[0];
+      el(bs, "rect", { x: BL, y: q[3], width: Math.max(1, bw(q[1])), height: 24, fill: q[2], "fill-opacity": 0.8 });
+      el(bs, "text", { x: BL + Math.max(1, bw(q[1])) + 6 > BR - 40 ? BL + 6 : BL + Math.max(1, bw(q[1])) + 6, y: q[3] + 17, "font-size": "12", fill: "#1f2328" }).textContent = q[1].toFixed(1);
+    });
+    el(bs, "text", { x: BL, y: 102, "font-size": "13", fill: "#1f2328" }).textContent = "F値 = " + a.msb.toFixed(1) + " ÷ " + a.msw.toFixed(1) + " = " + a.F.toFixed(2);
+    $("ssb").textContent = a.ssb.toFixed(1); $("dfb").textContent = a.dfb; $("msb").textContent = a.msb.toFixed(1);
+    $("fv").textContent = a.F.toFixed(2); $("pv").textContent = fmtP(a.p);
+    $("ssw").textContent = a.ssw.toFixed(1); $("dfw").textContent = a.dfw; $("msw").textContent = a.msw.toFixed(1);
+    $("sst").textContent = (a.ssb + a.ssw).toFixed(1); $("dft").textContent = a.dfb + a.dfw;
+    var eta = a.ssb / (a.ssb + a.ssw);
+    $("eta").textContent = eta.toFixed(3);
+    var msg = "群の間の平均平方は " + a.msb.toFixed(1) + "、群の中の平均平方は " + a.msw.toFixed(1) + " で、F値は " + a.F.toFixed(2) + "、p値は " + fmtP(a.p) + " です。";
+    if (d === 0) msg += a.p < 0.05 ? "本当は差がないのに、今回は偶然有意になりました（第一種の過誤）。このようなことは、およそ20回に1回起こります。"
+                                   : "本当の平均はどのクラスも同じで、今回は有意になりませんでした。差がないときの F値は平均すると1くらいですが、標本によって0に近いことも、もっと大きいこともあります。";
+    else msg += a.p < 0.05 ? "「3つのクラスの平均がすべて等しい」は5%水準で棄却されます。どのクラスとどのクラスが違うかは、多重比較で調べます。"
+                           : "本当は差がありますが、群の中のばらつきに比べて差が小さく、この人数では見分けられませんでした。";
+    $("explain").textContent = msg;
+  }
+  $("dd").addEventListener("input", function (e) { d = Number(e.target.value); draw(); });
+  $("sd").addEventListener("input", function (e) { sd = SDS[Number(e.target.value)]; draw(); });
+  $("nn").addEventListener("input", function (e) { n = NLIST[Number(e.target.value)]; draw(); });
+  $("redraw").addEventListener("click", function () { seed++; gen(); draw(); });
+  gen(); draw();
+})();
+</script>
+</body>
+</html>

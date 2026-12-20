@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>不均一分散：誤差の広がりが違うと、通常の標準誤差は当てにならない</title>
+<meta name="description" content="回帰分析の誤差のばらつきが観測によって違う「不均一分散」を、ゼミ生向けに説明する解説ページです。月の収入と外食費の仮のデータで、つまみを動かすと収入が多いほど点の広がりが大きくなり、通常の標準誤差とロバスト標準誤差の違い、500回取り直したときに95%信頼区間が本当の傾きを含む割合を確かめられます。係数の推定値は変わらず標準誤差だけが変わること、HC1 と HC3 の違い、R と Python の書き方も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>不均一分散：誤差の広がりが違うと、通常の標準誤差は当てにならない</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>不均一分散</b>は、回帰分析の誤差（回帰直線からのずれ）のばらつきの大きさが、観測によって違うことです。散布図で、点の広がりがラッパのように片側で広がっていたら、不均一分散を疑います。</p>
+  <p>回帰式の形が正しく、誤差の平均が説明変数の値によらず0なら、不均一分散があっても、係数の推定値そのものは平均して正しい値になります。困るのは<b>通常の標準誤差</b>が正しくなくなり、p値と信頼区間が当てにならなくなることです。そのときは、不均一分散があっても使える<b>ロバスト標準誤差</b>を使います。</p>
+  <p>たとえば、収入が少ない人は外食に使える額の幅が狭く、収入が多い人は、ほとんど外食しない人もたくさん外食する人もいます。収入が多いほど、外食費のばらつきが大きくなるのです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：広がりを変えて、標準誤差を比べる</h2>
+<p>100人の月の収入と1か月の外食費の<b>作った仮のデータ</b>です。本当の関係は「外食費（千円） ＝ 5 ＋ 0.4×収入（万円） ＋ 誤差」で、誤差は正規分布から乱数で作っています。収入が少ない人が多く、収入が多い人は少なめです。つまみで、収入が多いほど誤差の広がりがどれだけ大きくなるかを決めてください。つまみが0のときは、誰でも誤差の標準偏差は同じです（均一分散）。</p>
+
+<div class="fig">
+  <div class="slider">
+    <label for="het">収入とともに広がる強さ：<b id="hetVal"></b></label><br>
+    <input type="range" id="het" min="0" max="4" step="1" value="3">
+  </div>
+  <div class="steps" style="margin-top:12px">
+    <button type="button" id="one" class="primary">データを取り直す</button>
+    <button type="button" id="many">500回取り直して確かめる</button>
+  </div>
+  <svg id="sc" viewBox="0 0 640 300" role="img" aria-label="月の収入と外食費の散布図と回帰直線"></svg>
+  <div class="legend"><span style="--c:#0072B2">1人分のデータ</span><span style="--c:#E69F00">回帰直線（このデータから推定）</span><span style="--c:#009E73">本当の関係（緑の破線）</span></div>
+  <div class="tablewrap"><table id="seTab"><thead><tr><th>標準誤差の種類</th><th>傾きの推定値</th><th>標準誤差</th><th>95%信頼区間</th><th>p値</th></tr></thead><tbody></tbody></table></div>
+
+  <h3>500回取り直したときの結果</h3>
+  <div class="tablewrap"><table id="manyTab"><thead><tr><th>標準誤差の種類</th><th>標準誤差の平均</th><th>95%信頼区間が本当の傾き 0.4 を含んだ割合</th></tr></thead><tbody><tr><td colspan="3">「500回取り直して確かめる」を押すと、結果がここに出ます。</td></tr></tbody></table></div>
+  <div class="readout"><span>500回の傾きの推定値の実際のばらつき（標準偏差）：<b id="rTrue"></b></span></div>
+  <div class="explain" id="explain">「500回取り直して確かめる」を押すと、説明がここに出ます。</div>
+</div>
+
+<p>試してほしいのは次の2つです。</p>
+<ul>
+  <li><b>つまみを0にして500回取り直す</b>：通常の標準誤差もロバスト標準誤差も、実際のばらつきに近く、信頼区間は約95%の割合で本当の傾きを含みます。</li>
+  <li><b>つまみを3や4にして500回取り直す</b>：通常の標準誤差は、実際のばらつきより小さくなります。そのため信頼区間が狭すぎて、本当の傾きを含む割合が95%を下回ります。ロバスト標準誤差では、通常の標準誤差より95%に近づきます。ただし100人でも、95%を数ポイント下回ることがあります。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>通常の標準誤差が前提にしていること</h3>
+<p>通常の標準誤差は、「誤差の分散はどの観測でも同じ σ<sup>2</sup>」という前提で計算します。σ<sup>2</sup> を全員の残差から1つだけ推定し、それを使って係数のばらつきを計算します。</p>
+<p>実際には収入が多い人ほど誤差が大きいとき、傾きの推定に強く効くのは、収入が平均から遠い人たちです。この人たちの誤差が大きいのに、平均的な大きさの誤差で計算するので、傾きのばらつきを小さく見積もってしまいます。逆に、平均から遠い人たちの誤差が小さい場合は、通常の標準誤差は大きすぎになります。</p>
+
+<h3>ロバスト標準誤差</h3>
+<p>ロバスト標準誤差（不均一分散に頑健な標準誤差、White の標準誤差、サンドイッチ型の標準誤差とも呼びます）は、σ<sup>2</sup> を1つにまとめず、<b>1人ずつの残差の2乗</b>をその人の誤差の分散の代わりに使って、係数のばらつきを計算します。</p>
+<div class="eq">傾きの分散（ロバスト） ≈ Σ （<i>x</i><sub><i>i</i></sub> − <i>x̄</i>）<sup>2</sup> <i>e</i><sub><i>i</i></sub><sup>2</sup> ÷ ［Σ （<i>x</i><sub><i>i</i></sub> − <i>x̄</i>）<sup>2</sup>］<sup>2</sup></div>
+<p><i>x</i><sub><i>i</i></sub> は <i>i</i> 番目の人の収入、<i>x̄</i> は収入の平均、<i>e</i><sub><i>i</i></sub> は回帰直線からのずれ（残差）です。収入が平均から遠い人の残差が大きいと、分散が大きく見積もられます。説明変数が1つのときの形で、複数のときも同じ考え方です。図の表の「ロバスト（HC1）」は、この分散に <i>n</i> ÷ （<i>n</i> − <i>k</i>）（<i>k</i> は定数項を含む係数の数）を掛けて（標準誤差ではその平方根の倍率になります）、人数が少ないときの小さすぎを少し補ったものです。</p>
+<details>
+  <summary>HC0・HC1・HC2・HC3 の違い</summary>
+  <p>ロバスト標準誤差には、人数が少ないときの補正のしかたで何種類かあります。HC0 は上の式そのまま、HC1 は <i>n</i> ÷ （<i>n</i> − <i>k</i>）を掛けたもの（Stata の <code>robust</code> と同じ）、HC2 と HC3 は、ほかの点から離れて回帰直線を強く引っ張る観測ほど、残差を大きく補正するものです。人数が少ないときは HC0 と HC1 はまだ小さすぎになりやすく、HC3 が勧められることがあります（Long &amp; Ervin, 2000）。R の <code>sandwich::vcovHC()</code> は、何も指定しないと HC3 を使います。どれを使ったかは論文に書きます。</p>
+  <p class="note">White, H. (1980). A heteroskedasticity-consistent covariance matrix estimator and a direct test for heteroskedasticity. <i>Econometrica</i>, 48(4), 817–838.<br>
+  Long, J. S., &amp; Ervin, L. H. (2000). Using heteroscedasticity consistent standard errors in the linear regression model. <i>The American Statistician</i>, 54(3), 217–224.</p>
+</details>
+<details>
+  <summary>不均一分散を調べる方法</summary>
+  <p>まず、残差（縦軸）と予測値や説明変数（横軸）の散布図を描きます。片側に向かって広がっていれば、不均一分散を疑います。検定には Breusch–Pagan 検定や White 検定があります。ただし、検定で有意にならなかったからといって均一分散だと言えるわけではありません。横断面のデータ（人や会社を1時点で比べるデータ）では、はじめからロバスト標準誤差を報告することも多くあります。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>どういう状態か</th><th>標準誤差の対処</th></tr></thead>
+  <tbody>
+    <tr><td>均一分散</td><td>誤差の分散がどの観測でも同じ</td><td>観測どうしの誤差に相関もなければ、通常の標準誤差でよい</td></tr>
+    <tr><td>不均一分散</td><td>誤差の分散が観測によって違う</td><td>ロバスト標準誤差（HC1、HC3 など）</td></tr>
+    <tr><td><a href="../系列相関/index.html">系列相関</a></td><td>時系列で、ある時点の誤差が前の時点の誤差と関係している</td><td>系列相関にも頑健な標準誤差（Newey–West など）</td></tr>
+    <tr><td><a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a></td><td>同じ学校、同じ店など、グループの中で誤差が似ている</td><td>グループ単位で計算する標準誤差。不均一分散にも頑健</td></tr>
+  </tbody>
+</table>
+</div>
+<p>誤差の分散がどう変わるかが分かっているときは、分散の小さい観測を重く扱う<b>重み付き最小二乗法（WLS）</b>で、推定そのものの精度を上げる方法もあります。外食費や売上のように右に長く伸びる量は、対数をとると広がりがそろうこともあります（ただし係数の意味が変わります）。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>ロバスト標準誤差にしても、係数の推定値は変わりません。</b>変わるのは標準誤差、t値、p値、信頼区間だけです。</li>
+  <li><b>ロバスト標準誤差は、モデルの形の誤りを直しません。</b>本当は曲線の関係を直線で当てはめた、大事な変数が抜けている、といった問題は残ります。散布図で広がりが変わって見えるのが、実は曲線のせいということもあります。</li>
+  <li><b>人数が少ないと、ロバスト標準誤差も小さすぎになりやすくなります。</b>数十人程度なら HC3 を使う、通常の標準誤差と両方示す、などを考えます。</li>
+  <li><b>どの標準誤差を使ったかを書きます。</b>「ロバスト標準誤差（HC1）を用いた」のように種類まで書くと、読み手が同じ計算をできます。</li>
+</ul>
+<div class="ng">散布図で広がりが大きかったので、収入と外食費の関係の推定は偏っている。</div>
+<div class="ok">残差の広がりが収入とともに大きくなっていたため、不均一分散に頑健な標準誤差（HC1）を用いた。傾きの推定値は通常の最小二乗法と同じで、標準誤差は通常の標準誤差より大きくなった。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>library(sandwich); library(lmtest)              # 最初に install.packages(c("sandwich", "lmtest"))
+m &lt;- lm(外食費 ~ 収入, data = d)
+summary(m)                                       # 通常の標準誤差
+coeftest(m, vcov. = vcovHC(m, type = "HC1"))     # ロバスト標準誤差（HC1）での t値と p値
+coefci(m, vcov. = vcovHC(m, type = "HC1"))       # ロバスト標準誤差での95%信頼区間
+bptest(m)                                        # Breusch–Pagan 検定</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+from statsmodels.stats.diagnostic import het_breuschpagan
+res = smf.ols("eat_out ~ income", data=df).fit()                  # 通常の標準誤差
+rob = smf.ols("eat_out ~ income", data=df).fit(cov_type="HC1")    # ロバスト標準誤差（HC1）
+print(rob.summary())
+print(het_breuschpagan(res.resid, res.model.exog))                 # (LM統計量, p値, F統計量, p値)</code></pre>
+<p class="note">statsmodels の <code>cov_type="HC1"</code> の p値と信頼区間は、正規分布で計算されます（R の <code>coeftest</code> は t分布）。人数が少ないと少し違う値になります。<code>fit(cov_type="HC1", use_t=True)</code> とすると t分布を使います。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>
+  <a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>
+  <a href="../系列相関/index.html">系列相関</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：統計用語集の1語として作成。広がりの強さのつまみと、500回取り直して通常の標準誤差とロバスト標準誤差を比べる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function corr(a, b) {
+    var ma = mean(a), mb = mean(b), sab = 0, saa = 0, sbb = 0;
+    for (var i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+    return sab / Math.sqrt(saa * sbb);
+  }
+  function inv(A) {                                                                // 小さな行列の逆行列（掃き出し法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      var tmp = M[c]; M[c] = M[p]; M[p] = tmp;
+      var d = M[c][c]; for (var j = 0; j < 2 * n; j++) M[c][j] /= d;
+      for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = M[r2][c]; for (var j2 = 0; j2 < 2 * n; j2++) M[r2][j2] -= f * M[c][j2]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  // 最小二乗法。X は行ごとの説明変数（先頭に定数項の 1 を入れる）。通常の標準誤差と HC1 のロバスト標準誤差を返す
+  function ols(X, y) {
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, l;
+    for (j = 0; j < k; j++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) { Xty[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) XtX[j][l] += X[i][j] * X[i][l]; }
+    var V = inv(XtX), b = V.map(function (row) { return row.reduce(function (s, v, q) { return s + v * Xty[q]; }, 0); });
+    var e = [], rss = 0, my = mean(y), tss = 0;
+    for (i = 0; i < n; i++) { var f = 0; for (j = 0; j < k; j++) f += X[i][j] * b[j]; e.push(y[i] - f); rss += e[i] * e[i]; tss += (y[i] - my) * (y[i] - my); }
+    var df = n - k, s2 = rss / df;
+    var meat = []; for (j = 0; j < k; j++) meat.push(new Array(k).fill(0));
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) for (l = 0; l < k; l++) meat[j][l] += e[i] * e[i] * X[i][j] * X[i][l];
+    var hc = [];
+    for (j = 0; j < k; j++) { var s = 0; for (var a = 0; a < k; a++) for (var c = 0; c < k; c++) s += V[j][a] * meat[a][c] * V[c][j]; hc.push(Math.sqrt(s * n / df)); }
+    var r2 = 1 - rss / tss;
+    return { b: b, se: V.map(function (row, q) { return Math.sqrt(s2 * row[q]); }), hc1: hc, e: e, rss: rss, tss: tss, df: df,
+      r2: r2, adj: 1 - (1 - r2) * (n - 1) / df, V: V, s2: s2, n: n, k: k };
+  }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function sig(v, d) {                                                             // 有効数字 d 桁で表す（小さな係数用）
+    if (v === 0) return "0"; var a = Math.abs(v), p = Math.floor(Math.log10(a)), dec = Math.max(0, d - 1 - p);
+    return (v < 0 ? "−" : "") + a.toFixed(Math.min(dec, 8));
+  }
+  // 作った仮のデータ：外食費（千円）= 5 + 0.4×収入（万円）+ 誤差。誤差の標準偏差は（1 + 強さ×（収入 − 10）÷ 10）に比例
+  var N = 100, A = 5, B = 0.4, HETS = [0, 0.1, 0.25, 0.5, 2];
+  var het = 2, seed = 1;
+  function sdOf(x) { return 4 * (1 + het * (x - 10) / 10) / (1 + het * 5 / 3); }
+  function sample(r) {
+    var x = [], y = [], X = [];
+    for (var i = 0; i < N; i++) { var u = r(), xi = 10 + 50 * u * u; x.push(xi); y.push(A + B * xi + sdOf(xi) * randn(r)); X.push([1, xi]); }
+    var m = ols(X, y), c = tCrit(m.df);
+    return { x: x, y: y, m: m, c: c };
+  }
+  function drawSc(s) {
+    var svg = $("sc"); clear(svg);
+    var L = 56, R = 620, T = 10, B2 = 250;
+    var sx = function (v) { return L + (v - 10) / 50 * (R - L); };
+    var sy = function (v) { return B2 - (Math.max(-10, Math.min(60, v)) + 10) / 70 * (B2 - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 10; v <= 60; v += 10) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B2, stroke: "#eef1f4" }, g); el(svg, "text", { x: sx(v), y: B2 + 16, "text-anchor": "middle" }, g).textContent = v; }
+    for (var w = -10; w <= 60; w += 10) { el(svg, "line", { x1: L, x2: R, y1: sy(w), y2: sy(w), stroke: w === 0 ? "#8c959f" : "#eef1f4" }, g); el(svg, "text", { x: L - 6, y: sy(w) + 4, "text-anchor": "end" }, g).textContent = w; }
+    el(svg, "text", { x: (L + R) / 2, y: B2 + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "月の収入（万円）";
+    el(svg, "text", { x: 14, y: (T + B2) / 2, "text-anchor": "middle", "font-size": "13", fill: "#1f2328", transform: "rotate(-90 14 " + (T + B2) / 2 + ")" }).textContent = "外食費（千円）";
+    for (var i = 0; i < N; i++) el(svg, "circle", { cx: sx(s.x[i]), cy: sy(s.y[i]), r: 4.5, fill: "#0072B2", "fill-opacity": 0.7 });
+    el(svg, "line", { x1: sx(10), x2: sx(60), y1: sy(A + B * 10), y2: sy(A + B * 60), stroke: "#009E73", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    el(svg, "line", { x1: sx(10), x2: sx(60), y1: sy(s.m.b[0] + s.m.b[1] * 10), y2: sy(s.m.b[0] + s.m.b[1] * 60), stroke: "#E69F00", "stroke-width": 3 });
+  }
+  function row(tb, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr); }
+  function showOne(s) {
+    drawSc(s);
+    var tb = document.querySelector("#seTab tbody"); clear(tb);
+    [["通常", s.m.se[1]], ["ロバスト（HC1）", s.m.hc1[1]]].forEach(function (k) {
+      var b = s.m.b[1], se = k[1];
+      row(tb, [k[0], b.toFixed(3), se.toFixed(3), (b - s.c * se).toFixed(3) + " 〜 " + (b + s.c * se).toFixed(3), fmtP(pT2(b / se, s.m.df))]);
+    });
+  }
+  function runMany() {
+    var r = rng(seed * 104729 + 7), K = 500, bs = [], seN = 0, seR = 0, covN = 0, covR = 0;
+    for (var k = 0; k < K; k++) {
+      var s = sample(r), b = s.m.b[1];
+      bs.push(b); seN += s.m.se[1]; seR += s.m.hc1[1];
+      if (Math.abs(b - B) <= s.c * s.m.se[1]) covN++;
+      if (Math.abs(b - B) <= s.c * s.m.hc1[1]) covR++;
+    }
+    var sdT = sdev(bs), tb = document.querySelector("#manyTab tbody"); clear(tb);
+    row(tb, ["通常", (seN / K).toFixed(3), (covN / K * 100).toFixed(1) + "%（" + covN + " / " + K + " 回）"]);
+    row(tb, ["ロバスト（HC1）", (seR / K).toFixed(3), (covR / K * 100).toFixed(1) + "%（" + covR + " / " + K + " 回）"]);
+    $("rTrue").textContent = sdT.toFixed(3);
+    var msg, ratio = (seN / K) / sdT, cN = covN / K * 100, cR = covR / K * 100;
+    if (het === 0) {
+      msg = "広がりが一定（均一分散）なので、通常の標準誤差の平均（" + (seN / K).toFixed(3) + "）は、傾きの実際のばらつき（" + sdT.toFixed(3) + "）に近く、信頼区間が本当の傾きを含んだ割合も " + (covN / K * 100).toFixed(1) + "% です。このときはロバスト標準誤差を使っても、ほぼ同じ結果になります。";
+    } else {
+      msg = "通常の標準誤差の平均（" + (seN / K).toFixed(3) + "）は、傾きの実際のばらつき（" + sdT.toFixed(3) + "）の約 " + Math.round(ratio * 100) + "% " +
+        (ratio < 0.95 ? "しかありません。" : "です。") + "通常の信頼区間が本当の傾きを含んだのは " + cN.toFixed(1) + "%" + (cN < 93 ? "で、95%を " + (95 - cN).toFixed(1) + " ポイント下回りました（区間が狭すぎます）。" : "でした。") +
+        "ロバスト標準誤差の平均は " + (seR / K).toFixed(3) + " で、信頼区間が本当の傾きを含んだ割合は " + cR.toFixed(1) + "% です。通常でもロバストでも傾きの推定値は同じで、500回の推定値の平均は " + mean(bs).toFixed(3) + "（本当の値は 0.4）です。";
+    }
+    $("explain").textContent = msg;
+    seed++;
+  }
+  function runOne() { var s = sample(rng(seed * 31 + 3)); seed++; showOne(s); }
+  function reset() {
+    var tb = document.querySelector("#manyTab tbody"); clear(tb);
+    var tr = document.createElement("tr"), td = document.createElement("td"); td.setAttribute("colspan", "3"); td.textContent = "「500回取り直して確かめる」を押すと、結果がここに出ます。"; tr.appendChild(td); tb.appendChild(tr);
+    $("rTrue").textContent = "—"; $("explain").textContent = "「500回取り直して確かめる」を押すと、説明がここに出ます。";
+  }
+  var HLAB = ["0（均一分散）", "1（少し広がる）", "2", "3", "4（強く広がる）"];
+  $("het").addEventListener("input", function (e) { het = HETS[Number(e.target.value)]; $("hetVal").textContent = HLAB[Number(e.target.value)]; runOne(); reset(); });
+  $("one").addEventListener("click", runOne);
+  $("many").addEventListener("click", function () { runOne(); runMany(); });
+  het = HETS[3]; $("hetVal").textContent = HLAB[3]; runOne(); reset();
+  window.__stat = { ols: ols, sample: function (h, sd) { het = h; return sample(rng(sd)); } };
+})();
+</script>
+</body>
+</html>

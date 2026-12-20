@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カイ二乗検定（独立性・適合度）：観測した人数と、関係がないときに期待される人数のずれを測る</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、カイ二乗検定を説明する解説ページです。住まい（実家・一人暮らし）とアルバイトの日数の仮のクロス集計表の数を書き換えて、期待度数、カイ二乗値、p値、クラメールの V がどう変わるかを確かめられます。サイコロを振る仮の実験で適合度の検定も示し、期待度数が小さいときの注意、割合ではなく人数で検定すること、同じ人の前後の比較には使えないことも説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .ctab input { width: 4.2em; font: inherit; padding: 2px 4px; text-align: right; }
+  .ctab td, .ctab th { text-align: right; } .ctab td:first-child, .ctab th:first-child { text-align: left; }
+  .warn { color: #8a5300; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>カイ二乗検定（独立性・適合度）：観測した人数と、関係がないときに期待される人数のずれを測る</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>カイ二乗検定</b>は、数えた人数（度数）が、ある仮説の下で期待される人数からどれくらいずれているかを測る検定です。よく使うのは2種類です。</p>
+  <p><b>独立性の検定</b>：クロス集計表の2つの項目（住まいとアルバイトの日数など）に関係があるかを調べます。「関係がない」としたときに期待される人数（<b>期待度数</b>）と、実際の人数（<b>観測度数</b>）を比べます。</p>
+  <p><b>適合度の検定</b>：1つの項目の人数の分かれ方が、決めた割合（サイコロならどの目も6分の1）に合っているかを調べます。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る</h2>
+<h3>図1：独立性の検定（クロス集計表）</h3>
+<p>大学生に、住まいとアルバイトの日数をたずねた、という<b>作った仮のアンケート</b>です。表の数は自由に書き換えられます。ボタンで例を切り替えることもできます。</p>
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="pr1" class="primary">関係がありそうな例</button>
+    <button type="button" id="pr2">関係がなさそうな例</button>
+    <button type="button" id="pr3">人数が少ない例</button>
+    <button type="button" id="x10">すべての数を10倍にする</button>
+  </div>
+  <div class="tablewrap"><table class="ctab">
+    <thead><tr><th>観測度数（人）</th><th>週0日</th><th>週1〜2日</th><th>週3日以上</th><th>合計</th></tr></thead>
+    <tbody>
+      <tr><td>実家</td><td><input type="number" id="o00" min="0" max="9999" value="30" aria-label="実家・週0日"></td><td><input type="number" id="o01" min="0" max="9999" value="45" aria-label="実家・週1〜2日"></td><td><input type="number" id="o02" min="0" max="9999" value="25" aria-label="実家・週3日以上"></td><td id="rt0"></td></tr>
+      <tr><td>一人暮らし</td><td><input type="number" id="o10" min="0" max="9999" value="10" aria-label="一人暮らし・週0日"></td><td><input type="number" id="o11" min="0" max="9999" value="30" aria-label="一人暮らし・週1〜2日"></td><td><input type="number" id="o12" min="0" max="9999" value="40" aria-label="一人暮らし・週3日以上"></td><td id="rt1"></td></tr>
+      <tr><td>合計</td><td id="ct0"></td><td id="ct1"></td><td id="ct2"></td><td id="gt"></td></tr>
+    </tbody>
+  </table></div>
+  <div class="tablewrap"><table class="ctab">
+    <thead><tr><th>期待度数（人）</th><th>週0日</th><th>週1〜2日</th><th>週3日以上</th></tr></thead>
+    <tbody>
+      <tr><td>実家</td><td id="e00"></td><td id="e01"></td><td id="e02"></td></tr>
+      <tr><td>一人暮らし</td><td id="e10"></td><td id="e11"></td><td id="e12"></td></tr>
+    </tbody>
+  </table></div>
+  <svg id="bars" viewBox="0 0 640 260" role="img" aria-label="マスごとの観測度数と期待度数の棒グラフ"></svg>
+  <div class="legend"><span style="--c:#0072B2">観測度数（実家）</span><span style="--c:#E69F00">観測度数（一人暮らし）</span><span style="--c:#8c959f">灰色の枠は期待度数</span></div>
+  <div class="readout">
+    <span>カイ二乗値：<b id="chi"></b></span>
+    <span>自由度：<b id="dfv"></b></span>
+    <span>p値：<b id="pv"></b></span>
+    <span>クラメールの V：<b id="cv"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>「関係がなさそうな例」</b>：観測度数が期待度数に近く、カイ二乗値が小さくなります。</li>
+  <li><b>「すべての数を10倍にする」</b>：同じ割合のまま、独立な回答者を10倍集めたとしたら、という仮の例です（同じ回答を複製してよいという意味ではありません）。観測度数と期待度数が完全に一致していない限り、カイ二乗値は10倍になり、p値は小さくなります。一方、関係の強さを表すクラメールの V は変わりません。p値は関係の強さではありません。</li>
+  <li><b>「人数が少ない例」</b>：期待度数が5未満のマスができ、注意が表示されます。このときはカイ二乗分布による p値の近似が悪くなります。</li>
+</ul>
+
+<h3>図2：適合度の検定（サイコロ）</h3>
+<p>サイコロを何回か振って、出た目を数えます（<b>コンピューターの中で振った仮の実験</b>です）。「どの目も6分の1の確率で出る」という帰無仮説に合っているかを調べます。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="rolls">振る回数：<b id="rollsVal"></b></label><br>
+    <input type="range" id="rolls" min="0" max="3" step="1" value="1">
+  </div>
+  <div class="steps" style="margin-top:10px">
+    <button type="button" id="fair" class="primary">公平なサイコロを振る</button>
+    <button type="button" id="loaded">6が出やすいサイコロを振る</button>
+  </div>
+  <svg id="dice" viewBox="0 0 640 230" role="img" aria-label="出た目の回数と期待される回数"></svg>
+  <div class="legend"><span style="--c:#009E73">出た回数</span><span style="--c:#8c959f">灰色の点線は期待される回数（振る回数 ÷ 6）</span></div>
+  <div class="readout">
+    <span>カイ二乗値：<b id="dchi"></b></span>
+    <span>自由度：<b>5</b></span>
+    <span>p値：<b id="dp"></b></span>
+  </div>
+  <div class="explain" id="dexp">ボタンを押すと、結果がここに出ます。</div>
+  <p class="note">「6が出やすいサイコロ」は、6の目が出る確率を 1/4、ほかの目を 3/20 ずつにしています。</p>
+</div>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>期待度数</h3>
+<p>2つの項目に関係がないなら、どの住まいの学生も、アルバイトの日数の分かれ方は全体と同じになるはずです。そこで、各マスの期待度数を次の式で計算します。</p>
+<div class="eq">期待度数 = 行の合計 × 列の合計 ÷ 全体の人数</div>
+<h3>カイ二乗値</h3>
+<p>マスごとに「(観測度数 − 期待度数)<sup>2</sup> ÷ 期待度数」を計算し、すべてのマスで合計します。</p>
+<div class="eq">χ<sup>2</sup> = Σ ( <i>O</i> − <i>E</i> )<sup>2</sup> ÷ <i>E</i></div>
+<p><i>O</i> は観測度数、<i>E</i> は期待度数、Σ はすべてのマスの合計です。ずれが大きいほど大きくなります。期待度数で割るのは、もともと人数の多いマスで数人ずれるのと、少ないマスで数人ずれるのとでは、意味が違うからです。</p>
+<p>関係がないという帰無仮説が正しいとき、χ<sup>2</sup> はおおよそカイ二乗分布に従い、そこから p値を求めます。自由度は、独立性の検定なら（行の数 − 1）×（列の数 − 1）、適合度の検定なら（カテゴリーの数 − 1）です。適合度の検定で、比べる分布のパラメータ（平均など）をデータから推定したときは、その数も引きます（<a href="../自由度/index.html">自由度</a>）。</p>
+<details>
+  <summary>もう少し詳しく：クラメールの V</summary>
+  <p>カイ二乗値は人数が増えると大きくなるので、関係の強さには使えません。<b>クラメールの V</b> は、人数と表の大きさで割って、0（関係なし）から1（完全な関係）の間に収めた指標です。</p>
+  <div class="eq"><i>V</i> = √{ χ<sup>2</sup> ÷ ( <i>N</i> × (min(行の数, 列の数) − 1) ) }</div>
+  <p>2×2 の表なら、<a href="../オッズ比/index.html">オッズ比</a>で関係の向きと強さを示すこともできます。</p>
+</details>
+<h3 id="yates">2×2の表の「連続性の補正（イェーツの補正）」</h3>
+<p>行も列も2つずつの<b>2×2の表</b>では、分析ソフトが<b>連続性の補正</b>という調整をした値を出すことがあります。「連続修正」「イェーツの補正」も同じ意味です。</p>
+<p><b>なぜ調整するのか。</b>人数は1人、2人ととびとびの値しか取りません。一方、p値を求めるのに使うカイ二乗分布は、なめらかに続く分布です。段差のある階段を、なめらかな坂で置きかえて近似しているので、ずれが出ます。人数が少ないとこのずれが目立ち、2×2の表では、補正なしの p値がフィッシャーの正確確率検定の p値よりかなり小さくなることがあります。</p>
+<p><b>何をするのか。</b>各マスの「観測度数と期待度数の差の大きさ」を最大0.5だけ小さくしてから、カイ二乗値を計算します。</p>
+<div class="eq">χ<sup>2</sup><sub>補正</sub> = Σ { max( 0, |<i>O</i> − <i>E</i>| − 0.5 ) }<sup>2</sup> ÷ <i>E</i></div>
+<p>max は、かっこの中の2つの数のうち大きいほうを取る、という意味です。0.5を引いてマイナスになるときは0にします（R も Python もこう計算します）。差を小さくする分だけカイ二乗値は小さくなり、p値は大きくなります。つまり、<b>有意になりにくい方向の調整</b>です。この補正を使うのは2×2の表（自由度1）で、それより大きい表には通常使いません。</p>
+
+<h3>図3：同じ表を3通りの方法で計算する</h3>
+<p>通学時間と、オンライン授業を希望するかをたずねた、という<b>作った仮のアンケート</b>です。人数を書き換えると、3つの方法の p値が計算し直されます。</p>
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="yp0">20人の例</button>
+    <button type="button" id="yp1">50人の例</button>
+    <button type="button" id="yp2">1000人の例</button>
+  </div>
+  <div class="tablewrap"><table class="ctab">
+    <thead><tr><th>観測度数（人）</th><th>希望する</th><th>希望しない</th><th>合計</th></tr></thead>
+    <tbody>
+      <tr><td>1時間以上</td><td><input type="number" id="y0" min="0" max="999" value="8" aria-label="通学1時間以上・希望する"></td><td><input type="number" id="y1" min="0" max="999" value="2" aria-label="通学1時間以上・希望しない"></td><td id="yr0"></td></tr>
+      <tr><td>1時間未満</td><td><input type="number" id="y2" min="0" max="999" value="3" aria-label="通学1時間未満・希望する"></td><td><input type="number" id="y3" min="0" max="999" value="7" aria-label="通学1時間未満・希望しない"></td><td id="yr1"></td></tr>
+    </tbody>
+  </table></div>
+  <svg id="ybars" viewBox="0 0 340 180" style="max-width:500px" role="img" aria-label="補正なしのカイ二乗検定、補正ありのカイ二乗検定、フィッシャーの正確確率検定の p値の横棒グラフ"></svg>
+  <div class="readout">
+    <span>カイ二乗値（補正なし）：<b id="yx0"></b></span>
+    <span>カイ二乗値（補正あり）：<b id="yx1"></b></span>
+    <span>期待度数の最小：<b id="yemin"></b></span>
+  </div>
+  <div class="explain" id="yexp" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>20人の例と50人の例</b>：補正なしだけが5%を下回ります。補正ありとフィッシャーは、ほぼ同じ値です。50人の例は期待度数がすべて5以上なのに、判定が方法で分かれます。結果を見てから都合のよい方法を選んではいけない理由が、ここにあります。</li>
+  <li><b>1000人の例</b>：3つの値が近くなります。各マスの期待度数が十分に大きいと、方法による違いは一般に小さくなります。ただし、p値が5%のすぐ近くにあるときは、判定が分かれることもあります。</li>
+</ul>
+<details>
+  <summary>もう少し詳しく：補正をすると、正しい答えに近づくのか</summary>
+  <p>補正をすると、フィッシャーの検定の p値に<b>近づくことが多い</b>のですが、補正が大きすぎて、かえって遠ざかることもあります。また、検定としては厳しくなりすぎることがあります。下の表は、本当は差がないのに5%水準で有意になってしまう確率を、起こりうるすべての表から計算したものです。5%に近いのが理想です。2つのグループの人数は同じで、「希望する」と答える確率も同じとします。「希望する」人数の合計は固定せず、調査のたびに変わるものとしています。</p>
+  <div class="tablewrap"><table class="ctab" style="min-width:430px">
+    <thead><tr><th>1グループの人数／「希望する」割合</th><th>補正なし</th><th>補正あり</th><th>フィッシャー</th></tr></thead>
+    <tbody id="yerr"></tbody>
+  </table></div>
+  <p>この6通りの条件では、補正なしは5%の前後（3.0〜6.5%）で、少し超えることもあります。補正ありとフィッシャーは、どれも5%を下回ります。こうした性質を「保守的（控えめ）」と呼び、その程度は人数や割合で変わります。誤って有意とすることは減りますが、本当にある差も見つけにくくなることがあります。そのため、期待度数が十分あるときは補正なしを使う、という考え方が広く見られます。</p>
+</details>
+
+<h3 id="which">2×2の表での使い分けの目安</h3>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>期待度数</th><th>使う検定</th></tr></thead>
+  <tbody>
+    <tr><td>4マスとも<br>5以上</td><td>補正なしのカイ二乗検定。フィッシャーの正確確率検定を使ってもかまいません</td></tr>
+    <tr><td>5未満の<br>マスがある</td><td><a href="../フィッシャーの正確確率検定/index.html#yates">フィッシャーの正確確率検定</a>。補正をしたカイ二乗検定も近似なので、代わりにはしません</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><b>見るのは期待度数です。</b>観測度数に5未満のマスがあっても、期待度数がすべて5以上なら、上の段に当たります。</li>
+  <li><b>5節の「5未満のマスが20%以下」と同じ目安です。</b>2×2の表は4マスなので、1マスでも5未満なら25%になり、20%を超えます。</li>
+  <li><b>5は慣習的な目安です。</b>4.8のように少し下回っただけで、結果が無効になるわけではありません。</li>
+  <li><b>どの方法にするかは、p値を見る前に決めます。</b></li>
+</ul>
+</section>
+
+<section>
+<h2>4. 似た検定との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>検定</th><th>使う場面</th></tr></thead>
+  <tbody>
+    <tr><td>カイ二乗検定（独立性）</td><td>別々の人を2つの項目で分けたクロス集計表で、項目どうしに関係があるか</td></tr>
+    <tr><td>カイ二乗検定（適合度）</td><td>1つの項目の分かれ方が、決めた割合に合っているか</td></tr>
+    <tr><td><a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a></td><td>期待度数の小さいマスがあるとき。近似を使わずに p値を計算する</td></tr>
+    <tr><td>McNemar 検定</td><td>同じ人に2回たずねた「はい・いいえ」の変化（授業の前と後など）。カイ二乗検定は使えない</td></tr>
+    <tr><td><a href="../CMH検定/index.html">CMH 検定</a></td><td>第3の項目（学年など）ごとに分けた2×2の表を、まとめて調べるとき</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>期待度数が小さいマスに気をつけます。</b>よく使われる目安は「期待度数が5未満のマスが全体の20%以下で、1未満のマスがない」ことです。満たさないときは、フィッシャーの正確確率検定を使うか、意味の近いカテゴリーをまとめます（2×2の表は<a href="#which">使い分けの目安</a>）。目安を見るのは観測度数ではなく期待度数です。この目安を満たしても、差を見つけられる人数とは限りません（<a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>）。</li>
+  <li><b>2×2の表では、連続性の補正をしたかどうかを書きます。</b>補正の有無で p値が変わります。書かないと、読者が分析ソフトの初期設定（補正あり）で計算し直したときに値が合いません。クラメールの V は、補正なしのカイ二乗値から計算するのが普通です。</li>
+  <li><b>割合（%）や平均ではなく、人数で検定します。</b>割合を入れると、人数の情報が失われ、p値がでたらめになります。</li>
+  <li><b>1人は1つのマスにだけ数えます。</b>複数回答の質問や、同じ人を2回数えた表には使えません。同じ人の前と後の比較には McNemar 検定を使います。</li>
+  <li><b>有意でも、関係の強さは分かりません。</b>人数が多いと、ほんのわずかな違いでも有意になります。クラメールの V や、行ごとの割合も示します。</li>
+  <li><b>どのマスがずれているかは、残差で確かめます。</b>表全体が有意になっても、どこが違うかは分かりません。標準化残差（調整済み残差）を見ると、期待より多いマス・少ないマスが分かります。</li>
+  <li><b>関係があっても、因果とは限りません。</b>学年などの第3の項目が両方に影響しているかもしれません（<a href="../交絡/index.html">交絡</a>）。</li>
+</ul>
+<div class="ng">住まいとアルバイトの日数の割合（%）の表でカイ二乗検定をした。</div>
+<div class="ok">住まいとアルバイトの日数のクロス集計表（人数）でカイ二乗検定をしたところ、関係が見られた（χ<sup>2</sup>(2) = ○、p = ○、クラメールの V = ○）。期待度数はすべて5以上だった。</div>
+<div class="ok">（2×2の表）独立性のカイ二乗検定（連続性の補正なし）を行った（χ<sup>2</sup>(1) = ○、p = ○、クラメールの V = ○）。期待度数はすべて5以上だった。</div>
+<div class="ok">（2×2の表）期待度数が5未満のマスがあったため、フィッシャーの正確確率検定（両側）を行った（p = ○）。</div>
+<p class="note">○には実際の値を入れます。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>tab &lt;- table(d$住まい, d$バイト日数)      # 人数のクロス集計表
+res &lt;- chisq.test(tab)
+res                                       # カイ二乗値、自由度、p値
+res$expected                              # 期待度数
+res$stdres                                # 標準化残差（どのマスがずれているか）
+fisher.test(tab)                          # 期待度数が小さいとき
+chisq.test(tab, correct = FALSE)          # 2×2 の表で、連続性の補正をしないとき（何も書かないと補正あり）
+chisq.test(c(9, 11, 8, 10, 7, 15), p = rep(1/6, 6))   # 適合度の検定（サイコロ）</code></pre>
+<h3>Python（pandas、scipy）</h3>
+<pre><code>import pandas as pd
+from scipy import stats
+tab = pd.crosstab(df["home"], df["work_days"])
+chi2, p, dof, expected = stats.chi2_contingency(tab)   # 期待度数も返る
+print(chi2, p, dof); print(expected)
+# 2×2 の表で、連続性の補正をしないとき（何も書かないと補正あり）
+chi2, p, dof, expected = stats.chi2_contingency(tab, correction=False)
+print(chi2, p, dof)
+print(stats.chisquare([9, 11, 8, 10, 7, 15]))         # 適合度の検定（どの目も同じ確率）</code></pre>
+<p class="note">列の名前は、R の例では日本語、Python の例では英語にしています。<b>2×2 の表</b>では、R の <code>chisq.test</code> も Python の <code>chi2_contingency</code> も、何も指定しないと<a href="#yates">連続性の補正（イェーツの補正）</a>をした値を出します。2×2 より大きい表では、どちらの書き方でも補正はかかりません。カイ二乗値は補正しない手計算の値以下になり、p値は同じか大きくなります。サイコロの数は例として書いた仮の値です。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<details>
+  <summary>人数が少ないときも、補正をすればフィッシャーの検定にしなくてよいですか？</summary>
+  <p>いいえ。補正をしても、カイ二乗分布による近似であることは変わりません。理由は<a href="../フィッシャーの正確確率検定/index.html#yates">フィッシャーの正確確率検定のページ</a>にまとめています。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>
+  <a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a>
+  <a href="../CMH検定/index.html">CMH検定</a>
+  <a href="../オッズ比/index.html">オッズ比</a>
+  <a href="../自由度/index.html">自由度</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../交絡/index.html">交絡</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：2×2の表の連続性の補正（イェーツの補正）の説明、補正なし・補正あり・フィッシャーの3通りの p値を比べる図、使い分けの目安、結果の書き方を足した。3つの p値は SciPy と照合した。</li>
+  <li>2026-12-15：作成。数を書き換えられるクロス集計表で期待度数・カイ二乗値・p値・クラメールの V を計算する図と、サイコロで適合度の検定をする図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                                                        // 正則化不完全ベータ関数
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function gammq(a, x) {                                                           // 正則化不完全ガンマ関数（上側）
+    if (x <= 0) return 1;
+    var lpre = -x + a * Math.log(x) - lgamma(a), FPMIN = 1e-300;
+    if (x < a + 1) {
+      var ap = a, sum = 1 / a, del = sum;
+      for (var n = 0; n < 1000; n++) { ap += 1; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; }
+      return 1 - sum * Math.exp(lpre);
+    }
+    var b = x + 1 - a, c = 1 / FPMIN, d = 1 / b, h = d;
+    for (var i = 1; i < 1000; i++) {
+      var an = -i * (i - a); b += 2;
+      d = an * d + b; if (Math.abs(d) < FPMIN) d = FPMIN;
+      c = b + an / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var dl = d * c; h *= dl; if (Math.abs(dl - 1) < 1e-15) break;
+    }
+    return Math.exp(lpre) * h;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pChi(x, k) { return gammq(k / 2, x / 2); }                              // カイ二乗分布の上側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function pnorm(x) { return 0.5 * erfc(-x / Math.SQRT2); }                        // 正規分布の下側確率
+  function crit(pfun, alpha, hi) {                                                 // 上側確率が alpha になる境目（二分法）
+    var lo = 0; hi = hi || 1000;
+    for (var e = 0; e < 20 && pfun(hi) > alpha; e++) { lo = hi; hi *= 2; }        // 上限が足りなければ広げる
+    for (var k = 0; k < 100; k++) { var mid = (lo + hi) / 2; if (pfun(mid) > alpha) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function tCrit(df, alpha) { alpha = alpha || 0.05; return crit(function (t) { return pT2(t, df); }, alpha, 1000); }   // 両側の境目
+  function zCrit(alpha) { alpha = alpha || 0.05; return crit(pZ2, alpha, 40); }
+  function chiCrit(k, alpha) { alpha = alpha || 0.05; return crit(function (x) { return pChi(x, k); }, alpha, 1000); }
+  function fCrit(d1, d2, alpha) { alpha = alpha || 0.05; return crit(function (f) { return pF(f, d1, d2); }, alpha, 1000); }
+  function dnorm(x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
+  function dt(x, df) { return Math.exp(lgamma((df + 1) / 2) - lgamma(df / 2) - 0.5 * Math.log(df * Math.PI) - (df + 1) / 2 * Math.log(1 + x * x / df)); }
+  function dchi(x, k) { if (x <= 0) return x < 0 ? 0 : (k === 2 ? 0.5 : k < 2 ? Infinity : 0); return Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lgamma(k / 2)); }
+  function df_(x, d1, d2) {
+    if (x <= 0) return x < 0 ? 0 : (d1 === 2 ? 1 : d1 < 2 ? Infinity : 0);
+    return Math.exp(0.5 * (d1 * Math.log(d1 * x) + d2 * Math.log(d2) - (d1 + d2) * Math.log(d1 * x + d2)) - Math.log(x)
+      - (lgamma(d1 / 2) + lgamma(d2 / 2) - lgamma((d1 + d2) / 2)));
+  }
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var d = 3; while (d < 6 && Number(p.toFixed(d)) === 0.05) d++; return p.toFixed(d); }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0 && d < 2) d = 2; var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function vari(a) { var m = mean(a); return a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1); }
+  window.__stat = { pT2: pT2, pChi: pChi, pF: pF, pZ2: pZ2, pnorm: pnorm, tCrit: tCrit, zCrit: zCrit, chiCrit: chiCrit, fCrit: fCrit, dt: dt, dchi: dchi, df_: df_, ibeta: ibeta, gammq: gammq };
+
+  // ---- SVG の小道具 ----
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+  // ---- 図1：独立性の検定 ----
+  var PRESETS = [[[30, 45, 25], [10, 30, 40]], [[20, 40, 30], [15, 26, 21]], [[3, 6, 4], [1, 4, 7]]];
+  var COLN = ["週0日", "週1〜2日", "週3日以上"], ROWN = ["実家", "一人暮らし"], RC = ["#0072B2", "#E69F00"];
+  function chiInd(O) {
+    var R = O.length, C = O[0].length, rt = [], ct = [], N = 0, E = [], chi = 0;
+    for (var i = 0; i < R; i++) { rt.push(O[i].reduce(function (s, v) { return s + v; }, 0)); N += rt[i]; }
+    for (var j = 0; j < C; j++) { var s = 0; for (var i2 = 0; i2 < R; i2++) s += O[i2][j]; ct.push(s); }
+    var ok = N > 0 && rt.every(function (v) { return v > 0; }) && ct.every(function (v) { return v > 0; });
+    for (var a = 0; a < R; a++) { E.push([]); for (var b = 0; b < C; b++) { var e = N > 0 ? rt[a] * ct[b] / N : 0; E[a].push(e); if (ok) chi += (O[a][b] - e) * (O[a][b] - e) / e; } }
+    var df = (R - 1) * (C - 1);
+    return { rt: rt, ct: ct, N: N, E: E, chi: chi, df: df, ok: ok, p: ok ? pChi(chi, df) : null, V: ok ? Math.sqrt(chi / (N * (Math.min(R, C) - 1))) : null };
+  }
+  window.__chi = chiInd;
+  function readO() {                                  // 0〜9999 の整数だけを受け付ける。だめなら null
+    var O = [[], []];
+    for (var i = 0; i < 2; i++) for (var j = 0; j < 3; j++) {
+      var s = String($("o" + i + j).value).trim();
+      if (!/^\d+$/.test(s) || Number(s) > 9999) return null;
+      O[i].push(Number(s));
+    }
+    return O;
+  }
+  function setO(O) { for (var i = 0; i < 2; i++) for (var j = 0; j < 3; j++) $("o" + i + j).value = String(O[i][j]); draw1(); }
+  function blank(msg) {
+    ["rt0", "rt1", "ct0", "ct1", "ct2", "gt", "chi", "pv", "cv", "dfv"].forEach(function (id) { $(id).textContent = "—"; });
+    for (var a = 0; a < 2; a++) for (var b = 0; b < 3; b++) $("e" + a + b).textContent = "—";
+    clear($("bars"));
+    $("explain").textContent = msg;
+  }
+  function fmtE(e) { var d = 1; while (d < 6 && ((e < 5 && Number(e.toFixed(d)) === 5) || (e < 1 && Number(e.toFixed(d)) === 1))) d++; return e.toFixed(d); }   // 目安の5と1の近くは桁を増やす
+  function draw1() {
+    var O = readO();
+    if (!O) { blank("表には 0〜9999 の整数（人数）を入れてください。小数・負の数・空欄があると計算しません。"); return; }
+    var c = chiInd(O);
+    for (var i = 0; i < 2; i++) $("rt" + i).textContent = c.rt[i];
+    for (var j = 0; j < 3; j++) $("ct" + j).textContent = c.ct[j];
+    $("gt").textContent = c.N;
+    if (!c.ok) { blank("合計が0の行か列があるので、期待度数が0になり、カイ二乗値も自由度も決まりません。"); for (var i3 = 0; i3 < 2; i3++) $("rt" + i3).textContent = c.rt[i3]; for (var j3 = 0; j3 < 3; j3++) $("ct" + j3).textContent = c.ct[j3]; $("gt").textContent = c.N; return; }
+    $("dfv").textContent = c.df;
+    var small = 0, tiny = 0;
+    for (var a = 0; a < 2; a++) for (var b = 0; b < 3; b++) {
+      var e = c.E[a][b]; if (e < 5) small++; if (e < 1) tiny++;
+      $("e" + a + b).textContent = fmtE(e) + (e < 5 ? " ※" : "");
+    }
+    var bad = small / 6 > 0.2 || tiny > 0;
+    var svg = $("bars"); clear(svg);
+    var L = 40, R = 620, T = 14, B = 210, mx = 1;
+    for (var a2 = 0; a2 < 2; a2++) for (var b2 = 0; b2 < 3; b2++) mx = Math.max(mx, O[a2][b2], c.E[a2][b2]);
+    mx *= 1.1;
+    var sy = function (v) { return B - v / mx * (B - T); }, gw = (R - L) / 3;
+    var st = Math.pow(10, Math.floor(Math.log(mx) / Math.LN10)); if (mx / st < 3) st /= 2; st = Math.max(1, st);
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 0; v <= mx; v += st) {
+      el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = v;
+    }
+    for (var b3 = 0; b3 < 3; b3++) {
+      for (var a3 = 0; a3 < 2; a3++) {
+        var x0 = L + gw * b3 + gw * 0.15 + a3 * gw * 0.36, w = gw * 0.3;
+        el(svg, "rect", { x: x0, y: sy(O[a3][b3]), width: w, height: B - sy(O[a3][b3]), fill: RC[a3], "fill-opacity": 0.8 });
+        el(svg, "rect", { x: x0, y: sy(c.E[a3][b3]), width: w, height: B - sy(c.E[a3][b3]), fill: "none", stroke: "#57606a", "stroke-width": 2, "stroke-dasharray": "5 3" });
+        el(svg, "text", { x: x0 + w / 2, y: B + 16, "text-anchor": "middle", "font-size": "11", fill: "#57606a" }).textContent = ROWN[a3];
+      }
+      el(svg, "text", { x: L + gw * (b3 + 0.5), y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = COLN[b3];
+    }
+    el(svg, "line", { x1: L, x2: R, y1: B, y2: B, stroke: "#57606a" });
+    $("chi").textContent = c.chi.toFixed(2); $("pv").textContent = fmtP(c.p) + (bad ? "（参考値）" : ""); $("cv").textContent = c.V.toFixed(3);
+    var share = function (i) { return (O[i][2] / c.rt[i] * 100).toFixed(0); };
+    var msg = "週3日以上アルバイトをしている割合は、実家の学生で " + share(0) + "%、一人暮らしの学生で " + share(1) + "% です。カイ二乗値は " + c.chi.toFixed(2) + "、p値は " + fmtP(c.p);
+    if (bad) {
+      msg += "（参考値）です。期待度数が5未満のマスが " + small + "個（6マスのうち " + (small / 6 * 100).toFixed(0) + "%）" + (tiny > 0 ? "、1未満のマスが " + tiny + "個" : "") +
+        "あり（表の ※）、目安を満たしません。カイ二乗分布による p値の近似が悪いので、この p値で判定せず、フィッシャーの正確確率検定を使うか、カテゴリーをまとめます。";
+    } else {
+      msg += (c.p < 0.05 ? " で、「住まいとアルバイトの日数は関係がない」は5%水準で棄却されます。" : " で、5%水準では関係があるとは言えません。") + "クラメールの V は " + c.V.toFixed(3) + " です。";
+      if (small > 0) msg += "期待度数が5未満のマスが1個あります（表の ※）。6マスのうち17%で、目安（20%以下、1未満のマスなし）の範囲内です。";
+    }
+    $("explain").textContent = msg;
+  }
+  for (var i = 0; i < 2; i++) for (var j = 0; j < 3; j++) $("o" + i + j).addEventListener("input", draw1);
+  [["pr1", 0], ["pr2", 1], ["pr3", 2]].forEach(function (q) {
+    $(q[0]).addEventListener("click", function () { setO(PRESETS[q[1]]); });
+  });
+  $("x10").addEventListener("click", function () {
+    var O = readO();
+    if (!O) return;
+    if (O.some(function (row) { return row.some(function (v) { return v * 10 > 9999; }); })) { $("explain").textContent = "数が大きくなりすぎるので、10倍にできません。例のボタンで戻してください。"; return; }
+    setO(O.map(function (row) { return row.map(function (v) { return v * 10; }); }));
+  });
+  draw1();
+
+  // ---- 図3：補正なし・補正あり・フィッシャー ----
+  var LF = [0]; for (var lf = 1; lf <= 4000; lf++) LF.push(LF[lf - 1] + Math.log(lf));          // 階乗の対数
+  function lch(n, k) { return LF[n] - LF[k] - LF[n - k]; }
+  function three(a, b, c, d) {
+    var r1 = a + b, r2 = c + d, c1 = a + c, c2 = b + d, N = r1 + r2;
+    if (!r1 || !r2 || !c1 || !c2) return null;
+    var E = [r1 * c1 / N, r1 * c2 / N, r2 * c1 / N, r2 * c2 / N], dif = Math.abs(a - E[0]), cor = Math.max(0, dif - 0.5);   // 2×2 では4マスとも差の大きさが同じ
+    var inv = E.reduce(function (s, e) { return s + 1 / e; }, 0), x0 = dif * dif * inv, x1 = cor * cor * inv;
+    var lo = Math.max(0, c1 - r2), hi = Math.min(r1, c1), pr = function (x) { return Math.exp(lch(r1, x) + lch(r2, c1 - x) - lch(N, c1)); }, po = pr(a), pf = 0;
+    for (var x = lo; x <= hi; x++) { var q = pr(x); if (q <= po * (1 + 1e-7)) pf += q; }
+    return { x0: x0, x1: x1, dif: dif, p: [pChi(x0, 1), pChi(x1, 1), Math.min(1, pf)], emin: Math.min.apply(null, E) };
+  }
+  window.__three = three;
+  function sig(p) { return p < 0.05 - 1e-9; }
+  var YN = ["カイ二乗検定（補正なし）", "カイ二乗検定（補正あり）", "フィッシャーの正確確率検定"], YC = ["#0072B2", "#E69F00", "#009E73"];
+  var YP = [[8, 2, 3, 7], [16, 9, 9, 16], [280, 220, 250, 250]];
+  function drawY() {
+    var v = [], bad = false, svg = $("ybars");
+    for (var i = 0; i < 4; i++) { var s = String($("y" + i).value).trim(); if (!/^\d+$/.test(s) || Number(s) > 999) bad = true; v.push(Number(s)); }
+    YP.forEach(function (q, k) { $("yp" + k).setAttribute("aria-pressed", String(!bad && q.join() === v.join())); });
+    clear(svg);
+    var t = bad ? null : three(v[0], v[1], v[2], v[3]);
+    $("yr0").textContent = bad ? "—" : v[0] + v[1]; $("yr1").textContent = bad ? "—" : v[2] + v[3];
+    if (!t) {
+      ["yx0", "yx1", "yemin"].forEach(function (id) { $(id).textContent = "—"; });
+      $("yexp").textContent = bad ? "表には 0〜999 の整数（人数）を入れてください。" : "合計が0の行か列があるので、検定できません。"; return;
+    }
+    var L = 4, R = 270, mx = Math.max(0.1, Math.max.apply(null, t.p)), sx = function (p) { return L + p / mx * (R - L); };
+    t.p.forEach(function (p, k) {
+      var y = 16 + k * 50;
+      el(svg, "text", { x: L, y: y, "font-size": "14", fill: "#1f2328" }).textContent = YN[k];
+      el(svg, "rect", { x: L, y: y + 6, width: Math.max(1, sx(p) - L), height: 18, fill: YC[k], "fill-opacity": 0.85 });
+      el(svg, "line", { x1: sx(0.05), x2: sx(0.05), y1: y + 3, y2: y + 27, stroke: "#1f2328", "stroke-width": 2, "stroke-dasharray": "4 3" });
+      el(svg, "text", { x: sx(p) + 6, y: y + 20, "font-size": "14", "font-weight": "700", fill: "#1f2328" }).textContent = fmtP(p);
+    });
+    el(svg, "text", { x: Math.max(L, sx(0.05) - 10), y: 170, "font-size": "14", fill: "#1f2328" }).textContent = "点線：5%（0.05）";
+    $("yx0").textContent = t.x0.toFixed(2); $("yx1").textContent = t.x1.toFixed(2); $("yemin").textContent = fmtE(t.emin) + "人" + (t.emin < 5 ? "（5未満）" : "");
+    var S = t.p.map(sig), n = S.filter(Boolean).length, m = "p値は、補正なし " + fmtP(t.p[0]) + "、補正あり " + fmtP(t.p[1]) + "、フィッシャー " + fmtP(t.p[2]) + " です。";
+    m += n === 3 ? "どの方法でも5%水準で有意です。" : n === 0 ? "どの方法でも5%水準では有意ではありません。" :
+      "5%水準で有意になるのは" + ["補正なし", "補正あり", "フィッシャー"].filter(function (_, k) { return S[k]; }).join("と") + "だけで、方法によって判定が分かれます。";
+    m += t.emin < 5 ? "期待度数が5未満のマスがあるので、目安ではフィッシャーの正確確率検定を使います。" : "期待度数はすべて5以上なので、目安では補正なしのカイ二乗検定を使えます。";
+    $("yexp").textContent = m;
+  }
+  for (var y4 = 0; y4 < 4; y4++) $("y" + y4).addEventListener("input", drawY);
+  YP.forEach(function (q, k) { $("yp" + k).addEventListener("click", function () { q.forEach(function (n, i) { $("y" + i).value = String(n); }); drawY(); }); });
+  drawY();
+  // 本当は差がないのに有意になる確率（起こりうる表をすべて数える）
+  function errRate(n, q) {
+    var r = [0, 0, 0], f = function (k) { return Math.exp(lch(n, k) + k * Math.log(q) + (n - k) * Math.log(1 - q)); };
+    for (var a = 0; a <= n; a++) for (var c = 0; c <= n; c++) { var t = three(a, n - a, c, n - c); if (t) t.p.forEach(function (p, k) { if (sig(p)) r[k] += f(a) * f(c); }); }
+    return r;
+  }
+  window.__err = errRate;
+  [[10, 0.2], [10, 0.5], [25, 0.2], [25, 0.5], [50, 0.2], [50, 0.5]].forEach(function (q) {
+    var tr = document.createElement("tr");
+    [q[0] + "人／" + Math.round(q[1] * 100) + "%"].concat(errRate(q[0], q[1]).map(function (v) { return (v * 100).toFixed(1) + "%"; })).forEach(function (s) { var td = document.createElement("td"); td.textContent = s; tr.appendChild(td); });
+    $("yerr").appendChild(tr);
+  });
+
+  // ---- 図2：適合度の検定 ----
+  var ROLLS = [30, 60, 120, 600], nroll = 60, rd = rng(4242);
+  function roll(loaded) {
+    var cnt = [0, 0, 0, 0, 0, 0];
+    for (var k = 0; k < nroll; k++) {
+      var u = rd(), face;
+      if (loaded) face = u < 0.25 ? 5 : Math.min(4, Math.floor((u - 0.25) / 0.15));
+      else face = Math.min(5, Math.floor(u * 6));
+      cnt[face]++;
+    }
+    var E = nroll / 6, chi = cnt.reduce(function (s, o) { return s + (o - E) * (o - E) / E; }, 0), p = pChi(chi, 5);
+    var svg = $("dice"); clear(svg);
+    var L = 40, R = 620, T = 14, B = 190, mx = Math.max(E * 1.6, Math.max.apply(null, cnt) * 1.1);
+    var sy = function (v) { return B - v / mx * (B - T); }, w = (R - L) / 6;
+    var st = Math.pow(10, Math.floor(Math.log(mx) / Math.LN10)); if (mx / st < 3) st /= 2; st = Math.max(1, st);
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 0; v <= mx; v += st) {
+      el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = Math.round(v);
+    }
+    cnt.forEach(function (o, f) {
+      var x0 = L + w * f + w * 0.2;
+      el(svg, "rect", { x: x0, y: sy(o), width: w * 0.6, height: B - sy(o), fill: "#009E73", "fill-opacity": 0.8 });
+      el(svg, "text", { x: x0 + w * 0.3, y: sy(o) - 4, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = o;
+      el(svg, "text", { x: x0 + w * 0.3, y: B + 18, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = (f + 1) + "の目";
+    });
+    el(svg, "line", { x1: L, x2: R, y1: sy(E), y2: sy(E), stroke: "#57606a", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    el(svg, "line", { x1: L, x2: R, y1: B, y2: B, stroke: "#57606a" });
+    $("dchi").textContent = chi.toFixed(2); $("dp").textContent = fmtP(p);
+    var msg = (loaded ? "6が出やすいサイコロ" : "公平なサイコロ") + "を " + nroll + "回振ると、6の目は " + cnt[5] + "回出ました（公平だと仮定したときの期待回数は " + num(E, 1) + "回）。カイ二乗値は " + chi.toFixed(2) + "、p値は " + fmtP(p) + " です。";
+    if (loaded) msg += p < 0.05 ? "「どの目も6分の1」は棄却されます。" : "偏りのあるサイコロですが、この回数では見分けられませんでした。振る回数を増やしてみてください。";
+    else msg += p < 0.05 ? "公平なサイコロでも、偶然このように有意になることが、およそ20回に1回あります。" : "公平なサイコロなので、多くの場合このように有意になりません。";
+    if (E < 5) msg += "（期待される回数が5回未満なので、p値の近似は粗くなります。）";
+    $("dexp").textContent = msg;
+  }
+  $("rolls").addEventListener("input", function (e) {
+    nroll = ROLLS[Number(e.target.value)]; $("rollsVal").textContent = nroll + " 回";
+    clear($("dice")); $("dchi").textContent = "—"; $("dp").textContent = "—"; $("dexp").textContent = "ボタンを押すと、" + nroll + "回振った結果がここに出ます。";
+  });
+  $("rollsVal").textContent = nroll + " 回";
+  $("fair").addEventListener("click", function () { roll(false); });
+  $("loaded").addEventListener("click", function () { roll(true); });
+  roll(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>置換検定（並べ替え）：グループの名札をシャッフルして、差が偶然で出るかを確かめる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、置換検定（並べ替え検定）を説明する解説ページです。2つの教え方の小テストの点の仮のデータで、グループの名札（ラベル）だけをシャッフルして平均の差を計算することをボタンでくり返し、差の分布を作って p値を求める様子を確かめられます。すべての並べ替えで数えた正確な p値や t検定との違い、並べ替えてよい単位の注意も説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>置換検定（並べ替え）：グループの名札をシャッフルして、差が偶然で出るかを確かめる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>置換検定</b>（並べ替え検定）は、「グループの違いに意味がない」としたら、点数につけた<b>グループの名札をつけかえても</b>差は同じくらい出るはずだ、という考えで p値を求める方法です。名札をシャッフルして差を計算することを何千回もくり返し、今回の差がその中でどれくらい珍しいかを数えます。</p>
+  <p>たとえるなら、16枚の答案を、教え方の名札を伏せたまま適当に8枚ずつ2つの山に分け直し、山の平均の差を見るくじ引きです。くじ引きでは今回ほどの差がめったに出ないなら、名札（教え方）には意味がありそうだと考えます。分布の形について仮定をほとんど置かずにすむのが長所です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：名札のシャッフルをくり返す</h2>
+<p>16人の学生をくじ引きで8人ずつに分け、一方を新しい教え方、もう一方を従来の教え方で教えた後の小テストの点（<b>作った仮のデータ</b>）です。ボタンを押すと、16人の点はそのままで、名札（新・旧）だけをシャッフルして8人ずつに分け直し、平均の差を計算します。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="b1" class="primary">名札を1回シャッフル</button>
+    <button type="button" id="b100">100回シャッフル</button>
+    <button type="button" id="b1000">1000回シャッフル</button>
+    <button type="button" id="breset">元の名札に戻して記録を消す</button>
+  </div>
+  <h3 style="margin-top:6px">いまの名札のつけ方</h3>
+  <svg id="dots" viewBox="0 0 640 170" role="img" aria-label="16人の点と、いまの名札のつけ方"></svg>
+  <div class="legend"><span style="--c:#E69F00">「新」の名札</span><span style="--c:#0072B2">「旧」の名札</span><span style="--c:#1f2328">縦の線は名札ごとの平均</span></div>
+  <div class="readout"><span>いまの名札での平均の差（新 − 旧）：<b id="rCur"></b></span><span>実際の名札での差：<b id="rObs"></b></span></div>
+
+  <h3>シャッフルで出た差の分布</h3>
+  <svg id="hist" viewBox="0 0 640 260" role="img" aria-label="シャッフルで出た平均の差の分布"></svg>
+  <div class="legend"><span style="--c:#0072B2">差の大きさが実際の差以上（p値に数える）</span><span style="--c:#8c959f">実際の差より小さい</span><span style="--c:#E69F00">オレンジの縦線は実際の差（とその符号を反対にした値）</span></div>
+  <div class="readout">
+    <span>シャッフルした回数：<b id="rN"></b></span>
+    <span>差の大きさが実際の差以上だった回数：<b id="rB"></b></span>
+    <span>その割合（p値の見積もり）：<b id="rP"></b></span>
+  </div>
+  <div class="readout">
+    <span>すべての分け方（12,870通り）で数えた正確な p値：<b id="rExact"></b></span>
+    <span>参考：等分散を仮定した t検定の p値：<b id="rT"></b></span>
+  </div>
+  <div class="explain" id="explain">ボタンを押すと、結果がここに出ます。</div>
+</div>
+<p>まず「名札を1回シャッフル」を何度か押して、名札が入れかわる様子と、シャッフルのたびに差が変わること（同じ差が出ることもあります）を見てください。次に「1000回シャッフル」を押すと、名札に意味がないときの差の分布ができます。途中で少し離れることもありますが、回数を増やしていくと、見積もった p値は、すべての分け方で数えた正確な p値に近づいていきます。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<ol>
+  <li><b>実際の差を計算する</b>：ここでは「新の平均 − 旧の平均」です。差でなくても、中央値の差など、比べたい量なら何でもかまいません。</li>
+  <li><b>名札をシャッフルする</b>：帰無仮説「教え方で点の分布は変わらない」が正しければ、どの点にどの名札がついていても同じように起こりえたはずです。人数（8人と8人）は変えずに、名札だけを入れかえます。</li>
+  <li><b>差を計算して記録する</b>：これを何千回もくり返すと、「名札に意味がないときの差の分布」ができます。</li>
+  <li><b>p値を数える</b>：差の大きさ（符号を無視した値）が実際の差以上だった割合が、両側の p値です。</li>
+</ol>
+<div class="eq">p値 ≈ （|シャッフルの差| ≥ |実際の差| だった回数） ÷ （シャッフルした回数）</div>
+<p>16人を8人ずつに分ける分け方は全部で <sub>16</sub>C<sub>8</sub> = 12,870通りしかないので、この例ではすべてを数えて正確な p値を出せます。人数が多いと分け方が天文学的な数になるため、ふつうは数千〜数万回の無作為なシャッフルで見積もります。</p>
+<details>
+  <summary>p値の数え方の細かい点（+1 の補正、並べ替えてよい条件）</summary>
+  <p><b>+1 の補正</b>：無作為にシャッフルするときは、実際の名札のつけ方も「1回分」として数え、（今回以上だった回数 + 1）÷（シャッフルした回数 + 1）とする書き方もよく使われます。p値がちょうど 0 になるのを防ぎ、有意水準を守るための補正です。Python の <code>scipy.stats.permutation_test</code> はこの形で計算します。回数が数千回あれば、補正の有無で結論が変わることはまずありません。</p>
+  <p><b>並べ替えてよい条件</b>：名札をつけかえてよいのは、帰無仮説の下で、どの人がどちらのグループにいても同じように起こりえたと言えるときです（交換可能性と言います）。くじ引きでクラスを分けた実験なら自然に成り立ちます。「平均は同じだが、ばらつきが大きく違う」ような場合は、平均の差だけを検定しているつもりでも、ばらつきの違いにも反応してしまうことがあります。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>手法</th><th>何をくり返す・仮定するか</th><th>主な使い道</th></tr></thead>
+  <tbody>
+    <tr><td>置換検定</td><td>グループの名札を並べ替える。分布の形の仮定は少ない</td><td>「グループに違いがない」の検定（p値）</td></tr>
+    <tr><td><a href="../ブートストラップ/index.html">ブートストラップ</a></td><td>手元のデータから復元抽出（同じ人を何度も選んでよい）</td><td>推定値のばらつきや信頼区間</td></tr>
+    <tr><td><a href="../t検定/index.html">t検定</a></td><td>帰無仮説の下で、平均の差を標準誤差で割った t値が t分布に従うことを使い、式で計算</td><td>平均の差の検定。人数が多いか、分布が正規分布に近いとき</td></tr>
+    <tr><td><a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a></td><td>点を順位に置きかえてから並べ替える（順位での置換検定）</td><td>外れ値がある、順序しか意味のないデータ</td></tr>
+    <tr><td><a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a></td><td>2×2表で、合否の名札を並べ替えるのと同じ計算</td><td>人数の少ない2×2表</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>並べ替える単位を、データの取り方に合わせます。</b>同じ人の前後を比べるなら、人ごとに「前」「後」の名札を入れかえます（全員をまぜて並べ替えない）。クラス単位で教え方を割り当てたなら、クラス単位で並べ替えます。</li>
+  <li><b>シャッフルの回数と乱数の種を書きます。</b>無作為なシャッフルの p値は、やり直すと少し変わります。「10,000回の並べ替えによる置換検定」のように回数を書き、乱数の種（<code>set.seed</code> など）を固定して再現できるようにします。</li>
+  <li><b>何の差を比べたかを書きます。</b>平均の差か、中央値の差かで結果は変わります。比べる量は、データを見る前に決めます。</li>
+  <li><b>分布の仮定が少ないだけで、万能ではありません。</b>人数が少なければ差を見分ける力（検出力）は低く、因果を示すわけでもありません。</li>
+</ul>
+<div class="ng">置換検定をしたので、正規分布かどうかを気にせず、どんなデータでも正しい結論が出る。</div>
+<div class="ok">新しい教え方のグループと従来の教え方のグループの平均点の差を、名札を10,000回並べ替える置換検定（両側、乱数の種 1）で調べた。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は、R の例では日本語（点、グループ）、Python の例では英語（score, group）にしています。グループは「新」「旧」の2種類です。</p>
+<h3>R（追加のパッケージなし）</h3>
+<pre><code>set.seed(1)
+diff_mean &lt;- function(g) mean(d$点[g == "新"]) - mean(d$点[g == "旧"])
+obs  &lt;- diff_mean(d$グループ)                      # 実際の差
+perm &lt;- replicate(10000, diff_mean(sample(d$グループ)))   # 名札だけを並べ替える
+b &lt;- sum(abs(perm) &gt;= abs(obs) - 1e-8)            # 小数の丸めの誤差を見込んで数える
+(b + 1) / (10000 + 1)                              # 両側の p値</code></pre>
+<h3>Python（scipy）</h3>
+<pre><code>import numpy as np
+from scipy import stats
+a = df.loc[df["group"] == "新", "score"].to_numpy()
+b = df.loc[df["group"] == "旧", "score"].to_numpy()
+def abs_diff(x, y, axis):   # 差の大きさ（符号を無視）を統計量にする
+    return np.abs(np.mean(x, axis=axis) - np.mean(y, axis=axis))
+res = stats.permutation_test((a, b), abs_diff, permutation_type="independent",
+                             n_resamples=10000, alternative="greater", random_state=1)
+print(res.statistic, res.pvalue)   # 図と同じ「差の大きさが実際以上」の割合（+1 の補正つき）</code></pre>
+<p class="note">差そのものを統計量にして <code>alternative="two-sided"</code> とすると、scipy は左右の片側の p値の小さい方を2倍するので、図の数え方とは少し違う値になることがあります。scipy は、分け方の総数が <code>n_resamples</code> 以下なら、すべての分け方を数えた正確な p値を出します。新しい版の scipy では、乱数の種を <code>rng=</code> で指定するよう変わりつつあります。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a>
+  <a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成（統計用語集の1語）。名札のシャッフルをボタンでくり返して差の分布を作り、すべての分け方で数えた正確な p値と比べる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+// ---- 仮のデータ（小テストの点） ----
+  var NEW = [72, 65, 80, 77, 69, 84, 75, 70], OLD = [64, 70, 61, 73, 58, 67, 66, 62];
+  var X = NEW.concat(OLD), N = X.length, K = NEW.length, TOT = sum(X);
+  // 差（新 − 旧）は (2×新の合計 − 全体の合計) ÷ 8。整数のまま比べて丸めの誤差を避ける
+  function keyOf(lab) { var s = 0; for (var i = 0; i < N; i++) if (lab[i]) s += X[i]; return 2 * s - TOT; }
+  function diffOf(key) { return key / K; }
+  var orig = X.map(function (v, i) { return i < K; });
+  var KOBS = keyOf(orig);
+  // すべての分け方を数える
+  var exactB = 0, exactN = 0;
+  for (var m = 0; m < (1 << N); m++) {
+    var c = 0, s = 0;
+    for (var i = 0; i < N; i++) if (m & (1 << i)) { c++; s += X[i]; }
+    if (c !== K) continue;
+    exactN++; if (Math.abs(2 * s - TOT) >= Math.abs(KOBS)) exactB++;
+  }
+  // 参考の t検定（等分散）
+  var mN = mean(NEW), mO = mean(OLD), sp2 = ((K - 1) * Math.pow(sdev(NEW), 2) + (K - 1) * Math.pow(sdev(OLD), 2)) / (2 * K - 2);
+  var tval = (mN - mO) / Math.sqrt(sp2 * 2 / K), pt = pT2(tval, 2 * K - 2);
+  window.__page = { exactB: exactB, exactN: exactN, obs: diffOf(KOBS), t: tval, pt: pt };
+
+  var lab = orig.slice(), rec = {}, nrec = 0, brec = 0, seed = 1, r = rng(2026);
+  function shuffle() {
+    var idx = X.map(function (v, i) { return i; });
+    for (var i = N - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+    var l = X.map(function () { return false; });
+    for (var k = 0; k < K; k++) l[idx[k]] = true;
+    return l;
+  }
+  function record(l) {
+    var k = keyOf(l); rec[k] = (rec[k] || 0) + 1; nrec++;
+    if (Math.abs(k) >= Math.abs(KOBS)) brec++;
+    return k;
+  }
+
+  function drawDots() {
+    var svg = $("dots"); clear(svg);
+    var L = 110, R = 620, x0 = 55, x1 = 90;
+    var sx = function (v) { return L + (v - x0) / (x1 - x0) * (R - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 55; v <= 90; v += 5) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: 10, y2: 130, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: 148, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "text", { x: (L + R) / 2, y: 166, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "小テストの点";
+    [{ on: true, y: 40, c: "#E69F00", name: "「新」の名札" }, { on: false, y: 100, c: "#0072B2", name: "「旧」の名札" }].forEach(function (row) {
+      el(svg, "text", { x: 8, y: row.y + 4, "font-size": "13", fill: "#1f2328" }).textContent = row.name;
+      var vals = [];
+      X.forEach(function (v, i) {
+        if (lab[i] !== row.on) return;
+        vals.push(v);
+        var moved = lab[i] !== orig[i];
+        el(svg, "circle", { cx: sx(v), cy: row.y + ((i % 3) - 1) * 9, r: 7, fill: row.c, "fill-opacity": 0.8, stroke: moved ? "#1f2328" : "none", "stroke-width": 1.5 });
+      });
+      var mm = mean(vals);
+      el(svg, "line", { x1: sx(mm), x2: sx(mm), y1: row.y - 22, y2: row.y + 22, stroke: "#1f2328", "stroke-width": 3 });
+    });
+    el(svg, "text", { x: R, y: 12, "text-anchor": "end", "font-size": "11", fill: "#57606a" }).textContent = "黒い縁の点は、実際とは違う名札がついた人";
+  }
+
+  function drawHist() {
+    var svg = $("hist"); clear(svg);
+    var L = 46, R = 624, T = 12, B = 206, lo = -12, hi = 12;
+    var sx = function (v) { return L + (v - lo) / (hi - lo) * (R - L); };
+    var keys = Object.keys(rec).map(Number), cmax = 1;
+    keys.forEach(function (k) { cmax = Math.max(cmax, rec[k]); });
+    var sy = function (c) { return B - c / cmax * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = lo; v <= hi; v += 2) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: v === 0 ? "#c0c6cc" : "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: B + 16, "text-anchor": "middle" }, g).textContent = v > 0 ? "+" + v : v < 0 ? "−" + (-v) : "0";
+    }
+    el(svg, "line", { x1: L, x2: R, y1: B, y2: B, stroke: "#57606a" });
+    el(svg, "text", { x: L - 6, y: T + 8, "text-anchor": "end", "font-size": "11" }).textContent = cmax;
+    el(svg, "text", { x: L - 6, y: B, "text-anchor": "end", "font-size": "11" }).textContent = 0;
+    var w = (R - L) / ((hi - lo) * 4);
+    keys.forEach(function (k) {
+      var d = diffOf(k), tail = Math.abs(k) >= Math.abs(KOBS);
+      el(svg, "rect", { x: sx(d) - w * 0.45, y: sy(rec[k]), width: w * 0.9, height: B - sy(rec[k]), fill: tail ? "#0072B2" : "#8c959f" });
+    });
+    var od = diffOf(KOBS);
+    [od, -od].forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#E69F00", "stroke-width": 2.5 }); });
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "名札をシャッフルしたときの平均の差（新 − 旧、点）";
+    if (!nrec) el(svg, "text", { x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", "font-size": "14", fill: "#57606a" }).textContent = "シャッフルのボタンを押してください";
+  }
+
+  function fmtD(v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + " 点"; }
+  function show(lastKey, many) {
+    drawDots(); drawHist();
+    $("rCur").textContent = fmtD(diffOf(keyOf(lab)));
+    $("rN").textContent = nrec ? nrec + " 回" : "—";
+    $("rB").textContent = nrec ? brec + " 回" : "—";
+    $("rP").textContent = !nrec ? "—" : nrec < 100 ? "100回以上で表示" : brec === 0 ? "0（" + nrec + "回中0回）" : fmtP(brec / nrec);
+    if (!nrec) { $("explain").textContent = "ボタンを押すと、結果がここに出ます。"; return; }
+    var ex = exactB / exactN, msg;
+    if (!many) {
+      var d = diffOf(lastKey);
+      msg = "今回のシャッフルでは、差は " + fmtD(d) + " でした。実際の差 " + fmtD(diffOf(KOBS)) + " と比べると、大きさが" +
+        (Math.abs(lastKey) >= Math.abs(KOBS) ? "同じか大きいので、p値に数えます。" : "小さいので、p値には数えません。");
+    } else {
+      msg = nrec + "回シャッフルして、差の大きさが実際の差以上になったのは " + brec + "回（割合 " + (brec ? fmtP(brec / nrec) : "0") + "）でした。" +
+        "すべての分け方で数えた正確な p値は " + fmtP(ex) + " です。名札に意味がないとしたら、今回ほどの差は" +
+        (ex < 0.05 ? "めったに出ないので、有意水準5%で有意と判断します。" : "それほど珍しくないので、有意水準5%では有意ではありません。");
+    }
+    $("explain").textContent = msg;
+  }
+  $("b1").addEventListener("click", function () { lab = shuffle(); var k = record(lab); show(k, false); });
+  function many(n) { for (var i = 0; i < n; i++) { lab = shuffle(); record(lab); } show(null, true); }
+  $("b100").addEventListener("click", function () { many(100); });
+  $("b1000").addEventListener("click", function () { many(1000); });
+  $("breset").addEventListener("click", function () { lab = orig.slice(); rec = {}; nrec = 0; brec = 0; r = rng(2026 + (++seed)); show(null, false); });
+  $("rObs").textContent = fmtD(diffOf(KOBS));
+  $("rExact").textContent = fmtP(exactB / exactN) + "（" + exactB.toLocaleString("ja-JP") + " / " + exactN.toLocaleString("ja-JP") + " 通り）";
+  $("rT").textContent = fmtP(pt);
+  show(null, false);
+})();
+</script>
+</body>
+</html>

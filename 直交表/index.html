@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>直交表（実験計画法）：全部の組み合わせを試さずに、少ない実験で各要因の効果を見積もる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、実験計画法の直交表（L8 直交表）を説明する解説ページです。カフェのチラシの紙の色・見出し・写真・配る時間帯という4つの要因を、全16通りではなく8回の実験で調べる仮の例で、各要因の効果（主効果）が全部の組み合わせを試した場合と同じように見積もれることを確かめられます。交互作用がある列に要因を割り付けると、その要因の効果と交互作用が区別できなくなる（交絡する）ことも、ボタンで示します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  table.l8 td, table.l8 th { text-align: center; padding: 5px 6px; font-variant-numeric: tabular-nums; }
+  table.l8 td:first-child { font-weight: 600; }
+  table.l8 th.asg { background: #e6f0f8; }
+  table.l8 th.ab { background: #fdf3e1; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 実験計画</nav>
+<h1>直交表（実験計画法）：全部の組み合わせを試さずに、少ない実験で各要因の効果を見積もる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>結果に影響しそうな<b>要因</b>（因子）がいくつもあるとき、全部の組み合わせを試すと実験の回数がすぐに増えます。2通りずつの要因が4つなら 2×2×2×2 = 16回、7つなら 128回です。</p>
+  <p><b>直交表</b>は、組み合わせの一部だけを、うまく選んで試すための表です。たとえば <b>L8 直交表</b>を使うと、2通りずつの要因を最大7つまで、8回の実験で調べられます。どの2つの要因をとっても、組み合わせ（1と1、1と2、2と1、2と2）がちょうど同じ回数ずつ出てくるように作られているので、ほかの要因の影響を打ち消し合いながら、各要因の効果（<b>主効果</b>）を見積もれます。</p>
+  <p>ただし、回数を減らした代わりに、一部の効果どうしが区別できなくなります。特に、2つの要因の<b>交互作用</b>（一方の要因の効果が、もう一方の要因の水準によって変わること）は、表のある列に重なって現れます。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：8回の実験で4つの要因を調べる</h2>
+<p>カフェが、チラシの作り方を工夫して来店する人を増やしたい、という<b>作った仮の実験</b>です。4つの要因をそれぞれ2通りずつ変え、チラシ1,000枚あたりの来店人数を比べます。本当の効果（神様だけが知っている値）は、紙を黄色にすると +6人、見出しで味を強調すると +4人、写真は 0人（効果なし）、夕方に配ると +2人、としています。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="intOff" aria-pressed="true">交互作用なし</button>
+    <button type="button" id="intOn" aria-pressed="false">交互作用あり（黄色の紙 × 味の見出しで、さらに +8人）</button>
+  </div>
+  <div class="steps">
+    <button type="button" id="c4" aria-pressed="true">写真（C）を4列目に割り付ける</button>
+    <button type="button" id="c3" aria-pressed="false">写真（C）を3列目に割り付ける</button>
+  </div>
+  <div class="steps">
+    <button type="button" id="noiseBtn" aria-pressed="false">測定のばらつきを加える</button>
+    <button type="button" id="redraw">ばらつきを取り直す</button>
+  </div>
+
+  <div class="tablewrap">
+  <table class="l8" id="l8">
+    <thead><tr id="l8head"></tr></thead>
+    <tbody id="l8body"></tbody>
+  </table>
+  </div>
+  <p class="note" style="margin-top:0">1・2 は各要因の水準（A：1 = 白い紙、2 = 黄色の紙／B：1 = 値段を強調、2 = 味を強調／C：1 = 写真なし、2 = 写真あり／D：1 = 朝に配る、2 = 夕方に配る）。青い見出しの列に要因を割り付け、橙の見出しの3列目は A と B の交互作用が現れる列です（C×D の交互作用も重なりますが、この例では 0 にしています）。</p>
+
+  <svg id="bars" viewBox="0 0 640 260" role="img" aria-label="8回の実験から見積もった効果と、全16通りを試したときの効果"></svg>
+  <div class="legend"><span style="--c:#0072B2">8回の実験（直交表）から見積もった効果</span><span style="--c:#1f2328">黒い横線：全16通りを試したときの効果（ばらつきなし）</span></div>
+  <div class="readout">
+    <span>実験の回数：<b>8 回</b>（全部の組み合わせなら 16 回）</span>
+    <span>写真（C）の効果の見積もり：<b id="rC"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>交互作用なしのまま見る</b>：8回の実験から出した効果が、全16通りを試した場合とぴったり一致します。半分の回数で済んでいます。</li>
+  <li><b>交互作用ありにする（写真は4列目のまま）</b>：A と B の効果は大きくなりますが、全16通りの場合と一致したままです。3列目には、A×B の交互作用が現れます。</li>
+  <li><b>さらに写真を3列目に割り付ける</b>：本当は効果のない写真に、−4人の効果があるように見えます。3列目に現れる A×B の交互作用と、写真の効果が区別できなくなったからです（<b>交絡</b>）。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>主効果の見積もり方</h3>
+<p>ある要因の効果は、その要因の列が「2」だった4回の平均から、「1」だった4回の平均を引いて求めます。</p>
+<div class="eq">A の効果 = （A が 2 の4回の平均） − （A が 1 の4回の平均）</div>
+<p>直交表では、A が 2 の4回にも、A が 1 の4回にも、ほかの要因（B、C、D）の1と2がちょうど2回ずつ入っています。そのため、引き算をするとほかの要因の主効果は打ち消し合います。これが「直交」の意味です。ただし、A と同じ列に重なって現れる交互作用（L8 なら、たとえば B×C×D のような組み合わせ）があれば、その分は残ります。</p>
+
+<h3>交互作用と交絡</h3>
+<p>L8 直交表の3列目は、1列目と2列目が同じ（1と1、2と2）なら 1、違えば 2 になるように作られています。つまり、3列目の「1 と 2 の差」は、1列目と2列目の要因の<b>組み合わせ方</b>の違い、すなわち A×B の交互作用をそのまま反映します。</p>
+<p>3列目を空けておけば、そこで交互作用の大きさを見られます。ただし、この割り付け（A・B・C・D を1・2・4・7列目）では、3列目には C×D の交互作用も重なります。この仮の例では C×D を 0 にしているので、3列目の差を A×B として読めます。3列目に別の要因（写真）を割り付けると、その列の差は「写真の効果」と「A×B の交互作用」が混ざったもの（この表の符号の決め方では、写真の効果 − A×B の値 ＝ 0 − 4 ＝ −4人）になり、どちらの分なのかを分けられません。このように、2つの効果が同じ形でしか現れず区別できないことを<b>交絡</b>と言います（因果推論の<a href="../交絡/index.html">交絡</a>と同じく「混ざって分けられない」という意味です）。</p>
+<details>
+  <summary>L8 直交表の各列の交互作用</summary>
+  <p>L8 直交表では、2つの列の交互作用が別の1つの列に現れます。たとえば 1列目と2列目なら3列目、1列目と4列目なら5列目、2列目と4列目なら6列目、1列目と6列目（あるいは2列目と5列目、3列目と4列目）なら7列目です。調べたい交互作用がある場合は、それが現れる列を空けておくように割り付けます。この表の割り付けでは、A（1列目）・B（2列目）・C（4列目）・D（7列目）としています。D を7列目に置いたので、3列目には A×B と C×D、5列目には A×C と B×D、6列目には B×C と A×D が重なり、それぞれの組は区別できません。どちらか一方が無視できると考えられるときに、もう一方を読みます。D の7列目には3つの要因の交互作用（A×B×C）も重なりますが、ふつうは小さいと考えて無視します。</p>
+  <p>図の「A×B（3列目）」の値は、3列目が 1 の4回の平均から 2 の4回の平均を引いたもの（A と B の水準がそろったときの平均 − そろわないときの平均）です。全16通りの場合も同じ引き算で計算しています。ボタンの「+8人」は黄色の紙と味の見出しがそろったときだけ加わる人数で、この引き算では、そろった4通りのうち1通りに +8人 が入るので +4人 になります。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た方法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>方法</th><th>実験の回数（2通りの要因が4つ）</th><th>分かること</th></tr></thead>
+  <tbody>
+    <tr><td>全部の組み合わせ（完全実施要因計画）</td><td>16回</td><td>すべての主効果と交互作用</td></tr>
+    <tr><td>直交表（一部実施要因計画）</td><td>8回（L8）</td><td>主効果と、空けた列で見る一部の交互作用（その列に重なるほかの交互作用が無視できる場合）。ほかの効果は交絡する</td></tr>
+    <tr><td>1つずつ変える方法</td><td>5回（基準＋4つを1つずつ変える）</td><td>基準の条件のもとでの各要因の効果。交互作用は分からず、各効果を1回ずつの比較で見るのでばらつきに弱い</td></tr>
+  </tbody>
+</table>
+</div>
+<p>直交表は、回数を大きく減らしつつ、全部のデータを使って各効果を見積もれる点が、1つずつ変える方法より優れています。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>交互作用がありそうな組は、割り付ける前に考えます。</b>あると思う交互作用が現れる列は、空けておきます。</li>
+  <li><b>同じ条件をくり返さないと、ばらつきの大きさが分かりません。</b>8回を1回ずつだけ行うと、どの差が偶然の範囲なのかを判断しにくくなります。できれば各条件をくり返して<a href="../分散分析/index.html">分散分析</a>をします。要因を割り付けていない列を誤差として使う方法もありますが、その列に重なる交互作用が無視できると仮定できる場合に限ります。</li>
+  <li><b>実験の順番はランダムにします。</b>表の上から順に行うと、時間とともに変わる条件（天気、慣れ）が特定の要因と重なります。</li>
+  <li><b>効果は、選んだ2つの水準の間でだけ分かります。</b>黄色と白の比較から、ほかの色のことは言えません。</li>
+  <li><b>アンケートのコンジョイント分析でも、同じ考え方で質問の組み合わせを減らします。</b>そのときも、どの効果が交絡しているかを書きます。</li>
+</ul>
+<div class="ng">L8 直交表に7つの要因をすべて割り付けて実験し、3列目の要因に効果があったと結論した。</div>
+<div class="ok">L8 直交表の1・2・4・7列目に4つの要因を割り付け、交互作用 A×B を見るために3列目を空けた（3列目に重なる C×D は小さいと考えた）。実験の順番はランダムにし、各条件を2回ずつくり返して分散分析を行った。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">データ d（Python では df）に、要因 A〜D（2水準）と結果 y が入っていて、C を4列目に割り付けたとします（C を3列目に置いた場合、C と A×B は分けられないので、両方を同時に入れることはできません）。</p>
+<h3>R</h3>
+<pre><code>d[c("A", "B", "C", "D")] &lt;- lapply(d[c("A", "B", "C", "D")], factor)   # 水準を因子にする
+m &lt;- aov(y ~ A + B + C + D + A:B, data = d)    # 主効果と、空けた列に対応する交互作用 A×B
+summary(m)                                       # 分散分析表（くり返しか空いた列があると誤差が計算できる）
+# 直交表そのものを作るときは、DoE.base パッケージの oa.design() などを使う</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+import statsmodels.api as sm
+d2 = df.rename(columns={"C": "photo"})          # 列名 C は式の中の C()（カテゴリの指定）とぶつかるので変える
+m = smf.ols("y ~ C(A) + C(B) + C(photo) + C(D) + C(A):C(B)", data=d2).fit()
+print(sm.stats.anova_lm(m, typ=2))               # 分散分析表</code></pre>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>R の <code>aov</code> と Python の <code>anova_lm</code> は、何も指定しないと<b>タイプI</b>の平方和で計算します。上の Python の例は、タイプIIを指定しています。直交表のとおりに、どの条件も同じ回数だけ実験していれば、この例ではタイプIとタイプIIの結果は同じです。<b>実験に失敗して欠けた回があると</b>、要因を書く順番で結果が変わるので、タイプIIなどを指定して書きます（R は <code>car::Anova(m, type = 2)</code>）。</p>
+<div class="ok"><b>タイプIIの平方和</b>による分散分析を行った。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../選択型実験/index.html">選択型実験</a>
+  <a href="../マーケティング分析の手法/index.html">マーケティング分析の手法</a>
+  <a href="../交差項/index.html">交差項（交互作用）</a>
+  <a href="../分散分析/index.html">分散分析</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../多重比較/index.html">多重比較</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-15：作成。統計用語集の1語として、チラシの4つの要因を L8 直交表の8回の実験で調べる仮の例で、主効果の見積もりと、交互作用の列に割り付けたときの交絡をボタンで確かめる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  // ---- L8 直交表（列1〜7） ----
+  var L8 = [
+    [1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 2, 2, 2, 2],
+    [1, 2, 2, 1, 1, 2, 2],
+    [1, 2, 2, 2, 2, 1, 1],
+    [2, 1, 2, 1, 2, 1, 2],
+    [2, 1, 2, 2, 1, 2, 1],
+    [2, 2, 1, 1, 2, 2, 1],
+    [2, 2, 1, 2, 1, 1, 2]
+  ];
+  // ---- 本当の効果（仮） ----
+  var BASE = 40, EFF = { A: 6, B: 4, C: 0, D: 2 }, INT = 8;
+  function truth(lv, withInt) {                                                    // lv: {A:1|2, B:.., C:.., D:..}
+    var y = BASE;
+    ["A", "B", "C", "D"].forEach(function (f) { if (lv[f] === 2) y += EFF[f]; });
+    if (withInt && lv.A === 2 && lv.B === 2) y += INT;
+    return y;
+  }
+  function effect(rows, ys, key) {                                                 // 2 の平均 − 1 の平均
+    var s1 = 0, n1 = 0, s2 = 0, n2 = 0;
+    rows.forEach(function (r, i) { if (key(r) === 2) { s2 += ys[i]; n2++; } else { s1 += ys[i]; n1++; } });
+    return s2 / n2 - s1 / n1;
+  }
+  function fullFactorial(withInt) {
+    var rows = [];
+    [1, 2].forEach(function (a) { [1, 2].forEach(function (b) { [1, 2].forEach(function (c) { [1, 2].forEach(function (d) { rows.push({ A: a, B: b, C: c, D: d }); }); }); }); });
+    var ys = rows.map(function (r) { return truth(r, withInt); });
+    return {
+      A: effect(rows, ys, function (r) { return r.A; }), B: effect(rows, ys, function (r) { return r.B; }),
+      C: effect(rows, ys, function (r) { return r.C; }), D: effect(rows, ys, function (r) { return r.D; }),
+      AB: -effect(rows, ys, function (r) { return r.A === r.B ? 1 : 2; })            // そろう − そろわない
+    };
+  }
+  window.__oa = { L8: L8, truth: truth, effect: effect, fullFactorial: fullFactorial };
+
+  var withInt = false, cCol = 4, noise = false, seed = 1;
+  var NAMES = { A: "A 紙の色", B: "B 見出し", C: "C 写真", D: "D 時間帯" };
+  function assign() { return { A: 1, B: 2, C: cCol, D: 7 }; }
+
+  function run() {
+    var asg = assign(), r = rng(seed * 7919 + 1);
+    var rows = L8.map(function (row) { return { A: row[asg.A - 1], B: row[asg.B - 1], C: row[asg.C - 1], D: row[asg.D - 1], raw: row }; });
+    var ys = rows.map(function (lv) { var y = truth(lv, withInt) + (noise ? 2 * randn(r) : 0); return Math.round(y * 10) / 10; });
+    var est = {
+      A: effect(rows, ys, function (x) { return x.A; }), B: effect(rows, ys, function (x) { return x.B; }),
+      C: effect(rows, ys, function (x) { return x.C; }), D: effect(rows, ys, function (x) { return x.D; })
+    };
+    if (cCol !== 3) est.AB = -effect(rows, ys, function (x) { return x.raw[2]; });
+    return { rows: rows, ys: ys, est: est, asg: asg };
+  }
+
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function sgn(v) { var s = Math.abs(v) < 0.05 ? "0.0" : Math.abs(v).toFixed(1); return (v >= 0.05 ? "+" : v <= -0.05 ? "−" : "") + s; }
+
+  function drawTable(res) {
+    var head = document.getElementById("l8head"); clear(head);
+    var asgOf = {}; ["A", "B", "C", "D"].forEach(function (f) { asgOf[res.asg[f]] = f; });
+    var th0 = document.createElement("th"); th0.textContent = "実験"; head.appendChild(th0);
+    for (var c = 1; c <= 7; c++) {
+      var th = document.createElement("th");
+      var lab = c + "列";
+      if (asgOf[c]) { lab += "：" + asgOf[c]; th.className = "asg"; }
+      if (c === 3) { th.className = asgOf[c] ? "asg ab" : "ab"; if (!asgOf[c]) lab += "：A×B"; else lab += "（A×B と重なる）"; }
+      th.textContent = lab; head.appendChild(th);
+    }
+    var thy = document.createElement("th"); thy.textContent = "来店人数"; head.appendChild(thy);
+    var body = document.getElementById("l8body"); clear(body);
+    res.rows.forEach(function (r, i) {
+      var tr = document.createElement("tr");
+      var td0 = document.createElement("td"); td0.textContent = i + 1; tr.appendChild(td0);
+      r.raw.forEach(function (v, c) { var td = document.createElement("td"); td.textContent = v; if (!asgOf[c + 1] && c !== 2) td.style.color = "#8c959f"; tr.appendChild(td); });
+      var tdy = document.createElement("td"); tdy.textContent = res.ys[i].toFixed(1); tr.appendChild(tdy);
+      body.appendChild(tr);
+    });
+  }
+
+  function drawBars(res) {
+    var tf = fullFactorial(withInt);
+    var keys = ["A", "B", "C", "D"]; if (res.est.AB !== undefined) keys.push("AB");
+    var labels = { A: NAMES.A, B: NAMES.B, C: NAMES.C, D: NAMES.D, AB: "A×B（3列目）" };
+    var svg = document.getElementById("bars"); clear(svg);
+    var L = 50, R = 625, T = 14, B = 200, lo = -8, hi = 16;
+    var sy = function (v) { return B - (v - lo) / (hi - lo) * (B - T); };
+    var g = el(svg, "g", { "font-size": "11", fill: "#57606a" });
+    for (var v = lo; v <= hi; v += 4) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: v === 0 ? "#57606a" : "#eef1f4" }, g); el(svg, "text", { x: L - 5, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = v; }
+    el(svg, "text", { x: 12, y: (T + B) / 2, "text-anchor": "middle", "font-size": "12", fill: "#1f2328", transform: "rotate(-90 12 " + ((T + B) / 2) + ")" }).textContent = "効果（人）";
+    var w = (R - L) / 5;
+    keys.forEach(function (k, i) {
+      var cx = L + w * i + w / 2, e = Math.max(lo, Math.min(hi, res.est[k])), t = tf[k];
+      var y0 = sy(0), y1 = sy(e);
+      var bad = Math.abs(res.est[k] - t) > 0.05 && !noise;
+      el(svg, "rect", { x: cx - w * 0.28, y: Math.min(y0, y1), width: w * 0.56, height: Math.max(1, Math.abs(y1 - y0)), fill: bad ? "#E69F00" : "#0072B2", "fill-opacity": 0.85 });
+      el(svg, "line", { x1: cx - w * 0.38, x2: cx + w * 0.38, y1: sy(t), y2: sy(t), stroke: "#1f2328", "stroke-width": 3 });
+      el(svg, "text", { x: cx, y: B + 16, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = labels[k];
+      el(svg, "text", { x: cx, y: B + 32, "text-anchor": "middle", "font-size": "11", fill: "#57606a" }).textContent = "見積もり " + sgn(res.est[k]) + "／全16通り " + sgn(t);
+    });
+    if (keys.length === 4) el(svg, "text", { x: L + w * 4.5, y: (T + B) / 2, "text-anchor": "middle", "font-size": "11", fill: "#57606a" }).textContent = "3列目は C で使用中";
+    return tf;
+  }
+
+  function update() {
+    var res = run();
+    drawTable(res);
+    var tf = drawBars(res);
+    document.getElementById("rC").textContent = sgn(res.est.C) + " 人（本当は 0 人）";
+    var msg;
+    if (noise && withInt && cCol === 3) {
+      msg = "写真の効果の見積もりは " + sgn(res.est.C) + "人です。交絡による −4人 のずれに、測定のばらつき（標準偏差2人）が加わっています。ばらつきは実験をくり返せば平均で小さくできますが、交絡によるずれは何回くり返しても消えません。";
+    } else if (noise) {
+      msg = "測定のばらつき（標準偏差2人）を加えると、8回の実験から出した効果は全16通りの値（黒い横線）の前後に散らばります。1回ずつの実験では、どこまでが偶然の差かを判断できないので、実際にはくり返しや分散分析が要ります。";
+    } else if (!withInt) {
+      msg = "交互作用がないので、8回の実験から出した4つの効果は、全16通りを試したときの値と一致します。" + (cCol === 3 ? "この場合は写真を3列目に割り付けても問題は出ません。ただし交互作用がないことは、実験の前には分からないのがふつうです。" : "この仮のデータでは交互作用をすべて 0 にしているので、3列目（A×B）の差も 0 です。");
+    } else if (cCol === 4) {
+      msg = "交互作用があっても、A・B・C・D の効果は全16通りの値と一致します。3列目には A×B の交互作用（" + sgn(res.est.AB) + "人）が現れています。黄色の紙と味の見出しの組み合わせで来店が特に増えることが、3列目を空けておいたので分かります。";
+    } else {
+      msg = "写真には本当は効果がないのに、" + sgn(res.est.C) + "人の効果があるように見えます（橙の棒）。3列目では、写真の効果と A×B の交互作用が同じ形でしか現れないので区別できません（交絡）。";
+    }
+    document.getElementById("explain").textContent = msg;
+  }
+  function pair(onId, offId, v) { document.getElementById(onId).setAttribute("aria-pressed", v ? "true" : "false"); document.getElementById(offId).setAttribute("aria-pressed", v ? "false" : "true"); }
+  document.getElementById("intOn").addEventListener("click", function () { withInt = true; pair("intOn", "intOff", true); update(); });
+  document.getElementById("intOff").addEventListener("click", function () { withInt = false; pair("intOn", "intOff", false); update(); });
+  document.getElementById("c3").addEventListener("click", function () { cCol = 3; pair("c3", "c4", true); update(); });
+  document.getElementById("c4").addEventListener("click", function () { cCol = 4; pair("c3", "c4", false); update(); });
+  document.getElementById("noiseBtn").addEventListener("click", function () {
+    noise = !noise;
+    var b = document.getElementById("noiseBtn");
+    b.setAttribute("aria-pressed", noise ? "true" : "false");
+    b.textContent = noise ? "測定のばらつきをなくす" : "測定のばらつきを加える";
+    update();
+  });
+  document.getElementById("redraw").addEventListener("click", function () { seed++; update(); });
+  update();
+})();
+</script>
+</body>
+</html>

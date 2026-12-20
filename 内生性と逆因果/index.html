@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内生性と逆因果：データを増やしても直らない係数のずれ</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、内生性（説明変数がモデルの外の要因と相関し、回帰の係数が効果を表さなくなる問題）と、その主な原因である逆の因果・欠落変数・測定誤差を説明する解説ページです。店の広告費と売上の仮のデータで、3つの原因の強さと標本の大きさをつまみで変え、係数がどちらへずれるか、標本を増やしてもずれが消えないことを確かめられます。向きが逆の2つの世界から同じデータが出ることも示します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 因果推論・研究設計</nav>
+<h1>内生性と逆因果：データを増やしても直らない係数のずれ</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>内生性</b>とは、回帰分析の説明変数が、式に入っていない結果の要因（<b>誤差</b>）と関係している状態のことです。こうなると係数は効果を表さず、<b>データをいくら増やしても、一般には本当の効果に近づきません</b>。</p>
+  <p>主な原因は3つです。<b>逆の因果</b>（結果が原因に影響する）、<b>欠落変数</b>（両方に影響する要因を式に入れ忘れる。<a href="../交絡/index.html">交絡</a>と同じこと）、<b>測定誤差</b>（説明変数の記録がずれている）。</p>
+  <p>たとえば「広告費が多い店ほど売上が多い」というデータは、広告が売上を増やしたからかもしれませんし、売上が多くて余裕のある店が広告にお金をかけたからかもしれません。データの形だけでは、どちらの向きかは区別できません。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：広告費と売上</h2>
+<p><b>作った仮のデータ</b>です。店舗ごと・月ごとの広告費（万円）と売上（万円）を乱数で作りました。つまみで、広告費が売上を増やす<b>本当の効果</b>と、係数をずらす3つの原因の強さを決めます。標本（店舗×月の数）を増やして、推定がどこに集まるかも見てください。</p>
+
+<div class="fig">
+  <div class="slider"><label for="sB">本当の効果（広告費1万円で売上が何万円増えるか）：<b id="vB"></b></label><br><input type="range" id="sB" min="0" max="4" step="1" value="2"></div>
+  <div class="slider"><label for="sD">逆の因果（売上が10万円多い店が、広告費を何万円増やすか）：<b id="vD"></b></label><br><input type="range" id="sD" min="0" max="4" step="1" value="0"></div>
+  <div class="slider"><label for="sS">欠落変数（立地の良さが、広告費と売上の両方を増やす強さ）：<b id="vS"></b></label><br><input type="range" id="sS" min="0" max="3" step="1" value="0"></div>
+  <div class="slider"><label for="sM">測定誤差（広告費の記録のずれの標準偏差）：<b id="vM"></b></label><br><input type="range" id="sM" min="0" max="3" step="1" value="0"></div>
+  <div class="slider"><label for="sN">標本の大きさ（店舗×月の数）：<b id="vN"></b></label><br><input type="range" id="sN" min="0" max="3" step="1" value="1"></div>
+  <div class="steps" style="margin-top:12px"><button type="button" id="redraw" class="primary">データを取り直す</button></div>
+  <svg id="sc" viewBox="0 0 640 380" role="img" aria-label="広告費と売上の散布図と回帰直線"></svg>
+  <div class="legend"><span style="--c:#0072B2">店舗×月のデータ（400個まで表示）</span><span style="--c:#1f2328">黒い線は回帰で推定した傾き</span><span style="--c:#009E73">緑の点線は本当の効果の傾き</span></div>
+  <div class="readout">
+    <span>推定した傾き：<b id="rB"></b></span>
+    <span>観察された関係の傾きの95%信頼区間：<b id="rCi"></b></span>
+    <span>本当の効果：<b id="rT"></b></span>
+    <span>標本を限りなく増やしたときに近づく値：<b id="rL"></b></span>
+  </div>
+  <div class="explain" id="ex"></div>
+</div>
+
+<p>試してほしいのは次の4つです。</p>
+<ul>
+  <li><b>3つの原因をすべて 0 にする</b>：推定した傾きは本当の効果のまわりに散らばり、標本を増やすと本当の効果に近づきます。</li>
+  <li><b>本当の効果を 0、逆の因果を強くする</b>：広告に効果がないのに、傾きはプラスになります。売上が多いと広告費が増えるので、右上がりのデータになるからです。</li>
+  <li><b>欠落変数か逆の因果を強くして、標本を5000にする</b>：信頼区間は狭くなりますが、ずれた値のまわりで狭くなるだけで、本当の効果は区間の外に残ります。</li>
+  <li><b>測定誤差を大きくする</b>：傾きは 0 の方へ小さくなります（<b>希薄化</b>と言います）。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>なぜ係数がずれるのか</h3>
+<div class="eq">売上 = <i>a</i> + <i>β</i> × 広告費 + <i>u</i></div>
+<p><i>β</i> が知りたい効果、<i>u</i> は式に入っていない売上の要因すべて（立地、店長の腕、偶然の出来事など）です。回帰分析は「広告費が多いとき、売上はどれだけ多いか」を測ります。広告費と <i>u</i> に関係がなければ、それが <i>β</i> になります。関係があると、<i>u</i> の分まで広告費の係数に入り込みます。</p>
+<div class="eq">推定した傾き → <i>β</i> + （広告費と <i>u</i> の共分散）÷（広告費の分散）</div>
+<p>2つ目の項が<b>ずれ（バイアス）</b>です（この式は、広告費が正しく記録されている場合です）。標本を増やして小さくなるのはばらつき（標準誤差）だけで、この項は小さくなりません。</p>
+<ul>
+  <li><b>逆の因果</b>：偶然売上が多かった（<i>u</i> が大きい）店が広告費を増やすので、広告費と <i>u</i> がプラスの関係になり、傾きは上にずれます。原因と結果が同時に決まり合うことを<b>同時性</b>とも言います。</li>
+  <li><b>欠落変数</b>：立地のよい店は広告費も売上も多いのに、立地が式にないので <i>u</i> に入ります。ずれの向きは、立地と広告費、立地と売上の関係の向きの組み合わせで決まります。</li>
+  <li><b>測定誤差</b>：記録した広告費が、本当の値とも <i>u</i> とも無関係にでたらめにずれていると（古典的な測定誤差）、単回帰の傾きは 0 の方へ縮みます。結果（売上）の側のでたらめな測定誤差は、ばらつきを増やすだけで、ずれは生みません。</li>
+</ul>
+<details>
+  <summary>測定誤差で傾きがどれだけ縮むか</summary>
+  <p>3つの原因をまとめると、推定した傾きは {<i>β</i> ×（本当の広告費の分散）＋（本当の広告費と <i>u</i> の共分散）} ÷ {（本当の広告費の分散）＋（記録のずれの分散）} に近づきます。図の「標本を限りなく増やしたときに近づく値」はこの式で計算しています。</p>
+  <p>広告費の本当の値の分散を <i>V</i>、記録のずれの分散を <i>E</i> とすると、ほかに問題がなければ、推定した傾きは <i>β</i> × <i>V</i> ÷（<i>V</i> + <i>E</i>）に近づきます。<i>V</i> ÷（<i>V</i> + <i>E</i>）を<b>信頼性係数</b>と言います。図では本当の広告費の標準偏差がおよそ5万円なので、ずれの標準偏差が5万円だと、傾きは約半分になります（ほかの原因を 0 にしたとき）。重回帰で、ずれのある変数が統制変数の方にあると、統制しきれなかった分がほかの係数をずらすこともあります。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 向きが逆の2つの世界</h2>
+<p>「では、長い期間のデータを集めれば、どちらが原因か分かるのでは」と考えたくなります。下の図は、<b>向きが逆の2つの仮の世界</b>から作ったデータです。世界Aでは広告費が売上を増やし（広告費1万円で売上が3万円増える）、世界Bでは売上が広告費を増やします（売上が10万円多いと広告費を1.2万円増やす）。どちらも、広告費と売上の相関係数が0.6になるように作りました。</p>
+<div class="fig">
+  <div class="steps" role="group" aria-label="世界の切り替え">
+    <button type="button" data-w="A" aria-pressed="true">世界A：広告費 → 売上</button>
+    <button type="button" data-w="B" aria-pressed="false">世界B：売上 → 広告費</button>
+    <button type="button" id="redraw2">データを取り直す</button>
+  </div>
+  <div class="slider"><label for="sT">データの期間：<b id="vT"></b></label><br><input type="range" id="sT" min="0" max="2" step="1" value="0"></div>
+  <svg id="sc2" viewBox="0 0 640 360" role="img" aria-label="向きが逆の2つの世界のデータの散布図"></svg>
+  <div class="readout">
+    <span>相関係数：<b id="r2R"></b></span>
+    <span>売上を広告費で回帰した傾き：<b id="r2B"></b></span>
+  </div>
+  <div class="explain" id="ex2"></div>
+</div>
+<p>2つの世界のデータは、見た目も相関係数も回帰の傾きも、平均的には同じように出ます（どちらも同じ分布になるように作ったからです。1回ごとの値は偶然で変わります）。期間を延ばすと推定は安定しますが、<b>どちらの世界の値にも同じように近づくだけで、向きは教えてくれません</b>。向きを判断するには、データの外の知識（広告費をどう決めているか）や、研究の設計が必要です。</p>
+<details>
+  <summary>「前の月の広告費」を使えば逆の因果は防げるか</summary>
+  <p>原因に1期前の値を使うと、「今月の売上が先月の広告費を決める」ことはありません。ただし、店長が来月の売上の見込み（季節、近くの催し）を見て広告費を決めているなら、先月の広告費は今月の売上の要因と関係したままです。売上が月をまたいで続きやすい（先月よかった店は今月もよい）場合も同じです。1期前の値を使うのは対策の1つですが、それだけで逆の因果がないとは言えません。</p>
+</details>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>何が起きているか</th><th>ずれの向き</th></tr></thead>
+  <tbody>
+    <tr><td>内生性</td><td>説明変数が誤差と関係している状態の総称</td><td>原因によって違う</td></tr>
+    <tr><td>逆の因果・同時性</td><td>結果が原因に影響する。または両方が同時に決まり合う</td><td>結果が原因を増やすならプラスにずれることが多い</td></tr>
+    <tr><td>欠落変数</td><td>両方に影響する要因を入れ忘れた（<a href="../交絡/index.html">交絡</a>と同じ）</td><td>入れ忘れた要因と、原因・結果それぞれの関係の向きで決まる</td></tr>
+    <tr><td>測定誤差</td><td>説明変数の記録がでたらめにずれている</td><td>単回帰で、ずれが本当の値や誤差と無関係なら 0 の方へ縮む</td></tr>
+    <tr><td>標本の選び方による偏り</td><td>結果に関係する条件でデータが絞り込まれている（回答した人だけ、など）</td><td>絞り込み方で決まる</td></tr>
+  </tbody>
+</table>
+</div>
+<p>内生性への主な対策には、くじで割り当てる実験、<a href="../差の差法/index.html">差の差法</a>、<a href="../固定効果モデル/index.html">固定効果モデル</a>（時間で変わらない欠落変数だけに効く）、<b>操作変数法</b>（原因と関係があり、結果の式の誤差とは関係せず、原因を通る道以外では結果に影響しない変数を使う方法）などがあります。どれも、データの外の知識にもとづく仮定が必要です。</p>
+</section>
+
+<section>
+<h2>6. 注意点</h2>
+<ul>
+  <li><b>標本を増やしても、内生性は直りません。</b>信頼区間が狭くなるのは、ずれた値のまわりで狭くなっているだけかもしれません。</li>
+  <li><b>有意かどうかは、内生性と関係ありません。</b>p値は偶然のばらつきについての判断で、係数のずれまでは教えてくれません。</li>
+  <li><b>逆の因果がありそうなときは、考察で向きを両方とも検討します。</b>結果が原因に影響しうる仕組みを書き、なぜ一方の向きと考えるのか（または判断できないのか）を説明します。</li>
+  <li><b>測定誤差のある変数で「効果が小さい」「有意でない」と出たときは、測り方の粗さで小さく出ている可能性を書きます。</b>アンケートの1問で測った変数などで起きやすいことです。</li>
+</ul>
+<div class="ng">アルバイトの時間が長い学生ほど成績が低かったので、アルバイトが成績を下げている。</div>
+<div class="ok">アルバイトの時間が長い学生ほど成績が低い傾向があった。ただし、成績が振るわず学業への意欲が下がった学生がアルバイトを増やした可能性（逆の因果）や、家計の事情のように両方に影響する要因も考えられ、この結果だけでは因果の向きは判断できない。</div>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">Angrist, J. D., &amp; Pischke, J.-S. (2009). <i>Mostly Harmless Econometrics: An Empiricist's Companion</i>. Princeton: Princeton University Press.</p>
+</details>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p>内生性は、回帰の出力を見ても分かりません。対策の分析の例として、操作変数法の書き方を載せます（操作変数 <i>z</i> が妥当であることは、データの外の知識で説明する必要があります）。</p>
+<h3>R（fixest パッケージ）</h3>
+<pre><code>library(fixest)
+m &lt;- feols(売上 ~ 1 | 広告費 ~ z, data = d)   # z で説明できる広告費の変動を使って効果を推定する
+summary(m)
+fitstat(m, "ivf")                             # 第1段階の F値（z が広告費をよく説明するか）</code></pre>
+<h3>Python（linearmodels パッケージ）</h3>
+<pre><code>from linearmodels.iv import IV2SLS
+res = IV2SLS.from_formula("sales ~ 1 + [ad ~ z]", data=df).fit()
+print(res.summary)
+print(res.first_stage)                        # 第1段階の結果</code></pre>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../操作変数法/index.html">操作変数法</a>
+  <a href="../マッチングと傾向スコア/index.html">マッチングと傾向スコア</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../差の差法/index.html">差の差法（DID）</a>
+  <a href="../固定効果モデル/index.html">固定効果モデル</a>
+  <a href="../媒介/index.html">媒介（間接効果）</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成。広告費と売上の仮のデータで、逆の因果・欠落変数・測定誤差の強さと標本の大きさを変える動く図と、向きが逆の2つの世界から同じデータが出る図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function pEq(p) { return p < 0.001 ? "p < 0.001" : "p = " + fmtP(p); }
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+  function invert(A) {                                                             // 逆行列（ガウス・ジョルダン法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var piv = c;
+      for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
+      var d = M[c][c]; if (Math.abs(d) < 1e-12) return null;
+      for (var k = 0; k < 2 * n; k++) M[c][k] /= d;
+      for (r = 0; r < n; r++) if (r !== c) { var f = M[r][c]; if (f !== 0) for (k = 0; k < 2 * n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  function ols(X, y) {                                                             // 最小二乗法（X の各行の先頭に 1 を入れる）
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, r;
+    for (i = 0; i < k; i++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (r = 0; r < n; r++) { var x = X[r]; for (i = 0; i < k; i++) { Xty[i] += x[i] * y[r]; for (j = 0; j < k; j++) XtX[i][j] += x[i] * x[j]; } }
+    var inv = invert(XtX), b = [];
+    if (!inv) return null;                                                         // 推定できないとき
+    for (i = 0; i < k; i++) { var s = 0; for (j = 0; j < k; j++) s += inv[i][j] * Xty[j]; b.push(s); }
+    var resid = [], ss = 0;
+    for (r = 0; r < n; r++) { var f = 0; for (i = 0; i < k; i++) f += X[r][i] * b[i]; resid.push(y[r] - f); ss += (y[r] - f) * (y[r] - f); }
+    var df = n - k, s2 = ss / df, se = [], t = [], p = [];
+    for (i = 0; i < k; i++) { se.push(Math.sqrt(s2 * inv[i][i])); t.push(b[i] / se[i]); p.push(pT2(b[i] / se[i], df)); }
+    return { b: b, se: se, t: t, p: p, df: df, resid: resid, inv: inv, s2: s2 };
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function niceStep(span) { var raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+  function axes(svg, o) {                                                          // 目盛りと軸の名前を描く
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    var sx = o.sx, sy = o.sy, v;
+    var stx = o.stx || niceStep(o.x1 - o.x0), sty = o.sty || niceStep(o.y1 - o.y0);
+    if (!o.noX) for (v = Math.ceil(o.x0 / stx) * stx; v <= o.x1 + 1e-9; v += stx) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: o.T, y2: o.B, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: o.B + 16, "text-anchor": "middle" }, g).textContent = o.fx ? o.fx(v) : +v.toFixed(6);
+    }
+    for (v = Math.ceil(o.y0 / sty) * sty; v <= o.y1 + 1e-9; v += sty) {
+      el(svg, "line", { x1: o.L, x2: o.R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: o.L - 6, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = o.fy ? o.fy(v) : +v.toFixed(6);
+    }
+    el(svg, "line", { x1: o.L, x2: o.R, y1: o.B, y2: o.B, stroke: "#8c959f" });
+    el(svg, "line", { x1: o.L, x2: o.L, y1: o.T, y2: o.B, stroke: "#8c959f" });
+    if (o.xlab) el(svg, "text", { x: (o.L + o.R) / 2, y: o.B + 34, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = o.xlab;
+    if (o.ylab) el(svg, "text", { x: o.L, y: o.T - 8, "text-anchor": "start", "font-size": "13", fill: "#1f2328" }).textContent = o.ylab;
+  }
+
+  // ---- 図1：内生性の3つの原因 ----
+  var BETAS = [0, 0.5, 1, 1.5, 2], DELTAS = [0, 0.05, 0.1, 0.15, 0.2], MES = [0, 2.5, 5, 7.5], NLIST = [50, 200, 1000, 5000];
+  var beta = 1, delta = 0, sS = 0, me = 0, n = 200, seed = 1, last = null;
+  var SE_E = 30, SE_V = 5;                       // 売上の偶然の変動、広告費の偶然の変動（標準偏差）
+  function make() {
+    var r = rng(seed * 7919 + 101), X = [], Y = [], k = 1 / (1 - delta * beta);
+    for (var i = 0; i < n; i++) {
+      var U = randn(r), e = SE_E * randn(r), v = SE_V * randn(r);
+      var x = k * (20 + delta * (300 + 20 * sS * U + e) + 3 * sS * U + v);   // 広告費（売上の見込みと立地で増える）
+      var y = 300 + beta * x + 20 * sS * U + e;                               // 売上
+      X.push(x + me * randn(r)); Y.push(y);                                   // 記録した広告費にはずれが入る
+    }
+    var m = ols(X.map(function (x) { return [1, x]; }), Y), c = tCrit(m.df);
+    // 標本を限りなく増やしたときに近づく値（式で計算）
+    var a = 20 * sS * delta + 3 * sS, varX = k * k * (a * a + delta * delta * SE_E * SE_E + SE_V * SE_V);
+    var covXu = k * (a * 20 * sS + delta * SE_E * SE_E);
+    var lim = (beta * varX + covXu) / (varX + me * me);
+    last = { X: X, Y: Y, b: m.b[1], a0: m.b[0], lo: m.b[1] - c * m.se[1], hi: m.b[1] + c * m.se[1], lim: lim };
+  }
+  function draw() {
+    var svg = $("sc"); clear(svg);
+    var L = 56, R = 620, T = 28, B = 330, show = Math.min(n, 400);
+    var xs = last.X.slice(0, show), ys = last.Y.slice(0, show);
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var px = (x1 - x0) * 0.05, py = (y1 - y0) * 0.05; x0 -= px; x1 += px; y0 -= py; y1 += py;
+    var sx = function (v) { return L + (v - x0) / (x1 - x0) * (R - L); }, sy = function (v) { return B - (v - y0) / (y1 - y0) * (B - T); };
+    axes(svg, { L: L, R: R, T: T, B: B, x0: x0, x1: x1, y0: y0, y1: y1, sx: sx, sy: sy, xlab: "記録した広告費（万円）", ylab: "売上（万円）" });
+    for (var i = 0; i < show; i++) el(svg, "circle", { cx: sx(xs[i]), cy: sy(ys[i]), r: 3.5, fill: "#0072B2", "fill-opacity": 0.45 });
+    var mx = mean(last.X), my = mean(last.Y);
+    function seg(slope, attrs) {
+      var a = { x1: sx(x0), y1: sy(my + slope * (x0 - mx)), x2: sx(x1), y2: sy(my + slope * (x1 - mx)) };
+      for (var k in attrs) a[k] = attrs[k];
+      // 描く範囲からはみ出さないように切る
+      var ya = my + slope * (x0 - mx), yb = my + slope * (x1 - mx), xa = x0, xb = x1;
+      if (slope !== 0) {
+        var cut = function (yy) { return mx + (yy - my) / slope; };
+        if (ya < y0) { xa = cut(y0); ya = y0; } if (ya > y1) { xa = cut(y1); ya = y1; }
+        if (yb < y0) { xb = cut(y0); yb = y0; } if (yb > y1) { xb = cut(y1); yb = y1; }
+      }
+      a.x1 = sx(xa); a.y1 = sy(ya); a.x2 = sx(xb); a.y2 = sy(yb);
+      el(svg, "line", a);
+    }
+    seg(beta, { stroke: "#009E73", "stroke-width": 3, "stroke-dasharray": "7 5" });
+    seg(last.b, { stroke: "#1f2328", "stroke-width": 3 });
+    $("rB").textContent = num(last.b, 2) + " 万円";
+    $("rCi").textContent = num(last.lo, 2) + " 〜 " + num(last.hi, 2) + " 万円";
+    $("rT").textContent = num(beta, 2) + " 万円";
+    $("rL").textContent = num(last.lim, 2) + " 万円";
+    var inCi = last.lo <= beta && beta <= last.hi, causes = [];
+    if (delta > 0) causes.push("逆の因果（偶然売上が多かった店が広告費を増やす）が傾きを上へ押し上げます");
+    if (sS > 0) causes.push("欠落変数（立地のよい店は広告費も売上も多い）が傾きを上へ押し上げます");
+    if (me > 0 && (beta > 0 || causes.length > 0)) causes.push("測定誤差が傾きを 0 の方へ縮めます");
+    var msg = "推定した傾きは " + num(last.b, 2) + " 万円（95%信頼区間 " + num(last.lo, 2) + "〜" + num(last.hi, 2) + "）、本当の効果は " + num(beta, 2) + " 万円です。信頼区間は本当の効果を" + (inCi ? "含んでいます。" : "含んでいません。");
+    if (causes.length === 0) msg += (me > 0 ? "測定誤差はありますが、本当の効果が 0 なので縮める先も 0 で、ずれは生じません。" : "ずれの原因がない設定なので、標本を増やすと推定は本当の効果に近づきます。");
+    else if (Math.abs(last.lim - beta) < 1e-6) msg += causes.join("。") + "。この設定では、上へのずれと 0 の方への縮みがちょうど打ち消し合い、標本を増やすと推定は本当の効果に近づきます。ただし、設定を少し変えるとこの一致は崩れます。";
+    else {
+      msg += causes.join("。") + "。標本を限りなく増やしても、推定は本当の効果ではなく " + num(last.lim, 2) + " 万円に近づきます。";
+      if (n >= 1000 && !inCi) msg += "標本が大きいので信頼区間は狭いのですが、ずれた値のまわりで狭くなっているだけです。";
+    }
+    $("ex").textContent = msg;
+  }
+  function sync() {
+    beta = BETAS[+$("sB").value]; delta = DELTAS[+$("sD").value]; sS = +$("sS").value; me = MES[+$("sM").value]; n = NLIST[+$("sN").value];
+    $("vB").textContent = beta + " 万円";
+    $("vD").textContent = delta === 0 ? "なし" : num(delta * 10, 1) + " 万円";
+    $("vS").textContent = ["なし", "弱い", "中くらい", "強い"][sS];
+    $("vM").textContent = me === 0 ? "なし" : me + " 万円";
+    $("vN").textContent = n;
+  }
+  ["sB", "sD", "sS", "sM", "sN"].forEach(function (id) { $(id).addEventListener("input", function () { sync(); make(); draw(); }); });
+  $("redraw").addEventListener("click", function () { seed++; make(); draw(); });
+  $("sB").value = "2"; $("sD").value = "0"; $("sS").value = "0"; $("sM").value = "0"; $("sN").value = "1";
+  sync(); make(); draw();
+
+  // ---- 図2：向きが逆の2つの世界 ----
+  var TLIST = [12, 60, 240], world = "A", Tn = 12, seed2 = 1, w2 = null;
+  function make2() {
+    var r = rng(seed2 * 104729 + (world === "A" ? 1 : 2)), X = [], Y = [];
+    for (var i = 0; i < Tn; i++) {
+      var a, b;
+      if (world === "A") { a = randn(r); b = 0.6 * a + 0.8 * randn(r); }   // 広告費が決まり、売上がそれに反応する
+      else { b = randn(r); a = 0.6 * b + 0.8 * randn(r); }                  // 売上が決まり、広告費がそれに反応する
+      X.push(50 + 10 * a); Y.push(500 + 50 * b);
+    }
+    var m = ols(X.map(function (x) { return [1, x]; }), Y), c = tCrit(m.df);
+    var mx = mean(X), my = mean(Y), sxy = 0, sxx = 0, syy = 0;
+    for (i = 0; i < Tn; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) * (X[i] - mx); syy += (Y[i] - my) * (Y[i] - my); }
+    w2 = { X: X, Y: Y, m: m, c: c, r: sxy / Math.sqrt(sxx * syy), mx: mx, my: my };
+  }
+  function draw2() {
+    var svg = $("sc2"); clear(svg);
+    var L = 56, R = 620, T = 28, B = 310, x0 = 15, x1 = 85, y0 = 325, y1 = 675;
+    var sx = function (v) { return L + (Math.max(x0, Math.min(x1, v)) - x0) / (x1 - x0) * (R - L); }, sy = function (v) { return B - (Math.max(y0, Math.min(y1, v)) - y0) / (y1 - y0) * (B - T); };
+    axes(svg, { L: L, R: R, T: T, B: B, x0: x0, x1: x1, y0: y0, y1: y1, stx: 10, sty: 50, sx: sx, sy: sy, xlab: "広告費（万円）", ylab: "売上（万円）" });
+    var col = world === "A" ? "#0072B2" : "#E69F00";
+    w2.X.forEach(function (x, i) { el(svg, "circle", { cx: sx(x), cy: sy(w2.Y[i]), r: 4, fill: col, "fill-opacity": 0.6 }); });
+    var b = w2.m.b[1];
+    el(svg, "line", { x1: sx(x0), y1: sy(w2.my + b * (x0 - w2.mx)), x2: sx(x1), y2: sy(w2.my + b * (x1 - w2.mx)), stroke: "#1f2328", "stroke-width": 2.5 });
+    $("r2R").textContent = num(w2.r, 2);
+    var lo = b - w2.c * w2.m.se[1], hi = b + w2.c * w2.m.se[1];
+    $("r2B").textContent = num(b, 2) + "（95%信頼区間 " + num(lo, 2) + "〜" + num(hi, 2) + "）";
+    $("ex2").textContent = (world === "A" ? "世界A（広告費1万円で売上が3万円増える世界）" : "世界B（売上が10万円多いと広告費を1.2万円増やす世界。広告費は売上を増やさない）") +
+      "の " + Tn + " か月分のデータです。相関係数は " + num(w2.r, 2) + "、売上を広告費で回帰した傾きは " + num(b, 2) + " 万円でした。" +
+      "どちらの世界も、データを作る仕組みとしての相関係数は 0.6、売上を広告費で回帰した傾きは 3 で、同じです。" +
+      (world === "B" ? "広告に効果がない世界でも、回帰の傾きは平均的に世界Aと同じプラスの値になります。" : "") +
+      (Tn <= 12 ? "期間が短いと、標本によって値が大きく変わります。" : "") +
+      (Tn >= 240 ? "期間が長いので値は安定していますが、それでも2つの世界は区別できません。" : "期間を延ばすと値は安定しますが、2つの世界は区別できないままです。");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-w]"), function (bt) { bt.setAttribute("aria-pressed", String(bt.getAttribute("data-w") === world)); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-w]"), function (bt) {
+    bt.addEventListener("click", function () { world = bt.getAttribute("data-w"); make2(); draw2(); });
+  });
+  $("sT").addEventListener("input", function () { Tn = TLIST[+$("sT").value]; $("vT").textContent = Tn + " か月（" + Tn / 12 + " 年）"; make2(); draw2(); });
+  $("redraw2").addEventListener("click", function () { seed2++; make2(); draw2(); });
+  $("sT").value = "0"; $("vT").textContent = "12 か月（1 年）";
+  make2(); draw2();
+  window.__page = {
+    run: function (o) { $("sB").value = String(o.b); $("sD").value = String(o.d); $("sS").value = String(o.s); $("sM").value = String(o.m); $("sN").value = String(o.n); seed = o.seed || 1; sync(); make(); draw(); return { last: last, msg: $("ex").textContent }; },
+    world: function (w, t, s) { world = w; Tn = t; seed2 = s; make2(); draw2(); return { r: w2.r, b: w2.m.b[1], msg: $("ex2").textContent }; }
+  };
+})();
+</script>
+</body>
+</html>

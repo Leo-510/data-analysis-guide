@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>頻度分析・ワードクラウド・TF-IDF：よく出る言葉と、特徴的な言葉を見つける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、テキストの頻度分析、ワードクラウド、TF-IDF を説明する解説ページです。54件の仮の自由回答で、品詞の選択・原形・ストップワードの処理によって上位の言葉が変わる様子と、ワードクラウド、店ごとの TF-IDF を確かめられます。ワードクラウドの使いどころ、グループの違いの確かめ方、論文での書き方、Python・R の例もあります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 自然言語処理・テキスト分析</nav>
+<h1>頻度分析・ワードクラウド・TF-IDF：よく出る言葉と、特徴的な言葉を見つける</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>を読むと分かりやすくなります</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>頻度分析</b>は、どの言葉が何回出てくるかを数える、テキスト分析の出発点です。<b>ワードクラウド</b>は、その回数を文字の大きさで表した図です。</p>
+  <p>よく出る言葉が、いつも大切な言葉とは限りません。どの文書にも出る言葉は、その文書の特徴を表さないからです。<b>TF-IDF</b>は、「この文書ではよく出るが、ほかの文書にはあまり出ない」言葉に高い点を付ける方法です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：数える前の処理で、上位の言葉が変わる</h2>
+<p>大学の3つの店（中央食堂、北カフェ、売店）について、18件ずつ、合わせて54件の自由回答を集めた、という<b>作った仮のデータ</b>です。区切り方と品詞は、MeCab で実際に解析した結果です。チェックを付け外しして、上位の言葉の変わり方を見てください。</p>
+<div class="fig">
+  <div class="steps" id="gb"></div>
+  <div class="steps"><label><input type="checkbox" id="c1"> 名詞・動詞・形容詞などだけにする</label><label><input type="checkbox" id="c2"> 元の形にそろえる</label><label><input type="checkbox" id="c3"> 「する」「いる」などを除く</label></div>
+  <svg id="f1" viewBox="0 0 460 330" role="img" aria-label="出現回数の多い言葉の棒グラフ"></svg>
+  <div class="readout"><span>延べ語数：<b id="n1"></b></span><span>異なり語数：<b id="n2"></b></span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>何もしないと、上位は助詞と記号ばかり</b>です。日本語の文章では、「が」「の」「。」などが上に来やすくなります。</li>
+  <li><b>元の形にそろえる</b>と、「多く」と「多い」のように分かれていた言葉がまとまり、順位が変わります。</li>
+  <li><b>延べ語数</b>は出た回数の合計、<b>異なり語数</b>は言葉の種類の数です。グループを比べるときは、文章の量が違うので、回数ではなく「1,000語あたり」や「出てきた回答の割合」で比べます。</li>
+</ul>
+<h3>回数と、出てきた回答の件数</h3>
+<p>1人が同じ言葉を何回も書くと、回数は増えます。「何人がその言葉を使ったか」を知りたいなら、<b>出てきた文書の数</b>（文書頻度）を使います（1人が1件ずつ答えている場合）。アンケートの自由回答では、こちらの方が意味を説明しやすいことが多くあります。論文では、どちらの数え方かを書きます。</p>
+</section>
+
+<section>
+<h2>3. ワードクラウド</h2>
+<p>2節の図と同じ条件（店とチェック）で、回数を文字の大きさにした図です。</p>
+<div class="fig">
+  <svg id="f2" viewBox="0 0 460 300" role="img" aria-label="ワードクラウド。文字の大きさが出現回数を表す"></svg>
+  <p class="figcap">文字の大きさは回数を表します。位置と色には意味がありません。大きさは図ごとに調整しているので、店を切り替えたとき、同じ大きさが同じ回数とは限りません。</p>
+</div>
+<ul>
+  <li><b>向いている使い方</b>：発表の最初に、全体の雰囲気を伝える。分析の初めに、変な区切りや不要な言葉がないかをざっと見る。</li>
+  <li><b>向いていない使い方</b>：言葉どうしの回数を比べる、グループの違いを示す、結論の根拠にする。<b>文字の大きさの違いは正確に読み取れません。</b>長い言葉は、同じ回数でも大きく見えます。</li>
+  <li><b>論文では、棒グラフか表を基本にします。</b>ワードクラウドを載せるなら、回数の表も一緒に載せます。</li>
+</ul>
+</section>
+
+<section>
+<h2>4. TF-IDF：特徴的な言葉を見つける</h2>
+<p>3つの店を、それぞれ「1つの文書」（18件の回答をつなげたもの）と考えて、店ごとに特徴的な言葉を探します。前処理は、2節の3つのチェックをすべて付けた状態です。</p>
+<div class="fig">
+  <div class="steps" id="gt"></div>
+  <div class="twofig">
+    <div><h4 class="lab2">回数の多い順</h4><div class="tablewrap"><table class="num tight"><thead><tr><th>言葉</th><th>回数</th><th>出た店の数</th></tr></thead><tbody id="t1"></tbody></table></div></div>
+    <div><h4 class="lab2">TF-IDF の高い順</h4><div class="tablewrap"><table class="num tight"><thead><tr><th>言葉</th><th>回数</th><th>出た店の数</th><th>TF-IDF</th></tr></thead><tbody id="t2"></tbody></table></div></div>
+  </div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<h3>考え方</h3>
+<div class="eq">TF-IDF = TF（その文書での回数） × IDF（珍しさ）</div>
+<div class="eq">IDF = log( 全部の文書の数 ÷ その言葉が出る文書の数 )　（log は自然対数）</div>
+<ul>
+  <li><b>TF</b>（Term Frequency）：その文書の中でよく出るほど大きくなります。</li>
+  <li><b>IDF</b>（Inverse Document Frequency）：出てくる文書が少ないほど大きくなります。<b>3つの店すべてに出る言葉は log(3 ÷ 3) = 0</b> なので、何回出ても TF-IDF は0です。</li>
+</ul>
+<p>「文書」を何にするかで結果が変わります。回答1件を1文書とすれば、その回答を特徴づける言葉が、店ごとにまとめれば、その店を特徴づける言葉が分かります。比べたい単位に合わせます。この例のように文書が3つしかないと、IDF は3通りの値しか取りません。</p>
+<details>
+  <summary>もう少し詳しく：ソフトによる式の違い</summary>
+  <p>TF-IDF には、いくつもの式があります。Python の scikit-learn は、何も指定しないと IDF を log( (1 + 文書の数) ÷ (1 + その言葉が出る文書の数) ) + 1 で計算し、最後に文書ごとの長さを1にそろえます。そのため、<b>どの文書にも出る言葉の値も0になりません</b>。論文では、使ったソフトと設定を書きます。</p>
+</details>
+</section>
+
+<section>
+<h2>5. グループの違いを確かめるには</h2>
+<p>TF-IDF は、特徴的な言葉の<b>候補</b>を見つける道具で、違いが偶然でないことは示しません。気になる言葉について、<b>「その言葉を使った回答」と「使わなかった回答」をグループ別に数え</b>、割合を比べます。</p>
+<ul>
+  <li>期待度数が十分なら<a href="../カイ二乗検定/index.html">カイ二乗検定</a>、小さければ<a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a>を使います。同じ人がいくつもの店に答えていると、回答どうしが独立でないので、そのままでは使えません。</li>
+  <li>たくさんの言葉で検定すると、偶然の有意が混ざります（<a href="../多重比較/index.html">多重比較</a>）。同じデータで候補を選んでから検定した p値は、小さく出やすいことにも注意します。</li>
+  <li>TF-IDF の値を並べた表は、文書の分類や<a href="../k-means法/index.html">クラスタリング</a>、文書どうしの近さの計算（<a href="../単語のベクトル化/index.html">コサイン類似度</a>）の入力にも使えます。</li>
+</ul>
+</section>
+
+<section>
+<h2>6. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>よく出る言葉が、問題なのか満足なのかは、数だけでは分かりません。</b>「席」「値段」の前後を読みます。言葉の前後を並べて表示する方法を <b>KWIC</b>（コンコーダンス）と呼びます。</li>
+  <li><b>同じ意味の言葉が分かれていると、どちらも下位に沈みます。</b>「値段」「価格」「料金」をまとめるかを決め、まとめた一覧を付けます。</li>
+  <li><b>除く言葉は、結果が気に入るまで増やさない。</b>先に基準を決め、除いた言葉を全部示します。</li>
+  <li><b>質問文に入っている言葉は、多く出て当然です。</b>「学食の値段についてどう思いますか」とたずねれば、「値段」が上位に来ます。</li>
+</ul>
+<div class="ng">ワードクラウドで「席」が大きく表示されたので、席が最も重要な課題である。</div>
+<div class="ok"><span id="okt"></span>該当する回答を読み、内容を「不足」と「満足」に分けて集計した（表○）。</div>
+<p class="note">よい書き方の例の数値は、このページの仮のデータから計算しています。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p><code>words()</code> は<a href="../自然言語処理の基本/index.html#s8">自然言語処理の基本</a>の8節で作った関数です。<code>df</code> は、列が <code>text</code>（回答）と <code>shop</code>（店）の表です。</p>
+<h3>Python</h3>
+<pre><code>from collections import Counter
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from wordcloud import WordCloud
+
+KEEP.add("副詞")                                   # このページの図と同じ条件にする
+STOP |= {"なる", "できる", "しまう", "とき", "ため", "気", "よる"}
+df["words"] = df["text"].map(words)
+
+# 頻度（回数）と、出てきた回答の件数
+tf = Counter(w for ws in df["words"] for w in ws)
+doc = Counter(w for ws in df["words"] for w in set(ws))
+print(pd.DataFrame({"回数": tf, "件数": doc}).sort_values("回数", ascending=False).head(20))
+
+# ワードクラウド（日本語のフォントの指定が要る。下は Windows の例）
+wc = WordCloud(font_path="C:/Windows/Fonts/meiryo.ttc", background_color="white",
+               width=800, height=500, random_state=1)
+wc.generate_from_frequencies(tf).to_file("wordcloud.png")
+
+# 店ごとの TF-IDF（単語のリストをそのまま渡す）
+by_shop = df.groupby("shop")["words"].agg(lambda s: [w for ws in s for w in ws])
+vec = TfidfVectorizer(analyzer=lambda ws: ws)
+X = vec.fit_transform(by_shop)
+t = pd.DataFrame(X.toarray(), index=by_shop.index, columns=vec.get_feature_names_out())
+print(t.loc["売店"].sort_values(ascending=False).head(10))</code></pre>
+<h3>R（tidytext）</h3>
+<pre><code>library(dplyr); library(tidytext)
+# tok は、1行が1単語の表（列は shop と word）
+tok |&gt; count(word, sort = TRUE) |&gt; head(20)          # 頻度
+tok |&gt; count(shop, word) |&gt;
+  bind_tf_idf(word, shop, n) |&gt;                        # tf は「回数 ÷ その店の総語数」
+  arrange(shop, desc(tf_idf))</code></pre>
+<p class="note">フォントを指定しないと、ワードクラウドの日本語は四角（□）になります。4節の表は「回数 × log(3 ÷ 出た店の数)」で計算しているので、ほかのソフトとは値が違います。tidytext は回数を総語数で割るだけなので、店の中の順位は同じです。scikit-learn は IDF の式が違うので、<b>順位も変わることがあります</b>。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>
+  <a href="../共起分析/index.html">共起分析</a>
+  <a href="../単語のベクトル化/index.html">単語のベクトル化</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../多重比較/index.html">多重比較</a>
+</p>
+<ul class="note">
+  <li>Spärck Jones, K. (1972). A statistical interpretation of term specificity and its application in retrieval. <i>Journal of Documentation</i>, 28(1), 11–21.（IDF の考え方）</li>
+  <li>樋口耕一（2020）『社会調査のための計量テキスト分析（第2版）』ナカニシヤ出版。</li>
+</ul>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。前処理で上位の言葉が変わる図、ワードクラウド、店ごとの TF-IDF の表を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  // 仮の自由回答54件。区切り・品詞・原形は MeCab（fugashi、unidic-lite）で実際に解析した結果
+  var CP = {"g":["中央食堂","北カフェ","売店"],"d":[[0,"値段が安いのに量が多くて助かります。",[["値段","名詞","値段"],["が","助詞","が"],["安い","形容詞","安い"],["の","助詞","の"],["に","助詞","に"],["量","名詞","量"],["が","助詞","が"],["多く","形容詞","多い"],["て","助詞","て"],["助かり","動詞","助かる"],["ます","助動詞","ます"],["。","補助記号","。"]]],[0,"昼休みは混雑していて席が見つからない。",[["昼休み","名詞","昼休み"],["は","助詞","は"],["混雑","名詞","混雑"],["し","動詞","する"],["て","助詞","て"],["い","動詞","いる"],["て","助詞","て"],["席","名詞","席"],["が","助詞","が"],["見つから","動詞","見つかる"],["ない","助動詞","ない"],["。","補助記号","。"]]],[0,"カレーがおいしいので毎週食べています。",[["カレー","名詞","カレー"],["が","助詞","が"],["おいしい","形容詞","おいしい"],["の","助詞","の"],["で","助動詞","だ"],["毎週","名詞","毎週"],["食べ","動詞","食べる"],["て","助詞","て"],["い","動詞","いる"],["ます","助動詞","ます"],["。","補助記号","。"]]],[0,"行列が長くて昼休みが終わってしまう。",[["行列","名詞","行列"],["が","助詞","が"],["長く","形容詞","長い"],["て","助詞","て"],["昼休み","名詞","昼休み"],["が","助詞","が"],["終わっ","動詞","終わる"],["て","助詞","て"],["しまう","動詞","しまう"],["。","補助記号","。"]]],[0,"定食の種類が多くて飽きません。",[["定食","名詞","定食"],["の","助詞","の"],["種類","名詞","種類"],["が","助詞","が"],["多く","形容詞","多い"],["て","助詞","て"],["飽き","動詞","飽きる"],["ませ","助動詞","ます"],["ん","助動詞","ぬ"],["。","補助記号","。"]]],[0,"安いけれど味が薄いと感じることがある。",[["安い","形容詞","安い"],["けれど","助詞","けれど"],["味","名詞","味"],["が","助詞","が"],["薄い","形容詞","薄い"],["と","助詞","と"],["感じる","動詞","感じる"],["こと","名詞","こと"],["が","助詞","が"],["ある","動詞","ある"],["。","補助記号","。"]]],[0,"席が少ないので昼休みは友達と座れない。",[["席","名詞","席"],["が","助詞","が"],["少ない","形容詞","少ない"],["の","助詞","の"],["で","助動詞","だ"],["昼休み","名詞","昼休み"],["は","助詞","は"],["友達","名詞","友達"],["と","助詞","と"],["座れ","動詞","座れる"],["ない","助動詞","ない"],["。","補助記号","。"]]],[0,"ご飯の大盛りが無料なのがうれしい。",[["ご飯","名詞","ご飯"],["の","助詞","の"],["大盛り","名詞","大盛り"],["が","助詞","が"],["無料","名詞","無料"],["な","助動詞","だ"],["の","助詞","の"],["が","助詞","が"],["うれしい","形容詞","うれしい"],["。","補助記号","。"]]],[0,"混雑を減らすために営業時間を長くしてほしい。",[["混雑","名詞","混雑"],["を","助詞","を"],["減らす","動詞","減らす"],["ため","名詞","ため"],["に","助詞","に"],["営業","名詞","営業"],["時間","名詞","時間"],["を","助詞","を"],["長く","形容詞","長い"],["し","動詞","する"],["て","助詞","て"],["ほしい","形容詞","ほしい"],["。","補助記号","。"]]],[0,"唐揚げ定食がおいしくて量も多い。",[["唐揚げ","名詞","唐揚げ"],["定食","名詞","定食"],["が","助詞","が"],["おいしく","形容詞","おいしい"],["て","助詞","て"],["量","名詞","量"],["も","助詞","も"],["多い","形容詞","多い"],["。","補助記号","。"]]],[0,"行列が長いので別の店に行くことが多い。",[["行列","名詞","行列"],["が","助詞","が"],["長い","形容詞","長い"],["の","助詞","の"],["で","助動詞","だ"],["別","名詞","別"],["の","助詞","の"],["店","名詞","店"],["に","助詞","に"],["行く","動詞","行く"],["こと","名詞","こと"],["が","助詞","が"],["多い","形容詞","多い"],["。","補助記号","。"]]],[0,"野菜のメニューを増やしてほしい。",[["野菜","名詞","野菜"],["の","助詞","の"],["メニュー","名詞","メニュー"],["を","助詞","を"],["増やし","動詞","増やす"],["て","助詞","て"],["ほしい","形容詞","ほしい"],["。","補助記号","。"]]],[0,"昼休みの混雑がひどくて席を探すのが大変だ。",[["昼休み","名詞","昼休み"],["の","助詞","の"],["混雑","名詞","混雑"],["が","助詞","が"],["ひどく","形容詞","ひどい"],["て","助詞","て"],["席","名詞","席"],["を","助詞","を"],["探す","動詞","探す"],["の","助詞","の"],["が","助詞","が"],["大変","形状詞","大変"],["だ","助動詞","だ"],["。","補助記号","。"]]],[0,"カレーは安いし量も多いので満足しています。",[["カレー","名詞","カレー"],["は","助詞","は"],["安い","形容詞","安い"],["し","助詞","し"],["量","名詞","量"],["も","助詞","も"],["多い","形容詞","多い"],["の","助詞","の"],["で","助動詞","だ"],["満足","名詞","満足"],["し","動詞","する"],["て","助詞","て"],["い","動詞","いる"],["ます","助動詞","ます"],["。","補助記号","。"]]],[0,"定食の値段が上がったのが残念です。",[["定食","名詞","定食"],["の","助詞","の"],["値段","名詞","値段"],["が","助詞","が"],["上がっ","動詞","上がる"],["た","助動詞","た"],["の","助詞","の"],["が","助詞","が"],["残念","形状詞","残念"],["です","助動詞","です"],["。","補助記号","。"]]],[0,"席の数を増やしてほしい。",[["席","名詞","席"],["の","助詞","の"],["数","名詞","数"],["を","助詞","を"],["増やし","動詞","増やす"],["て","助詞","て"],["ほしい","形容詞","ほしい"],["。","補助記号","。"]]],[0,"カレーの味が日によって違う気がする。",[["カレー","名詞","カレー"],["の","助詞","の"],["味","名詞","味"],["が","助詞","が"],["日","名詞","日"],["に","助詞","に"],["よっ","動詞","よる"],["て","助詞","て"],["違う","動詞","違う"],["気","名詞","気"],["が","助詞","が"],["する","動詞","する"],["。","補助記号","。"]]],[0,"安い定食があるので一人暮らしには助かる。",[["安い","形容詞","安い"],["定食","名詞","定食"],["が","助詞","が"],["ある","動詞","ある"],["の","助詞","の"],["で","助動詞","だ"],["一人暮らし","名詞","一人暮らし"],["に","助詞","に"],["は","助詞","は"],["助かる","動詞","助かる"],["。","補助記号","。"]]],[1,"静かな雰囲気で勉強に集中できる。",[["静か","形状詞","静か"],["な","助動詞","だ"],["雰囲気","名詞","雰囲気"],["で","助詞","で"],["勉強","名詞","勉強"],["に","助詞","に"],["集中","名詞","集中"],["できる","動詞","できる"],["。","補助記号","。"]]],[1,"コーヒーの値段が少し高いと思う。",[["コーヒー","名詞","コーヒー"],["の","助詞","の"],["値段","名詞","値段"],["が","助詞","が"],["少し","副詞","少し"],["高い","形容詞","高い"],["と","助詞","と"],["思う","動詞","思う"],["。","補助記号","。"]]],[1,"コンセントがある席が多くて便利です。",[["コンセント","名詞","コンセント"],["が","助詞","が"],["ある","動詞","ある"],["席","名詞","席"],["が","助詞","が"],["多く","形容詞","多い"],["て","助詞","て"],["便利","名詞","便利"],["です","助動詞","です"],["。","補助記号","。"]]],[1,"ケーキとコーヒーがおいしい。",[["ケーキ","名詞","ケーキ"],["と","助詞","と"],["コーヒー","名詞","コーヒー"],["が","助詞","が"],["おいしい","形容詞","おいしい"],["。","補助記号","。"]]],[1,"雰囲気がよくて友達とゆっくり話せる。",[["雰囲気","名詞","雰囲気"],["が","助詞","が"],["よく","形容詞","よい"],["て","助詞","て"],["友達","名詞","友達"],["と","助詞","と"],["ゆっくり","副詞","ゆっくり"],["話せる","動詞","話せる"],["。","補助記号","。"]]],[1,"値段が高いので毎日は行けない。",[["値段","名詞","値段"],["が","助詞","が"],["高い","形容詞","高い"],["の","助詞","の"],["で","助動詞","だ"],["毎日","名詞","毎日"],["は","助詞","は"],["行け","動詞","行ける"],["ない","助動詞","ない"],["。","補助記号","。"]]],[1,"勉強する学生が多くて席が空いていない。",[["勉強","名詞","勉強"],["する","動詞","する"],["学生","名詞","学生"],["が","助詞","が"],["多く","形容詞","多い"],["て","助詞","て"],["席","名詞","席"],["が","助詞","が"],["空い","動詞","空く"],["て","助詞","て"],["い","動詞","いる"],["ない","助動詞","ない"],["。","補助記号","。"]]],[1,"静かなので課題をするときに使っています。",[["静か","形状詞","静か"],["な","助動詞","だ"],["の","助詞","の"],["で","助動詞","だ"],["課題","名詞","課題"],["を","助詞","を"],["する","動詞","する"],["とき","名詞","とき"],["に","助詞","に"],["使っ","動詞","使う"],["て","助詞","て"],["い","動詞","いる"],["ます","助動詞","ます"],["。","補助記号","。"]]],[1,"コーヒーの香りがよくて落ち着く。",[["コーヒー","名詞","コーヒー"],["の","助詞","の"],["香り","名詞","香り"],["が","助詞","が"],["よく","形容詞","よい"],["て","助詞","て"],["落ち着く","動詞","落ち着く"],["。","補助記号","。"]]],[1,"もう少し安いメニューがあるとうれしい。",[["もう","副詞","もう"],["少し","副詞","少し"],["安い","形容詞","安い"],["メニュー","名詞","メニュー"],["が","助詞","が"],["ある","動詞","ある"],["と","助詞","と"],["うれしい","形容詞","うれしい"],["。","補助記号","。"]]],[1,"おしゃれな雰囲気で気に入っている。",[["おしゃれ","名詞","おしゃれ"],["な","助動詞","だ"],["雰囲気","名詞","雰囲気"],["で","助詞","で"],["気","名詞","気"],["に","助詞","に"],["入っ","動詞","入る"],["て","助詞","て"],["いる","動詞","いる"],["。","補助記号","。"]]],[1,"コンセントの数を増やしてほしい。",[["コンセント","名詞","コンセント"],["の","助詞","の"],["数","名詞","数"],["を","助詞","を"],["増やし","動詞","増やす"],["て","助詞","て"],["ほしい","形容詞","ほしい"],["。","補助記号","。"]]],[1,"ケーキの種類が少ないのが残念です。",[["ケーキ","名詞","ケーキ"],["の","助詞","の"],["種類","名詞","種類"],["が","助詞","が"],["少ない","形容詞","少ない"],["の","助詞","の"],["が","助詞","が"],["残念","形状詞","残念"],["です","助動詞","です"],["。","補助記号","。"]]],[1,"夜まで営業していると勉強に使いやすい。",[["夜","名詞","夜"],["まで","助詞","まで"],["営業","名詞","営業"],["し","動詞","する"],["て","助詞","て"],["いる","動詞","いる"],["と","助詞","と"],["勉強","名詞","勉強"],["に","助詞","に"],["使い","動詞","使う"],["やすい","接尾辞","やすい"],["。","補助記号","。"]]],[1,"コーヒーを飲みながら課題を進められて便利だ。",[["コーヒー","名詞","コーヒー"],["を","助詞","を"],["飲み","動詞","飲む"],["ながら","助詞","ながら"],["課題","名詞","課題"],["を","助詞","を"],["進め","動詞","進める"],["られ","助動詞","られる"],["て","助詞","て"],["便利","名詞","便利"],["だ","助動詞","だ"],["。","補助記号","。"]]],[1,"値段は高いけれど雰囲気がよいので満足です。",[["値段","名詞","値段"],["は","助詞","は"],["高い","形容詞","高い"],["けれど","助詞","けれど"],["雰囲気","名詞","雰囲気"],["が","助詞","が"],["よい","形容詞","よい"],["の","助詞","の"],["で","助動詞","だ"],["満足","名詞","満足"],["です","助動詞","です"],["。","補助記号","。"]]],[1,"静かな席が多くて集中できます。",[["静か","形状詞","静か"],["な","助動詞","だ"],["席","名詞","席"],["が","助詞","が"],["多く","形容詞","多い"],["て","助詞","て"],["集中","名詞","集中"],["でき","動詞","できる"],["ます","助動詞","ます"],["。","補助記号","。"]]],[1,"音楽が静かで勉強しやすい。",[["音楽","名詞","音楽"],["が","助詞","が"],["静か","形状詞","静か"],["で","助動詞","だ"],["勉強","名詞","勉強"],["し","動詞","する"],["やすい","接尾辞","やすい"],["。","補助記号","。"]]],[2,"おにぎりとパンの種類が多くて便利です。",[["おにぎり","名詞","おにぎり"],["と","助詞","と"],["パン","名詞","パン"],["の","助詞","の"],["種類","名詞","種類"],["が","助詞","が"],["多く","形容詞","多い"],["て","助詞","て"],["便利","名詞","便利"],["です","助動詞","です"],["。","補助記号","。"]]],[2,"夕方に行くと弁当が売り切れている。",[["夕方","名詞","夕方"],["に","助詞","に"],["行く","動詞","行く"],["と","助詞","と"],["弁当","名詞","弁当"],["が","助詞","が"],["売り切れ","動詞","売り切れる"],["て","助詞","て"],["いる","動詞","いる"],["。","補助記号","。"]]],[2,"レジが少なくて並ぶ時間が長い。",[["レジ","名詞","レジ"],["が","助詞","が"],["少なく","形容詞","少ない"],["て","助詞","て"],["並ぶ","動詞","並ぶ"],["時間","名詞","時間"],["が","助詞","が"],["長い","形容詞","長い"],["。","補助記号","。"]]],[2,"授業の間にすぐ買えるので助かります。",[["授業","名詞","授業"],["の","助詞","の"],["間","名詞","間"],["に","助詞","に"],["すぐ","副詞","すぐ"],["買える","動詞","買える"],["の","助詞","の"],["で","助動詞","だ"],["助かり","動詞","助かる"],["ます","助動詞","ます"],["。","補助記号","。"]]],[2,"パンがおいしいので朝によく買います。",[["パン","名詞","パン"],["が","助詞","が"],["おいしい","形容詞","おいしい"],["の","助詞","の"],["で","助動詞","だ"],["朝","名詞","朝"],["に","助詞","に"],["よく","副詞","よく"],["買い","動詞","買う"],["ます","助動詞","ます"],["。","補助記号","。"]]],[2,"弁当の値段が少し高いと感じる。",[["弁当","名詞","弁当"],["の","助詞","の"],["値段","名詞","値段"],["が","助詞","が"],["少し","副詞","少し"],["高い","形容詞","高い"],["と","助詞","と"],["感じる","動詞","感じる"],["。","補助記号","。"]]],[2,"売り切れが多いので数を増やしてほしい。",[["売り切れ","名詞","売り切れ"],["が","助詞","が"],["多い","形容詞","多い"],["の","助詞","の"],["で","助動詞","だ"],["数","名詞","数"],["を","助詞","を"],["増やし","動詞","増やす"],["て","助詞","て"],["ほしい","形容詞","ほしい"],["。","補助記号","。"]]],[2,"レジの行列が長くて授業に遅れそうになる。",[["レジ","名詞","レジ"],["の","助詞","の"],["行列","名詞","行列"],["が","助詞","が"],["長く","形容詞","長い"],["て","助詞","て"],["授業","名詞","授業"],["に","助詞","に"],["遅れ","動詞","遅れる"],["そう","形状詞","そう"],["に","助動詞","だ"],["なる","動詞","なる"],["。","補助記号","。"]]],[2,"新しいパンが毎週出るのがうれしい。",[["新しい","形容詞","新しい"],["パン","名詞","パン"],["が","助詞","が"],["毎週","名詞","毎週"],["出る","動詞","出る"],["の","助詞","の"],["が","助詞","が"],["うれしい","形容詞","うれしい"],["。","補助記号","。"]]],[2,"おにぎりは安いので朝ご飯に買っています。",[["おにぎり","名詞","おにぎり"],["は","助詞","は"],["安い","形容詞","安い"],["の","助詞","の"],["で","助動詞","だ"],["朝ご飯","名詞","朝ご飯"],["に","助詞","に"],["買っ","動詞","買う"],["て","助詞","て"],["い","動詞","いる"],["ます","助動詞","ます"],["。","補助記号","。"]]],[2,"昼休みはレジが混雑していて入れない。",[["昼休み","名詞","昼休み"],["は","助詞","は"],["レジ","名詞","レジ"],["が","助詞","が"],["混雑","名詞","混雑"],["し","動詞","する"],["て","助詞","て"],["い","動詞","いる"],["て","助詞","て"],["入れ","動詞","入れる"],["ない","助動詞","ない"],["。","補助記号","。"]]],[2,"文房具も買えて便利だ。",[["文房","名詞","文房"],["具","名詞","具"],["も","助詞","も"],["買え","動詞","買える"],["て","助詞","て"],["便利","名詞","便利"],["だ","助動詞","だ"],["。","補助記号","。"]]],[2,"夕方にはパンがほとんど残っていない。",[["夕方","名詞","夕方"],["に","助詞","に"],["は","助詞","は"],["パン","名詞","パン"],["が","助詞","が"],["ほとんど","名詞","ほとんど"],["残っ","動詞","残る"],["て","助詞","て"],["い","動詞","いる"],["ない","助動詞","ない"],["。","補助記号","。"]]],[2,"弁当の種類を増やしてほしい。",[["弁当","名詞","弁当"],["の","助詞","の"],["種類","名詞","種類"],["を","助詞","を"],["増やし","動詞","増やす"],["て","助詞","て"],["ほしい","形容詞","ほしい"],["。","補助記号","。"]]],[2,"授業の前にコーヒーを買えるのが便利です。",[["授業","名詞","授業"],["の","助詞","の"],["前","名詞","前"],["に","助詞","に"],["コーヒー","名詞","コーヒー"],["を","助詞","を"],["買える","動詞","買える"],["の","助詞","の"],["が","助詞","が"],["便利","名詞","便利"],["です","助動詞","です"],["。","補助記号","。"]]],[2,"電子マネーが使えて支払いが早い。",[["電子","名詞","電子"],["マネー","名詞","マネー"],["が","助詞","が"],["使え","動詞","使える"],["て","助詞","て"],["支払い","名詞","支払い"],["が","助詞","が"],["早い","形容詞","早い"],["。","補助記号","。"]]],[2,"売り切れの弁当が多くて残念です。",[["売り切れ","名詞","売り切れ"],["の","助詞","の"],["弁当","名詞","弁当"],["が","助詞","が"],["多く","形容詞","多い"],["て","助詞","て"],["残念","形状詞","残念"],["です","助動詞","です"],["。","補助記号","。"]]],[2,"朝早くから営業しているので助かる。",[["朝","名詞","朝"],["早く","名詞","早く"],["から","助詞","から"],["営業","名詞","営業"],["し","動詞","する"],["て","助詞","て"],["いる","動詞","いる"],["の","助詞","の"],["で","助動詞","だ"],["助かる","動詞","助かる"],["。","補助記号","。"]]]]};
+  var KEEP = ["名詞", "動詞", "形容詞", "形状詞", "副詞"], STOP = ["する", "いる", "ある", "なる", "できる", "しまう", "こと", "とき", "ため", "気", "よる"];
+  function toks(d, keep, base, stop) {                   // 1件の回答から、条件に合う言葉を取り出す
+    return d[2].filter(function (t) { return (!keep || KEEP.indexOf(t[1]) >= 0) && (!stop || STOP.indexOf(t[2]) < 0); }).map(function (t) { return base ? t[2] : t[0]; });
+  }
+  function count(L) { var o = {}; L.forEach(function (w) { o[w] = (Object.prototype.hasOwnProperty.call(o, w) ? o[w] : 0) + 1; }); return o; }
+  function ranked(o) { return Object.keys(o).map(function (w) { return [w, o[w]]; }).sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }); }
+
+  var g = -1, gt = 0, PAL = ["#0072B2", "#B35900", "#007A5A", "#A0457A", "#57606a"];
+  function list(gr) { var L = []; CP.d.forEach(function (d) { if (gr < 0 || d[0] === gr) L = L.concat(toks(d, $("c1").checked, $("c2").checked, $("c3").checked)); }); return L; }
+  function cloud(R) {
+    var svg = $("f2"); clear(svg); var box = [], mx = R[0][1], mn = R[Math.min(R.length, 45) - 1][1];
+    R.slice(0, 45).forEach(function (r, i) {
+      var s = 12 + 34 * (mx > mn ? Math.sqrt((r[1] - mn) / (mx - mn)) : 1), w = r[0].length * s + 4, h = s * 1.12;
+      for (var t = 0; t < 900; t++) {                    // 中心からうず巻きに動かし、重ならない場所に置く
+        var a = t * 0.35, q = t * 0.28, x = 230 + q * Math.cos(a) * 1.35 - w / 2, y = 150 + q * Math.sin(a) * 0.85 - h / 2;
+        if (x < 2 || y < 2 || x + w > 458 || y + h > 298) continue;
+        if (box.some(function (b) { return x < b[0] + b[2] && b[0] < x + w && y < b[1] + b[3] && b[1] < y + h; })) continue;
+        box.push([x, y, w, h]); el(svg, "text", { x: x + 2, y: y + s * 0.95, style: "font-size:" + s.toFixed(1) + "px", "font-weight": 700, fill: PAL[i % 5] }, r[0]); break;
+      }
+    });
+  }
+  function vary() {                                      // いまの範囲で、実際に形が分かれている言葉を1つ選ぶ
+    var o = {}; CP.d.forEach(function (d) { if (g < 0 || d[0] === g) d[2].forEach(function (t) { if (KEEP.indexOf(t[1]) >= 0 && STOP.indexOf(t[2]) < 0) { o[t[2]] = o[t[2]] || []; if (o[t[2]].indexOf(t[0]) < 0) o[t[2]].push(t[0]); } }); });
+    var k = Object.keys(o).filter(function (w) { return o[w].length > 1; }).sort(function (a, b) { return o[b].length - o[a].length; })[0];
+    return k ? "同じ「" + k + "」が、" + o[k].map(function (x) { return "「" + x + "」"; }).join("") + "のように、形の違いで分かれています。" : "活用した形ごとに、別々に数えています。";
+  }
+  function draw1() {
+    var L = list(g), R = ranked(count(L)), svg = $("f1"); clear(svg); press("data-g", g);
+    var T = R.slice(0, 12), mx = T[0][1];
+    T.forEach(function (r, i) { var y = 4 + i * 27; el(svg, "text", { x: 108, y: y + 17, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, r[0]); el(svg, "rect", { x: 114, y: y + 2, width: 300 * r[1] / mx, height: 19, fill: "#0072B2", "fill-opacity": 0.85 }); el(svg, "text", { x: 119 + 300 * r[1] / mx, y: y + 17, "font-size": 14, fill: "#1f2328" }, r[1]); });
+    $("n1").textContent = L.length + "語"; $("n2").textContent = R.length + "語"; cloud(R);
+    var a = $("c1").checked, b = $("c2").checked, c = $("c3").checked, top = T.slice(0, 3).map(function (r) { return "「" + r[0] + "」"; }).join("");
+    $("e1").textContent = "上位の3つは " + top + " です。" + (!a ? "助詞や記号が上位を占め、内容は分かりません。1つ目のチェックを付けてください。" : !b ? vary() + "2つ目のチェックを付けてください。" : !c ? "「する」「いる」のような、内容を表しにくい言葉がまだ残っています。3つ目のチェックを付けてください。" : "ようやく、回答の内容が見えてきました。「多い」のように、何が多いのかを元の文で確かめたい言葉もあります。");
+  }
+  [["全体", -1]].concat(CP.g.map(function (n, i) { return [n, i]; })).forEach(function (q) { var b = document.createElement("button"); b.type = "button"; b.textContent = q[0]; b.setAttribute("data-g", q[1]); $("gb").appendChild(b); });
+  onAll("data-g", function (v) { g = +v; draw1(); }); ["c1", "c2", "c3"].forEach(function (i) { $(i).addEventListener("change", draw1); }); draw1();
+
+  var CT = CP.g.map(function (_, k) { var L = []; CP.d.forEach(function (d) { if (d[0] === k) L = L.concat(toks(d, true, true, true)); }); return count(L); });
+  function df(w) { return CT.filter(function (c) { return Object.prototype.hasOwnProperty.call(c, w); }).length; }
+  function tfidf(k) { return ranked(CT[k]).map(function (r) { return [r[0], r[1], df(r[0]), r[1] * Math.log(3 / df(r[0]))]; }); }
+  function draw2() {
+    press("data-t", gt); var A = tfidf(gt), B = A.slice().sort(function (a, b) { return b[3] - a[3] || b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }); clear($("t1")); clear($("t2"));
+    A.slice(0, 8).forEach(function (r) { row($("t1"), [r[0], r[1], r[2]]); }); B.slice(0, 8).forEach(function (r) { row($("t2"), [r[0], r[1], r[2], r[3].toFixed(2)]); });
+    var z = A.slice(0, 8).filter(function (r) { return r[2] === 3; });
+    $("e2").textContent = CP.g[gt] + "で TF-IDF が高いのは " + B.filter(function (r) { return r[3] >= B[2][3] - 1e-9; }).map(function (r) { return "「" + r[0] + "」"; }).join("") + " です（3番目と同じ値の言葉まで）。" + (z.length ? "回数では上位の " + z.map(function (r) { return "「" + r[0] + "」"; }).join("") + " は、3つの店すべてに出るので0点になり、右の表から消えました。" : "回数の上位に、3つの店すべてに出る言葉はありません。");
+  }
+  CP.g.forEach(function (n, i) { var b = document.createElement("button"); b.type = "button"; b.textContent = n; b.setAttribute("data-t", i); $("gt").appendChild(b); });
+  onAll("data-t", function (v) { gt = +v; draw2(); }); draw2();
+  (function () {
+    var L = [], n = 0, by = [0, 0, 0]; CP.d.forEach(function (d) { var t = toks(d, true, true, true); L = L.concat(t); if (t.indexOf("席") >= 0) { n++; by[d[0]]++; } });
+    var c = count(L), R = ranked(c), rk = R.filter(function (r) { return r[1] > c["席"]; }).length + 1;
+    $("okt").textContent = "名詞・動詞・形容詞・形状詞・副詞の原形を数えたところ、「席」は54件のうち" + n + "件の回答に出現し、回数では" + rk + "番目に多かった（中央食堂 " + by[0] + "件、北カフェ " + by[1] + "件、売店 " + by[2] + "件）。";
+  })();
+  window.__p2 = { CT: CT, tfidf: tfidf, CP: CP };
+})();
+</script>
+</body>
+</html>

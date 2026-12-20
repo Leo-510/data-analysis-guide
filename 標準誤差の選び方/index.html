@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>標準誤差の選び方：誤差がどうつながっているかで、使う標準誤差を決める</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、回帰分析で使う代表的な標準誤差（通常の標準誤差、不均一分散に頑健な標準誤差 HC1・HC3、クラスターロバスト標準誤差、二方向クラスター、Newey–West 標準誤差、Driscoll–Kraay 標準誤差、ワイルド・クラスター・ブートストラップ）の意味と使い分けを説明する解説ページです。400回の模擬実験で、誤差の性質ごとに、どの標準誤差の95%信頼区間が本当の値を含むかを確かめる図、どの観測の組の相関を足し合わせるかを示す図、データの形と集め方から使う標準誤差をたどる図があります。R・Python・Stata の書き方も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  .sublabel { font-size: .9rem; color: var(--sub); margin: 2px 0 4px; }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.08rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { font-weight: 600; min-width: 7em; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 660px; }
+  table.num td, table.num th { text-align: center; font-variant-numeric: tabular-nums; }
+  table.num td:first-child { text-align: left; }
+  .q { margin: 10px 0; }
+  .q .qt { font-weight: 600; font-size: .95rem; margin-bottom: 4px; }
+  .result { border: 2px solid var(--accent); border-radius: 6px; padding: 12px 14px; margin-top: 10px; }
+  .result h4 { margin: 0 0 6px; font-size: 1.05rem; color: var(--accent); }
+  .result p { margin: 4px 0; }
+  .result pre { margin: 6px 0 0; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .84rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>標準誤差の選び方：誤差がどうつながっているかで、使う標準誤差を決める</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>標準誤差</b>は、係数などの推定値が、データの取り直しでどれくらいぶれるかの見積もりです。p値と信頼区間は、この見積もりから計算します。</p>
+  <p>回帰の係数そのものは同じでも、標準誤差の計算のしかたは何種類もあります。違いは、<b>誤差（式で説明できない部分）について何を仮定するか</b>です。誤差のばらつきが観測ごとに違うのか、同じ学校や同じ会社の中で似るのか、となりの時点どうしで似るのか。データの集め方と形に合わない標準誤差を使うと、ぶれを小さく見積もりすぎ、本当は効果がないのに「有意」と言いやすくなります。</p>
+  <p>たとえると、同じクラスの30人に聞いた意見は、別々の学校の30人に聞いた意見ほどばらばらではありません。「30人分の情報がある」と数えると、自信を持ちすぎます。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：合わない標準誤差は、信頼区間が本当の値を外す</h2>
+<p>説明変数 <i>x</i> と結果 <i>y</i> が、本当は <i>y</i> = 1 + 0.5<i>x</i> + 誤差 という関係にある<b>作った仮のデータ</b>（200件）を、400回作り直して回帰分析をくり返します。毎回、4種類の標準誤差で傾きの95%信頼区間を作り、本当の傾き 0.5 を含んだ回数を数えます。合った標準誤差なら、およそ95%の回で含みます。「集団の中で似る」「となりの時点どうしで似る」では、誤差だけでなく説明変数 <i>x</i> にも同じ似かたを持たせています（<i>x</i> と誤差は互いに無関係に作っています）。誤差だけが似ていても、<i>x</i> が似ていなければ傾きの標準誤差への影響は小さいからです。</p>
+<div class="fig">
+  <div class="sublabel">誤差の性質</div>
+  <div class="steps" id="dgpBtns">
+    <button type="button" data-dgp="iid" aria-pressed="true">独立で、ばらつきが同じ</button>
+    <button type="button" data-dgp="het" aria-pressed="false">ばらつきが x によって違う</button>
+    <button type="button" data-dgp="cluster" aria-pressed="false">集団の中で似る</button>
+    <button type="button" data-dgp="ar" aria-pressed="false">となりの時点どうしで似る</button>
+  </div>
+  <div class="sublabel">200件を分ける集団の数（「集団の中で似る」のとき）</div>
+  <div class="steps" id="gBtns">
+    <button type="button" data-g="5" aria-pressed="false">5集団</button>
+    <button type="button" data-g="10" aria-pressed="false">10集団</button>
+    <button type="button" data-g="20" aria-pressed="true">20集団</button>
+    <button type="button" data-g="50" aria-pressed="false">50集団</button>
+  </div>
+  <div class="steps"><button type="button" id="rerun">もう一度 400回</button></div>
+  <svg id="scat" viewBox="0 0 460 230" role="img" aria-label="1回分のデータの図"></svg>
+  <div class="note" id="scatCap"></div>
+  <svg id="bars" viewBox="0 0 460 210" role="img" aria-label="4種類の標準誤差で、95%信頼区間が本当の傾きを含んだ割合"></svg>
+  <div class="tablewrap"><table class="num" id="simTab"></table></div>
+  <div class="explain" id="simMsg"></div>
+  <p class="note">クラスターロバスト標準誤差は、図で色を付けた集団（時系列のときは、となり合う時点のまとまり）を単位に計算しています。Newey–West 標準誤差は、データの並び順で4つ先までの組を足しています。時系列のときのクラスターロバストは比べるために試したもので、まとまりの境目をまたぐ自己相関が残るので、時系列の一般的な方法として勧めるものではありません。信頼区間には t分布を使い（頑健な標準誤差では近似です）、クラスターロバストは自由度を（集団の数 − 1）にしています。400回なので、含んだ割合は偶然でも ±1〜2ポイントほどぶれます。91%未満の棒をオレンジ色（▼）にしています。</p>
+</div>
+</section>
+
+<section>
+<h2>3. 考え方：どの組の「誤差の掛け算」を足すか</h2>
+<p>切片のある単回帰では、傾きの分散の推定値は、おおまかに次の形をしています（標準誤差はその平方根）。</p>
+<div class="eq">傾きの分散の推定値 ＝ （Σ <i>x<sub>i</sub></i>²）<sup>−1</sup> × [ Σ<sub><i>i</i>, <i>j</i></sub> <i>w<sub>ij</sub></i> <i>x<sub>i</sub></i><i>e<sub>i</sub></i> <i>x<sub>j</sub></i><i>e<sub>j</sub></i> ] × （Σ <i>x<sub>i</sub></i>²）<sup>−1</sup></div>
+<p><i>e</i> は残差（回帰直線からのずれ）、<i>x</i> は平均からの差にした説明変数、<i>w<sub>ij</sub></i> は観測 <i>i</i> と <i>j</i> の組を足すときの重み（足さない組は 0）です。外側の2つが同じで、真ん中を「具」としてはさむので、<b>サンドイッチ型</b>の標準誤差と呼ばれます。種類の違いは、主に<b>どの組を足すか</b>（「この2つの観測の誤差は似ているかもしれない」と考える組）、<b>どれくらいの重みで足すか</b>、件数の少なさを補う<b>補正</b>の3つです。通常の標準誤差だけは形が違い、1人ずつの残差ではなく、全員に共通の誤差のばらつきを使います。</p>
+
+<h3>図2：どの組を足すか</h3>
+<p>3つの会社（A・B・C）を4年ずつ観測した12件のパネルデータで、足し合わせる組に色を付けました。縦と横が12件の観測で、対角線は自分自身との組です。</p>
+<div class="fig">
+  <div class="steps" id="matBtns">
+    <button type="button" data-mat="classic" aria-pressed="true">通常</button>
+    <button type="button" data-mat="hc" aria-pressed="false">不均一分散に頑健（HC）</button>
+    <button type="button" data-mat="cl" aria-pressed="false">会社でクラスター</button>
+    <button type="button" data-mat="nw" aria-pressed="false">Newey–West型（会社別・1年先まで）</button>
+    <button type="button" data-mat="tw" aria-pressed="false">二方向クラスター</button>
+    <button type="button" data-mat="dk" aria-pressed="false">Driscoll–Kraay（1年先まで）</button>
+  </div>
+  <svg id="mat" viewBox="0 0 460 330" role="img" aria-label="足し合わせる観測の組を示す格子"></svg>
+  <div class="legend"><span style="--c:#0072B2">足す組（自分自身）</span><span style="--c:#56B4E9">足す組（別の観測）</span><span style="--c:#E69F00">重みを小さくして足す組</span><span style="--c:#eef0f2">足さない組（相関を仮定しない、または計算で省く組）</span></div>
+  <div class="explain" id="matMsg"></div>
+</div>
+
+<h3>代表的な標準誤差</h3>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>名前</th><th>何を許すか（足す組）</th><th>いつ使うか</th><th>気をつけること</th></tr></thead>
+  <tbody>
+    <tr><td>通常の標準誤差</td><td>何も許さない。誤差は互いに独立で、ばらつきは全員同じ</td><td>この仮定が成り立つと言えるとき（実験室の実験など）</td><td>応用研究では、仮定が成り立たないことが多い</td></tr>
+    <tr><td>不均一分散に頑健な標準誤差（White、HC0〜HC3）</td><td>ばらつきが観測ごとに違ってよい（対角線だけ、各自の残差で）</td><td>互いに独立に集めた横断データ（<a href="../不均一分散/index.html">不均一分散</a>）</td><td>HC1 は Stata の robust と同じ。件数が少ない（数百件未満）ときは HC3 の方が小さく出すぎにくい</td></tr>
+    <tr><td>クラスターロバスト標準誤差</td><td>同じ集団の中の誤差はどう似ていてもよい</td><td>標本を集団単位で選んだ、または説明変数（処置）が集団単位で決まるとき。パネルでは同じ対象の何年分か（<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>）</td><td>集団の数が少ない（目安として数十未満）と小さく出すぎる。そのときはワイルド・クラスター・ブートストラップによる検定も検討する（集団の数が極端に少ないと、それでも難しい）</td></tr>
+    <tr><td>二方向クラスター</td><td>同じ対象の中、または同じ時点の中で似てよい</td><td>会社の中で年をまたいで似て、さらに同じ年に全社に共通のショックがあるとき</td><td>対象の数と時点の数の両方がある程度多いことが必要</td></tr>
+    <tr><td>Newey–West 標準誤差（HAC）</td><td>時点が近い組ほど似てよい（離れるほど重みを小さく）</td><td>1つの対象の時系列（<a href="../系列相関/index.html">系列相関</a>）</td><td>何時点先まで足すか（ラグ）を決めて書く。自己相関が強いと、まだ小さく出すぎることがある</td></tr>
+    <tr><td>Driscoll–Kraay 標準誤差</td><td>同じ時点や近い時点なら、別の対象どうしでも似てよい</td><td>時点の数が多いパネルで、地域や会社のあいだに共通のショックがあるとき</td><td>時点の数が少ないと当てにならない</td></tr>
+    <tr><td>ブートストラップ標準誤差</td><td>データの取り直しを、手元のデータから復元抽出してまね、得た推定値の標準偏差を標準誤差にする</td><td>式で標準誤差を出しにくい統計量。集団単位で取り直せば、クラスターにも対応（<a href="../ブートストラップ/index.html">ブートストラップ</a>）。ワイルド・クラスター・ブートストラップは、集団ごとに共通の乱数を残差に掛けてデータを作り直し、主に検定の p値や信頼区間を求める方法</td><td>取り直す単位を、誤差が独立な単位（集団）に合わせる</td></tr>
+  </tbody>
+</table>
+</div>
+<details>
+  <summary>HC0〜HC3 の違い</summary>
+  <p>HC0 は残差をそのまま使います。残差は本当の誤差より少し小さく出る傾向があるので、HC1 は HC0 で求めた分散の推定値に <i>n</i> ÷ (<i>n</i> − <i>k</i>)（<i>n</i> は件数、<i>k</i> は係数の数）を掛けて補正します。HC2・HC3 は、ほかから離れた <i>x</i> の値を持つ観測（てこ比が大きい観測）ほど残差を大きめに補正します。標本が小さいときは、HC3 の方が HC1 より適切な信頼区間になることが多いと報告されています。件数が多く、説明変数の数が多すぎず、極端にてこ比の大きい観測がなければ、どれもほぼ同じ値になります。</p>
+</details>
+<details>
+  <summary>ロジットなど、最小二乗法以外のモデルでは</summary>
+  <p>最尤法で推定するモデル（ロジット、プロビット、ポアソン回帰など）にも、同じサンドイッチ型の頑健な標準誤差やクラスターロバスト標準誤差があります。ロジットやプロビットでは、結果が0か1なので、結果のばらつきが説明変数によって変わるのは自然なことで、モデルはそれを織り込んでいます。ただし、確率を表す式そのものが間違っていると（背後にある誤差のばらつきが人によって違う場合など）係数がずれ、頑健な標準誤差を使ってもそのずれは直りません。ポアソン回帰では、頑健な標準誤差を使うのが一般的です（ばらつきの仮定が外れても、平均の式が正しければ係数は正しく推定できるため）。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 選び方</h2>
+<p>標準誤差を選ぶ手がかりは、データを見て残差を調べることより、<b>データがどう集められ、説明変数がどの単位で決まったか</b>です。結果を見る前に決めます。</p>
+<h3>図3：自分のデータに合う標準誤差をたどる</h3>
+<div class="fig">
+  <div class="q"><div class="qt">1. データの形は？</div>
+    <div class="steps" id="q1">
+      <button type="button" data-v="cross" aria-pressed="true">1時点の横断データ（人・会社など）</button>
+      <button type="button" data-v="group" aria-pressed="false">集団に分かれた横断データ（学校・地域・会社の中の人など）</button>
+      <button type="button" data-v="ts" aria-pressed="false">1つの対象の時系列</button>
+      <button type="button" data-v="panel" aria-pressed="false">多くの対象を何時点も観測したパネル</button>
+    </div></div>
+  <div class="q" id="q2w"><div class="qt">2. 標本を集団ごとに選んだ、または説明変数（政策・処置）が集団ごとに決まっていますか？</div>
+    <div class="steps" id="q2">
+      <button type="button" data-v="yes" aria-pressed="true">はい</button>
+      <button type="button" data-v="unk" aria-pressed="false">分からない</button>
+      <button type="button" data-v="no" aria-pressed="false">いいえ（個人ごとに無作為に選び、説明変数も個人ごとに決まる）</button>
+    </div></div>
+  <div class="q" id="q3w"><div class="qt">3. 集団（パネルなら対象）の数は？</div>
+    <div class="steps" id="q3">
+      <button type="button" data-v="many" aria-pressed="true">50以上</button>
+      <button type="button" data-v="mid" aria-pressed="false">20〜49</button>
+      <button type="button" data-v="few" aria-pressed="false">20未満</button>
+    </div></div>
+  <div class="q" id="q4w"><div class="qt">4. 同じ時点に全員にかかる共通のショック（景気、天候、全国の制度変更など）がありそうですか？</div>
+    <div class="steps" id="q4">
+      <button type="button" data-v="no" aria-pressed="true">あまりない（または時点の固定効果で取り除く）</button>
+      <button type="button" data-v="manyT" aria-pressed="false">ある・時点が多い（20以上）</button>
+      <button type="button" data-v="fewT" aria-pressed="false">ある・時点が少ない</button>
+    </div></div>
+  <div class="q" id="q5w"><div class="qt">3. 件数は？</div>
+    <div class="steps" id="q5">
+      <button type="button" data-v="large" aria-pressed="true">数百件以上</button>
+      <button type="button" data-v="small" aria-pressed="false">数百件未満</button>
+    </div></div>
+  <div class="result" id="rec"></div>
+  <p class="note">50、20などの数は、注意が必要かどうかを考えるためのおおまかな目安です。集団の大きさの偏り、政策の対象になった集団の数、自己相関の強さによって、必要な集団の数や時点の数は変わります（たとえば 20時点あれば Driscoll–Kraay が十分に正確になる、という意味ではありません）。境目の近くでは、両方の方法で計算して結果が変わるかを確かめると安心です。</p>
+</div>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>標準偏差と標準誤差</td><td>標準偏差はデータ1つ1つのばらつき、標準誤差は推定値（平均や係数）のぶれの見積もり</td></tr>
+    <tr><td>頑健な標準誤差と頑健な回帰</td><td>頑健な標準誤差は、係数はそのままで標準誤差の計算だけを変える。頑健な回帰（外れ値に強い回帰）は、係数の推定方法そのものを変える</td></tr>
+    <tr><td>クラスターロバスト標準誤差と固定効果</td><td>固定効果は、集団ごとの平均の違いを係数の推定から取り除く。クラスターロバスト標準誤差は、集団の中で誤差が似ることを標準誤差に反映する。役割が違うので、パネルでは両方を使うことが多い（<a href="../固定効果モデル/index.html">固定効果モデル</a>）</td></tr>
+    <tr><td>標準誤差の補正と GLS</td><td>補正は係数をそのままにして標準誤差だけを直す。GLS（一般化最小二乗法）は、誤差の構造を式に入れて係数の推定方法を変える。構造の仮定が正しければ効率がよいが、外れると標準誤差もずれる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>6. 注意点（卒論でよく見る誤り）</h2>
+<ul>
+  <li><b>標準誤差を変えても、係数は変わりません。</b>変わるのは標準誤差、p値、信頼区間だけです。係数がずれる問題（<a href="../交絡/index.html">交絡</a>、<a href="../内生性と逆因果/index.html">内生性・逆因果</a>）は、どの標準誤差を使っても直りません。</li>
+  <li><b>いちばん小さい標準誤差を選ばない。</b>何種類か計算して、有意になるものを選ぶのは、結果を見て方法を選ぶことになります。データの集め方から、分析の前に決めます。</li>
+  <li><b>クラスターの単位は、標本の選び方と説明変数が決まる単位に合わせます。</b>たとえば都道府県ごとの政策の効果を、個人のデータで調べるなら、都道府県でクラスターします。細かすぎる単位（個人）でクラスターしても、同じ都道府県の中の似かたは反映されません。</li>
+  <li><b>集団の数が少ないと、クラスターロバスト標準誤差も小さく出すぎます。</b>図1で5集団を選ぶと分かります。目安として数十未満なら、ワイルド・クラスター・ブートストラップによる検定も検討し、集団の数を書きます。集団の数や、政策の対象になった集団の数が極端に少ないと、この方法でも正確な判断は難しくなります。</li>
+  <li><b>どの標準誤差を使ったかを、表の注に必ず書きます。</b>「括弧内は会社単位のクラスターロバスト標準誤差」のように、種類と単位まで書きます。</li>
+</ul>
+<div class="ng">標準誤差は Python の初期設定で計算した。都道府県の政策の効果は 1% 水準で有意だった（個人 8,000人のデータ）。</div>
+<div class="ok">政策は都道府県ごとに決まるので、標準誤差は都道府県（47）単位のクラスターロバスト標準誤差とした。政策の係数は 0.8（標準誤差 0.35、95%信頼区間 0.1〜1.5）だった。</div>
+<p class="note">上の例の数値は、書き方を示すための仮の数値です。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p class="note">変数名は y、x、集団や対象の番号は id、時点は year とします。R の例は sandwich・lmtest・fixest パッケージを使います。</p>
+<h3>R</h3>
+<pre><code>m &lt;- lm(y ~ x, data = d)
+lmtest::coeftest(m, vcov = sandwich::vcovHC(m, type = "HC1"))        # 不均一分散に頑健（HC3 なら type = "HC3"）
+G &lt;- length(unique(d$id))                                           # 集団の数（欠損を除いたデータで）
+lmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = ~id), df = G - 1)   # クラスターロバスト（自由度 G−1 の t分布）
+lmtest::coeftest(m, vcov = sandwich::NeweyWest(m, lag = 4, prewhite = FALSE))   # Newey–West（時系列の順に並べてから）
+
+library(fixest)                                                       # パネルデータ
+feols(y ~ x | id + year, data = d, cluster = ~id)                     # 対象でクラスター
+feols(y ~ x | id + year, data = d, cluster = ~id + year)              # 二方向クラスター
+feols(y ~ x | id + year, data = d, vcov = "DK", panel.id = ~id + year) # Driscoll–Kraay</code></pre>
+<h3>Python（statsmodels、linearmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+f = "y ~ x"
+smf.ols(f, data=d).fit(cov_type="HC1")                                         # 不均一分散に頑健
+smf.ols(f, data=d).fit(cov_type="cluster", cov_kwds={"groups": d["id"]}, use_t=True)   # クラスター（欠損のない行にそろえてから）
+smf.ols(f, data=d).fit(cov_type="HAC", cov_kwds={"maxlags": 4})                # Newey–West（時系列の順に並べてから）
+
+from linearmodels.panel import PanelOLS                                        # パネルデータ
+p = d.set_index(["id", "year"])
+PanelOLS.from_formula("y ~ x + EntityEffects + TimeEffects", data=p).fit(cov_type="clustered", cluster_entity=True)
+PanelOLS.from_formula("y ~ x + EntityEffects + TimeEffects", data=p).fit(cov_type="clustered", cluster_entity=True, cluster_time=True)
+PanelOLS.from_formula("y ~ x + EntityEffects + TimeEffects", data=p).fit(cov_type="kernel")  # Driscoll–Kraay</code></pre>
+<h3>Stata</h3>
+<pre><code>reg y x, vce(robust)                 // HC1（vce(hc3) で HC3）
+reg y x, vce(cluster id)             // クラスター
+newey y x, lag(4)                    // Newey–West（tsset してから）
+xtset id year
+xtreg y x i.year, fe vce(cluster id) // パネル：対象でクラスター
+xtscc y x, fe                        // Driscoll–Kraay（追加パッケージ xtscc）
+reghdfe y x, absorb(id year) vce(cluster id year)   // 二方向クラスター（追加パッケージ reghdfe）</code></pre>
+<p class="note">ソフトによって、初期設定の標準誤差（通常か頑健か、どの補正か）が違います。初期設定に任せず、種類を指定して書きます。ワイルド・クラスター・ブートストラップは、Stata の boottest、R の fwildclusterboot などで計算できます（パッケージの入手方法は時期によって変わるので確かめてください）。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+  <summary>迷ったら、いつも頑健な標準誤差を使えばよいですか？</summary>
+  <p>横断データなら、多くの応用研究で不均一分散に頑健な標準誤差を初めから使います。図1の「独立で、ばらつきが同じ」のように、必要ないときに使っても失うものは小さいからです（件数が少ないときは HC3）。ただし、頑健な標準誤差が守ってくれるのは「ばらつきの違い」だけで、集団の中や時点のあいだで誤差が似る問題には効きません（図1の「集団の中で似る」）。データの集め方を考えることは省けません。</p>
+</details>
+<details>
+  <summary>固定効果を入れたら、クラスターロバスト標準誤差は要りませんか？</summary>
+  <p>不要になるとは限りません。固定効果は、会社ごとの平均の違い（いつも高い会社、いつも低い会社）を取り除きますが、ある年に平均より高かった会社が翌年も高めになる、という誤差の似かたは残ります。パネルデータでは、対象の固定効果と、対象単位のクラスターロバスト標準誤差を一緒に使うのが標準的です。</p>
+</details>
+<details>
+  <summary>クラスターの単位を、細かい単位と粗い単位のどちらにすればよいですか？</summary>
+  <p>標本の選び方と、説明変数（政策・処置）が決まる単位のうち、粗い方に合わせるのが基本です。粗くしすぎると集団の数が減り、標準誤差の見積もりが不安定になります。迷うときは、両方で計算して結果が変わるかを示します。</p>
+</details>
+<details>
+  <summary>Newey–West のラグはいくつにすればよいですか？</summary>
+  <p>簡単な目安の1つは、4 × (<i>T</i> ÷ 100)<sup>2/9</sup> の整数部分です（<i>T</i> は時点の数。<i>T</i> = 200 なら 4）。データからラグを自動的に選ぶ方法もあります（Newey &amp; West 1994）。月次データなら12、四半期なら4のように、季節の周期を目安にすることもあります。使ったラグを書き、いくつか変えて結果が大きく変わらないかを確かめます。</p>
+</details>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>
+  <a href="../不均一分散/index.html">不均一分散</a>
+  <a href="../系列相関/index.html">自己相関・系列相関</a>
+  <a href="../固定効果モデル/index.html">固定効果モデル</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../統計の結果の書き方/index.html">統計の結果の書き方</a>
+</p>
+<p class="note">参考文献</p>
+<ul class="note">
+  <li>Abadie, A., Athey, S., Imbens, G. W., &amp; Wooldridge, J. M. (2023). When should you adjust standard errors for clustering? <i>The Quarterly Journal of Economics</i>, 138(1), 1–35.</li>
+  <li>Cameron, A. C., Gelbach, J. B., &amp; Miller, D. L. (2008). Bootstrap-based improvements for inference with clustered errors. <i>Review of Economics and Statistics</i>, 90(3), 414–427.</li>
+  <li>Cameron, A. C., Gelbach, J. B., &amp; Miller, D. L. (2011). Robust inference with multiway clustering. <i>Journal of Business &amp; Economic Statistics</i>, 29(2), 238–249.</li>
+  <li>Cameron, A. C., &amp; Miller, D. L. (2015). A practitioner's guide to cluster-robust inference. <i>Journal of Human Resources</i>, 50(2), 317–372.</li>
+  <li>Driscoll, J. C., &amp; Kraay, A. C. (1998). Consistent covariance matrix estimation with spatially dependent panel data. <i>Review of Economics and Statistics</i>, 80(4), 549–560.</li>
+  <li>Liang, K.-Y., &amp; Zeger, S. L. (1986). Longitudinal data analysis using generalized linear models. <i>Biometrika</i>, 73(1), 13–22.</li>
+  <li>Long, J. S., &amp; Ervin, L. H. (2000). Using heteroscedasticity consistent standard errors in the linear regression model. <i>The American Statistician</i>, 54(3), 217–224.</li>
+  <li>MacKinnon, J. G., &amp; White, H. (1985). Some heteroskedasticity-consistent covariance matrix estimators with improved finite sample properties. <i>Journal of Econometrics</i>, 29(3), 305–325.</li>
+  <li>Newey, W. K., &amp; West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. <i>Econometrica</i>, 55(3), 703–708.</li>
+  <li>Newey, W. K., &amp; West, K. D. (1994). Automatic lag selection in covariance matrix estimation. <i>The Review of Economic Studies</i>, 61(4), 631–653.</li>
+  <li>Petersen, M. A. (2009). Estimating standard errors in finance panel data sets: Comparing approaches. <i>Review of Financial Studies</i>, 22(1), 435–480.</li>
+  <li>White, H. (1980). A heteroskedasticity-consistent covariance matrix estimator and a direct test for heteroskedasticity. <i>Econometrica</i>, 48(4), 817–838.</li>
+</ul>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：参考文献を、著者名と年だけの表記から、題名・誌名・巻号・ページの付いた表記に直した（Crossref で照合）。</li>
+  <li>2026-12-17：作成。誤差の性質ごとに4種類の標準誤差の信頼区間が本当の値を含む割合を比べる模擬実験の図、足し合わせる観測の組の図、データの形から標準誤差をたどる図、代表的な標準誤差の表、R・Python・Stata の書き方を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return Math.min(1, ibeta(df / (df + t * t), df / 2, 0.5)); }
+  function qt975(df) {
+    var lo = 0, hi = 50;
+    for (var i = 0; i < 100; i++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  // ---- 図1：模擬実験 ----
+  var N = 200, BETA = 0.5, NWLAG = 4, REPS = 400, RHO = 0.6;
+  var SE_NAMES = ["通常", "不均一分散に頑健（HC1）", "クラスターロバスト（CR1）", "Newey–West（ラグ4）"];
+  var SE_SHORT = ["通常", "HC1", "クラスター", "Newey–West"];
+  function gen(kind, G, r) {                       // 1回分のデータ
+    var x = [], y = [], g = [], m = N / G, i;
+    if (kind === "cluster") {
+      for (var c = 0; c < G; c++) {
+        var u = randn(r), a = randn(r);           // 集団に共通の部分（x と誤差の両方）
+        for (var j = 0; j < m; j++) {
+          var xi = 0.8 * u + 0.6 * randn(r), ei = 0.7 * a + 0.714 * randn(r);
+          x.push(xi); y.push(1 + BETA * xi + ei); g.push(c);
+        }
+      }
+      return { x: x, y: y, g: g };
+    }
+    var s = Math.sqrt(1 - RHO * RHO), ep = randn(r);
+    for (i = 0; i < N; i++) {
+      var xi2, ei2;
+      if (kind === "ar") { xi2 = i === 0 ? randn(r) : RHO * x[i - 1] + s * randn(r); if (i > 0) ep = RHO * ep + s * randn(r); ei2 = ep; }
+      else { xi2 = randn(r); ei2 = randn(r); if (kind === "het") ei2 *= 0.3 + 0.9 * xi2 * xi2; }
+      x.push(xi2); y.push(1 + BETA * xi2 + ei2); g.push(Math.floor(i / (N / G)));
+    }
+    return { x: x, y: y, g: g };
+  }
+  function fit(d, G) {                              // 傾きと4種類の標準誤差（サンドイッチ型）
+    var n = d.x.length, mx = 0, my = 0, i;
+    for (i = 0; i < n; i++) { mx += d.x[i]; my += d.y[i]; }
+    mx /= n; my /= n;
+    var sxx = 0, sxy = 0;
+    for (i = 0; i < n; i++) { sxx += (d.x[i] - mx) * (d.x[i] - mx); sxy += (d.x[i] - mx) * (d.y[i] - my); }
+    var b = sxy / sxx, a = my - b * mx, e = [], sse = 0;
+    for (i = 0; i < n; i++) { e.push(d.y[i] - a - b * d.x[i]); sse += e[i] * e[i]; }
+    var xc = d.x.map(function (v) { return v - mx; });
+    var classic = Math.sqrt(sse / (n - 2) / sxx);
+    var m0 = 0; for (i = 0; i < n; i++) m0 += xc[i] * xc[i] * e[i] * e[i];
+    var hc1 = Math.sqrt(m0 / (sxx * sxx) * n / (n - 2));
+    var sums = {}; for (i = 0; i < n; i++) sums[d.g[i]] = (sums[d.g[i]] || 0) + xc[i] * e[i];
+    var mc = 0; for (var k in sums) mc += sums[k] * sums[k];
+    var cr1 = Math.sqrt(mc / (sxx * sxx) * (G / (G - 1)) * ((n - 1) / (n - 2)));
+    var mn = m0;
+    for (var l = 1; l <= NWLAG; l++) { var w = 1 - l / (NWLAG + 1), s2 = 0; for (i = l; i < n; i++) s2 += xc[i] * e[i] * xc[i - l] * e[i - l]; mn += 2 * w * s2; }
+    var nw = Math.sqrt(Math.max(mn, 0) / (sxx * sxx));
+    return { a: a, b: b, e: e, se: [classic, hc1, cr1, nw] };
+  }
+  function run(kind, G, seed) {
+    var r = rng(seed), crit = [qt975(N - 2), qt975(N - 2), qt975(G - 1), qt975(N - 2)], hit = [0, 0, 0, 0], sum = [0, 0, 0, 0], bs = [], first = null;
+    for (var s = 0; s < REPS; s++) {
+      var d = gen(kind, G, r), f = fit(d, G);
+      if (!first) first = { d: d, f: f };
+      bs.push(f.b);
+      for (var j = 0; j < 4; j++) { sum[j] += f.se[j]; if (Math.abs(f.b - BETA) <= crit[j] * f.se[j]) hit[j]++; }
+    }
+    var mb = bs.reduce(function (s2, v) { return s2 + v; }, 0) / REPS;
+    var sdb = Math.sqrt(bs.reduce(function (s2, v) { return s2 + (v - mb) * (v - mb); }, 0) / (REPS - 1));
+    return { cover: hit.map(function (h) { return h / REPS; }), meanSE: sum.map(function (v) { return v / REPS; }), sdB: sdb, first: first };
+  }
+  window.__se = { gen: gen, fit: fit, run: run, rng: rng };
+
+  var sim = { dgp: "iid", G: 20, seed: 1 };
+  var GROUP_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#D55E00"];
+  function drawScatter(res) {
+    var svg = document.getElementById("scat"); clear(svg);
+    var d = res.first.d, f = res.first.f, L = 46, R = 450, T = 12, B = 196;
+    var cap = document.getElementById("scatCap");
+    if (sim.dgp === "ar") {                        // 時系列：残差を時間の順に
+      var ex = f.e, emax = 0; ex.forEach(function (v) { emax = Math.max(emax, Math.abs(v)); });
+      var sy = function (v) { return (T + B) / 2 - v / emax * (B - T) / 2; }, sx = function (i) { return L + i / (N - 1) * (R - L); };
+      el("line", { x1: L, x2: R, y1: sy(0), y2: sy(0), stroke: "#8c959f" }, svg);
+      el("polyline", { points: ex.map(function (v, i) { return sx(i) + "," + sy(v); }).join(" "), fill: "none", stroke: "#0072B2", "stroke-width": 1.6 }, svg);
+      el("text", { x: (L + R) / 2, y: B + 26, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, svg, "時点（1〜200）");
+      el("text", { x: 14, y: (T + B) / 2, "text-anchor": "middle", "font-size": 14, fill: "#57606a", transform: "rotate(-90 14 " + (T + B) / 2 + ")" }, svg, "残差");
+      cap.textContent = "1回分のデータの残差を時間の順に描いた図です。プラスやマイナスがしばらく続き、となりの時点どうしが似ています。";
+      return;
+    }
+    var xs = d.x, ys = d.y, xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs), ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
+    var sx2 = function (v) { return L + (v - xmin) / (xmax - xmin) * (R - L); }, sy2 = function (v) { return B - (v - ymin) / (ymax - ymin) * (B - T); };
+    el("line", { x1: L, x2: R, y1: B, y2: B, stroke: "#8c959f" }, svg);
+    el("line", { x1: L, x2: L, y1: T, y2: B, stroke: "#8c959f" }, svg);
+    for (var i = 0; i < xs.length; i++) {
+      var col = "#0072B2", op = 0.6, rr = 3;
+      if (sim.dgp === "cluster") { if (d.g[i] < 5) { col = GROUP_COLORS[d.g[i]]; op = 0.9; rr = 3.6; } else { col = "#afb8c1"; op = 0.6; } }
+      el("circle", { cx: sx2(xs[i]), cy: sy2(ys[i]), r: rr, fill: col, "fill-opacity": op }, svg);
+    }
+    el("line", { x1: sx2(xmin), x2: sx2(xmax), y1: sy2(1 + BETA * xmin), y2: sy2(1 + BETA * xmax), stroke: "#1f2328", "stroke-width": 2, "stroke-dasharray": "6 4" }, svg);
+    el("text", { x: (L + R) / 2, y: B + 26, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, svg, "x");
+    el("text", { x: 16, y: (T + B) / 2, "text-anchor": "middle", "font-size": 14, fill: "#57606a" }, svg, "y");
+    cap.textContent = sim.dgp === "iid" ? "1回分のデータです（点線は本当の関係）。どの x の値でも、点の上下の広がりは同じです。"
+      : sim.dgp === "het" ? "1回分のデータです（点線は本当の関係）。x が0から離れるほど、点の上下の広がりが大きくなっています。"
+      : "1回分のデータです（点線は本当の関係）。色を付けた5つの集団の点は、集団ごとにかたまり、そろって線の上や下にずれています（ほかの集団は灰色）。";
+  }
+  function drawBars(res) {
+    var svg = document.getElementById("bars"); clear(svg);
+    var L = 112, R = 410, T = 14, rowH = 40, sx = function (v) { return L + v * (R - L); };
+    for (var g2 = 0; g2 <= 10; g2 += 2) {
+      var gx = sx(g2 / 10);
+      el("line", { x1: gx, x2: gx, y1: T, y2: T + rowH * 4, stroke: "#eef0f2" }, svg);
+      el("text", { x: gx, y: T + rowH * 4 + 18, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, svg, g2 * 10 + "%");
+    }
+    res.cover.forEach(function (c, j) {
+      var y = T + j * rowH, ok = c >= 0.91;
+      el("rect", { x: L, y: y + 8, width: Math.max(0, sx(c) - L), height: rowH - 16, fill: ok ? "#0072B2" : "#E69F00" }, svg);
+      el("text", { x: L - 8, y: y + rowH / 2 + 5, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, svg, SE_SHORT[j]);
+      el("text", { x: sx(c) + 6, y: y + rowH / 2 + 5, "font-size": 14, fill: "#1f2328", "font-weight": 600 }, svg, (c * 100).toFixed(1) + "%" + (ok ? "" : " ▼"));
+    });
+    var x95 = sx(0.95);
+    el("line", { x1: x95, x2: x95, y1: T - 6, y2: T + rowH * 4, stroke: "#1f2328", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+    el("text", { x: x95, y: T + rowH * 4 + 36, "text-anchor": "middle", "font-size": 13, fill: "#1f2328" }, svg, "95%（目標）");
+  }
+  function drawSim() {
+    var res = run(sim.dgp, sim.G, sim.seed * 7919 + (sim.dgp === "cluster" ? sim.G : 0));
+    drawScatter(res); drawBars(res);
+    var t = document.getElementById("simTab"); clear(t);
+    var tr = t.insertRow();
+    ["標準誤差の種類", "400回の標準誤差の平均", "本当の傾き 0.5 を含んだ割合"].forEach(function (s) { var th = document.createElement("th"); th.textContent = s; tr.appendChild(th); });
+    res.cover.forEach(function (c, j) {
+      var r2 = t.insertRow(); r2.insertCell().textContent = SE_NAMES[j]; r2.insertCell().textContent = res.meanSE[j].toFixed(3); r2.insertCell().textContent = (c * 100).toFixed(1) + "%";
+    });
+    var r3 = t.insertRow(); r3.insertCell().textContent = "（比べる基準）400回の傾きの推定値の標準偏差"; r3.insertCell().textContent = res.sdB.toFixed(3); r3.insertCell().textContent = "";
+    var c = res.cover, pc = function (v) { return (v * 100).toFixed(0) + "%"; }, msg, sdTxt = "ぶれの目安（400回の傾きの標準偏差 " + res.sdB.toFixed(3) + "）";
+    var near = function (v) { return v >= 0.91 ? "ほぼ目標どおりです" : "目標の95%を下回りました"; };
+    if (sim.dgp === "iid") msg = "誤差が独立でばらつきも同じなら、4種類とも標準誤差の平均が" + sdTxt + "に近く、本当の傾きを含んだ割合は " + (pc(Math.min.apply(null, c)) === pc(Math.max.apply(null, c)) ? "どれも約" + pc(c[0]) : pc(Math.min.apply(null, c)) + "〜" + pc(Math.max.apply(null, c))) + " です。必要のない補正をしても、大きな損はありません。";
+    else if (sim.dgp === "het") msg = "ばらつきが x によって違うと、通常の標準誤差の平均は" + sdTxt + "の約" + (res.meanSE[0] / res.sdB * 100).toFixed(0) + "%しかなく、95%のはずの区間が " + pc(c[0]) + " の回しか本当の値を含みません。不均一分散に頑健な標準誤差（HC1）は " + pc(c[1]) + " で、" + near(c[1]) + "。";
+    else if (sim.dgp === "cluster") {
+      msg = "集団の中で x も誤差も似ていると、通常と HC1 の標準誤差は小さすぎ、区間が本当の値を含むのは " + pc(c[0]) + "・" + pc(c[1]) + " だけです。HC1 は「ばらつきの違い」しか直さないので、ここでは役に立ちません。クラスターロバスト標準誤差は " + pc(c[2]) + " です。";
+      msg += sim.G <= 10 ? "集団の数が少ないと、クラスターロバスト標準誤差による区間も95%を下回りやすくなります（今回は " + pc(c[2]) + "）。そのときはワイルド・クラスター・ブートストラップによる検定も検討します。" : " 集団の数を5や10に減らすと、どうなるかも試してください。";
+    } else msg = "となりの時点どうしで x も誤差も似ていると、通常と HC1 は区間が本当の値を含む回が " + pc(c[0]) + "・" + pc(c[1]) + " に下がります。時点の近い組を足す Newey–West 標準誤差は " + pc(c[3]) + " です（自己相関が強いと、ラグ4では足りずに少し下回ることがあります）。比べるために、となり合う10時点を1つのまとまりにしたクラスターロバストも計算しました（" + pc(c[2]) + "）。ただし、まとまりの境目をまたぐ自己相関が残るので、時系列の一般的な方法ではありません。";
+    document.getElementById("simMsg").textContent = msg;
+    window.__se.last = res;
+  }
+  function press(groupId, btn) {
+    Array.prototype.forEach.call(document.querySelectorAll("#" + groupId + " button"), function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#dgpBtns button"), function (b) {
+    b.addEventListener("click", function () { sim.dgp = b.getAttribute("data-dgp"); press("dgpBtns", b); syncG(); drawSim(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#gBtns button"), function (b) {
+    b.addEventListener("click", function () { sim.G = +b.getAttribute("data-g"); press("gBtns", b); drawSim(); });
+  });
+  function syncG() {
+    var on = sim.dgp === "cluster";
+    Array.prototype.forEach.call(document.querySelectorAll("#gBtns button"), function (b) { b.disabled = !on; });
+    if (!on) { sim.G = 20; press("gBtns", document.querySelector('#gBtns [data-g="20"]')); }
+  }
+  document.getElementById("rerun").addEventListener("click", function () { sim.seed++; drawSim(); });
+  syncG(); drawSim();
+
+  // ---- 図2：足し合わせる組 ----
+  var FIRMS = ["A", "B", "C"], YEARS = 4, OBS = [];
+  FIRMS.forEach(function (fm) { for (var y = 1; y <= YEARS; y++) OBS.push({ f: fm, y: y }); });
+  var MAT_MSG = {
+    classic: "通常の標準誤差は、誤差のばらつきが全員同じだと仮定し、組も「自分自身」しか足しません。対角線の12マスも、1人ずつの残差ではなく全員の平均的なばらつきを使います（そのため薄い色にしています）。",
+    hc: "不均一分散に頑健な標準誤差は、自分自身の組（対角線）だけを、それぞれの残差で足します。ばらつきの違いは許しますが、別の観測どうしは似ていないと仮定します。",
+    cl: "会社でクラスターすると、同じ会社の中の組はすべて足します（会社の中なら、何年離れていても似てよい）。別の会社どうしは似ていないと仮定します。",
+    nw: "Newey–West 型は、時点が近い組を足し、離れるほど重みを小さくします（ここでは1年先まで）。ここでは会社ごとに時系列を分けて計算するパネル用の形を示しています。会社を縦につないだデータに通常の Newey–West をそのまま使うと、別の会社の観測を「となりの時点」として扱ってしまいます。",
+    tw: "二方向クラスターは、同じ会社の組と、同じ年の組の両方を足します（同じ会社・同じ年が重なる自分自身は1回だけ）。会社の中の似かたと、年ごとの共通のショックの両方を許します。",
+    dk: "Driscoll–Kraay は、同じ年の組を会社をまたいで足し、さらに近い年の組も重みを小さくして足します。年ごとの共通のショックと、それが翌年に残ることを許します。時点の数が多いことが前提です。"
+  };
+  function pairKind(mode, a, b) {                 // 0：足さない、1：足す（自分）、2：足す（別）、3：重みを小さく、4：通常の対角
+    var same = a === b, sf = OBS[a].f === OBS[b].f, sy = OBS[a].y === OBS[b].y, dy = Math.abs(OBS[a].y - OBS[b].y);
+    if (mode === "classic") return same ? 4 : 0;
+    if (mode === "hc") return same ? 1 : 0;
+    if (same) return 1;
+    if (mode === "cl") return sf ? 2 : 0;
+    if (mode === "tw") return (sf || sy) ? 2 : 0;
+    if (mode === "nw") return sf && dy === 1 ? 3 : 0;
+    if (mode === "dk") return sy ? 2 : (dy === 1 ? 3 : 0);
+    return 0;
+  }
+  function drawMat(mode) {
+    var svg = document.getElementById("mat"); clear(svg);
+    var L = 92, T = 40, cs = 22, n = OBS.length;
+    var COLS = { 0: "#eef0f2", 1: "#0072B2", 2: "#56B4E9", 3: "#E69F00", 4: "#9cc3e0" };
+    OBS.forEach(function (o, i) {
+      el("text", { x: L - 6, y: T + i * cs + cs / 2 + 5, "text-anchor": "end", "font-size": 13, fill: "#1f2328" }, svg, o.f + "社 " + o.y + "年");
+      el("text", { x: L + i * cs + cs / 2, y: T - 8, "text-anchor": "middle", "font-size": 12, fill: "#1f2328" }, svg, o.f + o.y);
+      OBS.forEach(function (_, j) {
+        el("rect", { x: L + j * cs + 1, y: T + i * cs + 1, width: cs - 2, height: cs - 2, rx: 2, fill: COLS[pairKind(mode, i, j)] }, svg);
+      });
+    });
+    [4, 8].forEach(function (k) {
+      el("line", { x1: L + k * cs, x2: L + k * cs, y1: T, y2: T + n * cs, stroke: "#1f2328", "stroke-width": 1 }, svg);
+      el("line", { x1: L, x2: L + n * cs, y1: T + k * cs, y2: T + k * cs, stroke: "#1f2328", "stroke-width": 1 }, svg);
+    });
+    var cnt = 0; OBS.forEach(function (_, i) { OBS.forEach(function (_, j) { if (pairKind(mode, i, j) > 0) cnt++; }); });
+    el("text", { x: L + n * cs + 10, y: T + 14, "font-size": 13, fill: "#57606a" }, svg, "足す組");
+    el("text", { x: L + n * cs + 10, y: T + 32, "font-size": 15, fill: "#1f2328", "font-weight": 600 }, svg, cnt + " / 144");
+    document.getElementById("matMsg").textContent = MAT_MSG[mode];
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#matBtns button"), function (b) {
+    b.addEventListener("click", function () { press("matBtns", b); drawMat(b.getAttribute("data-mat")); });
+  });
+  drawMat("classic");
+  window.__se.pairKind = pairKind;
+
+  // ---- 図3：選び方 ----
+  var CODE = {
+    hc1: "R：lmtest::coeftest(m, vcov = sandwich::vcovHC(m, type = \"HC1\"))\nPython：smf.ols(f, data=d).fit(cov_type=\"HC1\")\nStata：reg y x, vce(robust)",
+    hc3: "R：lmtest::coeftest(m, vcov = sandwich::vcovHC(m, type = \"HC3\"))\nPython：smf.ols(f, data=d).fit(cov_type=\"HC3\")\nStata：reg y x, vce(hc3)",
+    cl: "R：fixest::feols(y ~ x, data = d, cluster = ~id)\nPython：smf.ols(f, data=d).fit(cov_type=\"cluster\", cov_kwds={\"groups\": d[\"id\"]})\nStata：reg y x, vce(cluster id)",
+    wild: "Stata：reg y x, vce(cluster id)\n       boottest x, reps(9999) seed(12345)\nR：fwildclusterboot::boottest(m, clustid = \"id\", param = \"x\", B = 9999) など",
+    pwild: "Stata：reghdfe y x, absorb(id year) vce(cluster id)\n       boottest x, cluster(id) reps(9999) seed(12345)\nR：m_fe <- fixest::feols(y ~ x | id + year, data = d)\n   fwildclusterboot::boottest(m_fe, clustid = \"id\", param = \"x\", B = 9999) など",
+    nw: "R：lmtest::coeftest(m, vcov = sandwich::NeweyWest(m, lag = 4, prewhite = FALSE))\nPython：smf.ols(f, data=d).fit(cov_type=\"HAC\", cov_kwds={\"maxlags\": 4})\nStata：newey y x, lag(4)",
+    pcl: "R：fixest::feols(y ~ x | id + year, data = d, cluster = ~id)\nPython：PanelOLS.from_formula(\"y ~ x + EntityEffects + TimeEffects\", data=p).fit(cov_type=\"clustered\", cluster_entity=True)\nStata：xtreg y x i.year, fe vce(cluster id)",
+    tw: "R：fixest::feols(y ~ x | id + year, data = d, cluster = ~id + year)\nPython：PanelOLS(…).fit(cov_type=\"clustered\", cluster_entity=True, cluster_time=True)\nStata：reghdfe y x, absorb(id year) vce(cluster id year)",
+    dk: "R：fixest::feols(y ~ x | id, data = d, vcov = \"DK\", panel.id = ~id + year)\nPython：PanelOLS.from_formula(\"y ~ x + EntityEffects\", data=p).fit(cov_type=\"kernel\")\nStata：xtscc y x, fe"
+  };
+  var ans = { q1: "cross", q2: "yes", q3: "many", q4: "no", q5: "large" };
+  function recommend(a) {
+    var r = { name: "", why: "", care: "", code: "" };
+    if (a.q1 === "cross") {
+      r.name = a.q5 === "small" ? "不均一分散に頑健な標準誤差（HC3）" : "不均一分散に頑健な標準誤差（HC1 など）";
+      r.why = "互いに独立に集めた横断データでは、誤差のばらつきの違いだけを考えればよいからです。必要のないときに使っても失うものは小さく、初めから使うのが一般的です。";
+      r.care = a.q5 === "small" ? "件数が少ないと HC1 は小さく出すぎやすいので、HC3 を使います。" : "件数が多ければ HC0〜HC3 はほぼ同じ値になります。回答者が学校や地域ごとに集められているなら、「集団に分かれた横断データ」を選んでください。";
+      r.code = a.q5 === "small" ? CODE.hc3 : CODE.hc1;
+    } else if (a.q1 === "ts") {
+      r.name = "Newey–West 標準誤差（HAC）";
+      r.why = "1つの対象の時系列では、となり合う時点の誤差が似やすく（系列相関）、ばらつきも時期によって変わりうるからです。Newey–West は両方を許します。";
+      r.care = "ラグ（何時点先まで足すか）を決めて書きます。時点の数が少ない、または自己相関が強いと、まだ小さく出すぎることがあります。モデルに過去の値を入れるなど、式の側で時間の動きを表すことも考えます。";
+      r.code = CODE.nw;
+    } else if (a.q1 === "group") {
+      if (a.q2 === "no") {
+        r.name = "不均一分散に頑健な標準誤差（HC1 など）";
+        r.why = "個人を独立に無作為に選び、処置（説明変数）も個人ごとに独立に決まっているなら、集団の中で結果が似ているという理由だけでは、クラスターの補正が必要になるとは限りません（Abadie ほか 2023）。";
+        r.care = "標本の選び方が集団単位なら、クラスターします。判断が難しいときは、クラスターの補正の有無で結果がどれくらい変わるかも示します。";
+        r.code = CODE.hc1;
+      } else {
+        r.name = a.q3 === "many" ? "集団単位のクラスターロバスト標準誤差" : "集団単位のクラスターロバスト標準誤差（ワイルド・クラスター・ブートストラップによる検定も検討）";
+        r.why = "標本や説明変数が集団単位で決まると、同じ集団の人の誤差が似て、人数ほどの情報がないからです（図1の「集団の中で似る」）。" + (a.q2 === "unk" ? "分からないときは、まず標本の選び方と処置の決まり方を確かめます。判断が難しいときは、クラスターの補正の有無で結果がどれくらい変わるかも示します（補正で標準誤差が必ず大きくなるとは限りません）。" : "");
+        r.care = a.q3 === "many" ? "クラスターの単位は、標本の選び方と説明変数が決まる単位のうち粗い方にします。" : "集団の数が少ないと、クラスターロバスト標準誤差による検定は有意と判定しすぎることがあります（図1で5集団や10集団を選ぶと分かります）。ワイルド・クラスター・ブートストラップによる検定も検討します。ただし、集団の数や政策の対象になった集団の数が極端に少ないと、この方法でも正確な判断は難しくなります。集団の数を書きます。";
+        r.code = a.q3 === "many" ? CODE.cl : CODE.cl + "\n\nワイルド・クラスター・ブートストラップ：\n" + CODE.wild;
+      }
+    } else {
+      if (a.q4 === "manyT") {
+        r.name = a.q3 === "few" ? "Driscoll–Kraay 標準誤差" : "二方向クラスター（対象と時点）、または Driscoll–Kraay 標準誤差";
+        r.why = "同じ対象の中で年をまたいで誤差が似ることに加え、同じ時点に全員にかかる共通のショックで、対象どうしの誤差も似るからです。";
+        r.care = "別の対象どうしの誤差が同じ時点の中でだけ似るなら、二方向クラスターが候補です（対象の数と時点の数の両方がある程度多いことが必要）。共通のショックの影響が翌時点以降にも残り、別の対象の別の時点の誤差も似るなら、時点が十分に多いことを前提に Driscoll–Kraay を検討します（図2で違いを確かめられます）。" + (a.q3 === "few" ? "対象の数が少ないので、二方向クラスターは不安定になりやすいです。" : "");
+        r.code = (a.q3 === "few" ? "" : "二方向クラスター：\n" + CODE.tw + "\n\nDriscoll–Kraay：\n") + CODE.dk;
+      } else if (a.q4 === "fewT") {
+        r.name = "時点の固定効果を入れたうえで、対象単位のクラスターロバスト標準誤差（限界に注意）";
+        r.why = "年の固定効果を入れると、全員に同じ大きさで加わる年ごとのショックを取り除けます。そのうえで、対象どうしの誤差が独立と考えられるなら、対象でクラスターします。";
+        r.care = "ショックの影響が対象によって違う（景気に敏感な会社とそうでない会社がある、など）と、固定効果を入れても対象どうしの相関が残ることがあります。時点が少ないと、それに対応する標準誤差の推定も難しくなるので、この限界を書きます。" + (a.q3 === "few" ? "対象の数も少ないので、クラスターロバスト標準誤差による検定は有意と判定しすぎることがあります。" : "");
+        r.code = CODE.pcl + (a.q3 === "few" ? "\n\nワイルド・クラスター・ブートストラップ：\n" + CODE.pwild : "");
+      } else {
+        r.name = a.q3 === "few" ? "対象単位のクラスターロバスト標準誤差（対象が少ないので、ワイルド・クラスター・ブートストラップによる検定も検討）" : "対象単位のクラスターロバスト標準誤差（固定効果と一緒に）";
+        r.why = "パネルデータでは、同じ対象の誤差が年をまたいで似るのがふつうです。対象でクラスターすると、対象の中のどんな似かた（系列相関も）も、ばらつきの違いも許します。";
+        r.care = "時点の固定効果を入れると、全員に同じ大きさで加わる年ごとのショックを取り除けます。" + (a.q3 === "few" ? "対象の数が少ないと、クラスターロバスト標準誤差による検定は有意と判定しすぎることがあります。対象の数が極端に少ないと、ワイルド・クラスター・ブートストラップでも正確な判断は難しくなります。" : "");
+        r.code = CODE.pcl + (a.q3 === "few" ? "\n\nワイルド・クラスター・ブートストラップ：\n" + CODE.pwild : "");
+      }
+    }
+    return r;
+  }
+  function drawRec() {
+    var show = { q2w: ans.q1 === "group", q3w: ans.q1 === "group" && ans.q2 !== "no" || ans.q1 === "panel", q4w: ans.q1 === "panel", q5w: ans.q1 === "cross" };
+    Object.keys(show).forEach(function (id) { document.getElementById(id).style.display = show[id] ? "" : "none"; });
+    document.querySelector("#q3w .qt").textContent = (ans.q1 === "panel" ? "2" : "3") + ". " + (ans.q1 === "panel" ? "対象の数は？" : "集団の数は？");
+    document.querySelector("#q4w .qt").textContent = "3. 同じ時点に全員にかかる共通のショック（景気、天候、全国の制度変更など）がありそうですか？";
+    document.querySelector("#q5w .qt").textContent = "2. 件数は？";
+    var r = recommend(ans), box = document.getElementById("rec"); clear(box);
+    var h = document.createElement("h4"); h.textContent = "おすすめ：" + r.name; box.appendChild(h);
+    var p1 = document.createElement("p"); p1.textContent = "理由：" + r.why; box.appendChild(p1);
+    var p2 = document.createElement("p"); p2.textContent = "気をつけること：" + r.care; box.appendChild(p2);
+    var pre = document.createElement("pre"); var code = document.createElement("code"); code.textContent = r.code; pre.appendChild(code); box.appendChild(pre);
+    window.__se.rec = r;
+  }
+  ["q1", "q2", "q3", "q4", "q5"].forEach(function (q) {
+    Array.prototype.forEach.call(document.querySelectorAll("#" + q + " button"), function (b) {
+      b.addEventListener("click", function () { ans[q] = b.getAttribute("data-v"); press(q, b); drawRec(); });
+    });
+  });
+  drawRec();
+  window.__se.recommend = recommend;
+})();
+</script>
+</body>
+</html>

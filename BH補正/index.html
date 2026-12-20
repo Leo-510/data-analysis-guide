@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benjamini–Hochberg 補正（q値）：有意とした中の「偶然の割合」を抑える</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、Benjamini–Hochberg 補正（BH 法、FDR の補正、q値）を説明する解説ページです。アンケート20項目の仮の p値を小さい順に並べ、基準線 i/m·q と比べてどこまでを有意とするかを、q のつまみで確かめられます。シミュレーションでは、本当に差のある項目と偶然の発見の数も見られます。Bonferroni 補正との違いと報告の仕方も説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 多重比較</nav>
+<h1>Benjamini–Hochberg 補正（q値）：有意とした中の「偶然の割合」を抑える</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>Benjamini–Hochberg 補正</b>（BH 法）は、たくさんの検定をするときに、「有意とした項目のうち、本当は差がないものの割合」の<b>平均（期待値）</b>である<b>偽発見率</b>（FDR）を、決めた水準 <i>q</i>（たとえば5%）以下に抑える方法です。BH 法で補正した p値は、<b>q値</b>とも呼ばれます。</p>
+  <p>たとえるなら、20人の候補から「見込みのある人」を選ぶとき、Bonferroni 補正は「1人でも外れを選んだら失敗」という厳しい選び方、BH 法は「同じ選び方を何度もくり返したとき、選んだ人のうちの外れの割合が平均して5%以下になればよい」という選び方です。そのぶん、本当に見込みのある人を見のがしにくくなります。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：p値を小さい順に並べて、基準線と比べる</h2>
+<p>アンケートの20項目で2つのグループを比べた、<b>作った仮の p値</b>です。p値を小さい順に並べ、順位 <i>i</i> ごとの基準線 <i>i</i>/<i>m</i> × <i>q</i>（<i>m</i> = 20 は検定の数）と比べます。<b>基準線上か、それより下にある点のうち、いちばん順位の大きいもの</b>までを、すべて有意とします。</p>
+
+<div class="fig">
+  <div class="slider">
+    <label for="qq">FDR の水準 <i>q</i>：<b id="qVal"></b></label><br>
+    <input type="range" id="qq" min="1" max="20" step="1" value="5">
+  </div>
+  <div class="steps" style="margin-top:10px">
+    <button type="button" id="bDef" aria-pressed="true">最初の20個の p値</button>
+    <button type="button" id="bSim" aria-pressed="false">シミュレーション（20項目のうち6項目に本当の差）</button>
+  </div>
+  <svg id="plot" viewBox="0 0 640 330" role="img" aria-label="小さい順に並べた p値と、BH の基準線"></svg>
+  <div class="legend"><span style="--c:#E69F00">BH 法で有意</span><span style="--c:#8c959f">有意でない</span><span style="--c:#0072B2">青い線：BH の基準線 <i>i</i>/<i>m</i> × <i>q</i></span><span style="--c:#CC79A7">点線：Bonferroni の基準 <i>q</i>/<i>m</i></span></div>
+  <p class="note" style="margin:4px 0 0">縦軸は 0〜0.25 だけを拡大しています。それより大きい p値は上の端に三角で示します。シミュレーションでは、本当に差のある項目を黒い輪で囲みます。</p>
+  <div class="readout">
+    <span>BH 法で有意：<b id="rBH"></b></span>
+    <span>Bonferroni で有意：<b id="rBon"></b></span>
+    <span>補正なし（p ≤ <i>q</i>）で有意：<b id="rRaw"></b></span>
+    <span id="rTruthBox">偶然の発見（BH 法）：<b id="rFalse"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+  <div class="tablewrap"><table id="tab"><thead><tr><th>順位 <i>i</i></th><th>項目</th><th>p値</th><th>基準 <i>i</i>/<i>m</i>×<i>q</i></th><th>q値（BH 補正後の p値）</th><th>BH 法の判定</th></tr></thead><tbody></tbody></table></div>
+</div>
+<p>注目してほしいのは、基準線より<b>上</b>にある点でも、それより順位の大きい点が基準線の下にあれば有意になることです。また、<i>q</i> を動かすと、有意になる項目の数が段階的に変わります。シミュレーションを何度か押すと、BH 法で有意とした項目の中にも、ときどき本当は差のない項目（偶然の発見）がまざることが分かります。BH 法が約束するのは、その<b>割合の平均</b>が <i>q</i> 以下になることです。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<ol>
+  <li><i>m</i> 個の p値を小さい順に並べ、<i>p</i><sub>(1)</sub> ≤ <i>p</i><sub>(2)</sub> ≤ … ≤ <i>p</i><sub>(<i>m</i>)</sub> とします。</li>
+  <li><i>p</i><sub>(<i>i</i>)</sub> ≤ <i>i</i>/<i>m</i> × <i>q</i> を満たす <i>i</i> のうち、<b>いちばん大きい</b>ものを <i>k</i> とします。</li>
+  <li>順位が1から <i>k</i> までの項目を、すべて有意とします。条件を満たす <i>i</i> が1つもなければ、有意な項目はありません。</li>
+</ol>
+<p>FDR の正確な意味は次のとおりです。有意とした項目の数を <i>R</i>、そのうち本当は差がない項目の数を <i>V</i> とすると、FDR は <i>V</i> ÷ <i>R</i>（<i>R</i> = 0 のときは 0）の平均（期待値）です。1回の分析で偶然の割合が <i>q</i> を超えることはありえます。</p>
+<p>同じことを、補正した p値（q値）で言いかえることもできます。</p>
+<div class="eq">q値<sub>(<i>i</i>)</sub> = min<sub><i>j</i> ≥ <i>i</i></sub> ( <i>m</i> × <i>p</i><sub>(<i>j</i>)</sub> ÷ <i>j</i> )　（1を超えたら1）</div>
+<p>「自分自身と、それより順位が大きい項目の中で、<i>m</i> × p値 ÷ 順位 がいちばん小さい値」です。q値が <i>q</i> 以下の項目が有意、となり、上の手順と同じ結果になります。表の q値は、この式で計算しています。</p>
+<details>
+  <summary>「q値」という呼び名について</summary>
+  <p>R の <code>p.adjust(p, "BH")</code> が出す「BH 補正後の p値」は、q値と呼ばれることがよくあります。ただし、Storey が提案した「q値」は、差のない項目の割合も推定して計算する別の値で、BH 補正後の p値より小さめになります。論文では「Benjamini–Hochberg 法で補正した p値」と書くと誤解がありません。BH 法の FDR の保証は、検定どうしが独立なときか、PRDS と呼ばれる一定の形の正の依存関係があるときに成り立ちます。どんな相関でも保証したいときは、より控えめな Benjamini–Yekutieli 法があります。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>方法</th><th>抑えるもの</th><th>基準</th><th>向いている場面</th></tr></thead>
+  <tbody>
+    <tr><td>補正なし</td><td>1つずつの検定の誤り</td><td>すべて <i>q</i>（α）</td><td>あらかじめ決めた1つの検定だけをするとき</td></tr>
+    <tr><td><a href="../Bonferroni補正とHolm補正/index.html">Bonferroni・Holm</a></td><td>FWER（誤りが1つでも出る確率）</td><td>Bonferroni はすべて α/<i>m</i></td><td>検定が少なく、1つの誤りも許されないとき</td></tr>
+    <tr><td>Benjamini–Hochberg</td><td>FDR（有意とした中の偶然の割合の平均）</td><td>順位ごとに <i>i</i>/<i>m</i> × <i>q</i></td><td>検定が多く、候補を探す探索的な分析</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>FDR と FWER は約束の中身が違います。</b>BH 法で有意とした項目には、偶然のものがまざっていてもおかしくありません。誤りが1つでも出る確率を5%以下に抑えたいなら、Bonferroni や Holm を使います（それでも、誤りがないことが保証されるわけではありません）。</li>
+  <li><b>どの方法を使うかは、結果を見る前に決めます。</b>いくつかの補正を試して、有意が多いものを選ぶのは避けます。</li>
+  <li><b><i>m</i> は実際にした検定の数です。</b>有意になりそうなものだけを数えると、補正が甘くなります。</li>
+  <li><b>q値が小さくても、差の大きさは分かりません。</b>差や効果量とその<a href="../信頼区間/index.html">信頼区間</a>もそえます。</li>
+</ul>
+<div class="ng">BH 法で有意になった項目は、すべて本当にグループ間の差がある。</div>
+<div class="ok">20項目の p値を Benjamini–Hochberg 法で補正し（FDR 5%）、<span id="okN"></span>項目を有意とした。有意とした項目のうち、偶然によるものの割合は平均して5%以下と見込まれる。</div>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">Benjamini, Y., &amp; Hochberg, Y. (1995). Controlling the false discovery rate: A practical and powerful approach to multiple testing. <i>Journal of the Royal Statistical Society: Series B (Methodological)</i>, 57(1), 289–300.<br>
+  Benjamini, Y., &amp; Yekutieli, D. (2001). The control of the false discovery rate in multiple testing under dependency. <i>The Annals of Statistics</i>, 29(4), 1165–1188.</p>
+</details>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">p は20項目の p値を並べたものです。</p>
+<h3>R</h3>
+<pre><code>q &lt;- p.adjust(p, method = "BH")   # BH 補正後の p値（q値）
+which(q &lt;= 0.05)                   # FDR 5% で有意な項目</code></pre>
+<h3>Python</h3>
+<pre><code>from statsmodels.stats.multitest import multipletests
+reject, q, _, _ = multipletests(p, alpha=0.05, method="fdr_bh")
+print(reject, q)
+# scipy 1.11 以降なら：from scipy.stats import false_discovery_control; false_discovery_control(p)</code></pre>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../多重比較/index.html">多重比較・多重検定</a>
+  <a href="../Bonferroni補正とHolm補正/index.html">Bonferroni・Holm 補正</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成（統計用語集の1語）。小さい順に並べた p値と基準線 <i>i</i>/<i>m</i>×<i>q</i> を比べる図に、q のつまみと、本当の差の有無が分かるシミュレーションをつけた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+var DEF = [0.0004, 0.0019, 0.0081, 0.0095, 0.0201, 0.0278, 0.0298, 0.0344, 0.0459, 0.0610, 0.1100, 0.1950, 0.2600, 0.3300, 0.4200, 0.5100, 0.6300, 0.7400, 0.8600, 0.9500];
+  // 項目の名前は並べかえても追えるように番号で。最初のデータは順位と項目の番号が対応しないよう並べかえておく
+  var ORDER = [7, 13, 2, 18, 5, 11, 1, 16, 9, 20, 4, 14, 8, 19, 3, 10, 15, 6, 17, 12];
+  var q = 0.05, mode = "def", data = null, simSeed = 1;
+  function bh(ps) {   // ps: [{p, item, truth}]
+    var m = ps.length, s = ps.slice().sort(function (a, b) { return a.p - b.p; }), kmax = 0;
+    s.forEach(function (o, i) { o.rank = i + 1; o.crit = (i + 1) / m * q; if (o.p <= o.crit) kmax = i + 1; });
+    var run = 1;
+    for (var i = m - 1; i >= 0; i--) { run = Math.min(run, m * s[i].p / (i + 1)); s[i].qv = Math.min(1, run); }
+    s.forEach(function (o) { o.sig = o.rank <= kmax; });
+    return { s: s, k: kmax };
+  }
+  function setDef() { data = DEF.map(function (p, i) { return { p: p, item: "項目" + ORDER[i], truth: null }; }); }
+  function setSim() {
+    var r = rng(simSeed++ * 3571), out = [];
+    for (var i = 0; i < 20; i++) {
+      var real = i < 6, z = (real ? 3 : 0) + randn(r);   // 本当の差がある項目は、z の平均が 3
+      out.push({ p: pZ2(z), item: "項目" + (i + 1), truth: real });
+    }
+    var idx = out.map(function (o, i) { return i; });   // 項目の番号を混ぜる
+    for (var j = idx.length - 1; j > 0; j--) { var t = Math.floor(r() * (j + 1)), tmp = idx[j]; idx[j] = idx[t]; idx[t] = tmp; }
+    data = out.map(function (o, i) { return { p: o.p, truth: o.truth, item: "項目" + (idx[i] + 1) }; });
+  }
+  window.__page = { bh: bh, setQ: function (v) { q = v; } };
+
+  function draw(res) {
+    var svg = $("plot"); clear(svg);
+    var L = 56, R = 620, T = 16, B = 280, ymax = 0.25, m = res.s.length;
+    var sx = function (i) { return L + (i - 0.5) / m * (R - L); }, sy = function (v) { return B - Math.min(v, ymax) / ymax * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var y = 0; y <= ymax + 1e-9; y += 0.05) {
+      el(svg, "line", { x1: L, x2: R, y1: sy(y), y2: sy(y), stroke: y === 0 ? "#57606a" : "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(y) + 4, "text-anchor": "end" }, g).textContent = y.toFixed(2);
+    }
+    for (var i = 1; i <= m; i++) if (i === 1 || i % 5 === 0) el(svg, "text", { x: sx(i), y: B + 16, "text-anchor": "middle" }, g).textContent = i;
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "p値の小さい方からの順位 i";
+    el(svg, "text", { x: 14, y: (T + B) / 2, "text-anchor": "middle", "font-size": "12", fill: "#1f2328", transform: "rotate(-90 14 " + (T + B) / 2 + ")" }).textContent = "p値";
+    el(svg, "line", { x1: sx(0.5), x2: sx(m + 0.5), y1: sy(0.5 / m * q), y2: sy((m + 0.5) / m * q), stroke: "#0072B2", "stroke-width": 2.5 });
+    el(svg, "line", { x1: L, x2: R, y1: sy(q / m), y2: sy(q / m), stroke: "#CC79A7", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    if (res.k > 0) el(svg, "line", { x1: sx(res.k + 0.5), x2: sx(res.k + 0.5), y1: T, y2: B, stroke: "#E69F00", "stroke-dasharray": "3 3" });
+    res.s.forEach(function (o) {
+      var x = sx(o.rank), col = o.sig ? "#E69F00" : "#8c959f";
+      if (o.p > ymax) el(svg, "path", { d: "M" + (x - 6) + "," + (T + 8) + "L" + (x + 6) + "," + (T + 8) + "L" + x + "," + (T - 2) + "Z", fill: col });
+      else el(svg, "circle", { cx: x, cy: sy(o.p), r: 6, fill: col });
+      if (o.truth) el(svg, "circle", { cx: x, cy: o.p > ymax ? T + 4 : sy(o.p), r: 10, fill: "none", stroke: "#1f2328", "stroke-width": 1.8 });
+    });
+    if (res.k > 0) el(svg, "text", { x: sx(res.k + 0.5) + 4, y: T + 24, "font-size": "11", fill: "#1f2328" }).textContent = "ここまで有意";
+  }
+  function update() {
+    var res = bh(data), m = data.length;
+    draw(res);
+    $("qVal").textContent = q.toFixed(2);
+    $("bDef").setAttribute("aria-pressed", mode === "def"); $("bSim").setAttribute("aria-pressed", mode === "sim");
+    var nb = data.filter(function (o) { return o.p <= q / m; }).length, nr = data.filter(function (o) { return o.p <= q; }).length;
+    $("rBH").textContent = res.k + " 項目"; $("rBon").textContent = nb + " 項目"; $("rRaw").textContent = nr + " 項目";
+    var fals = res.s.filter(function (o) { return o.sig && o.truth === false; }).length, miss = res.s.filter(function (o) { return !o.sig && o.truth; }).length;
+    $("rTruthBox").style.display = mode === "sim" ? "" : "none";
+    $("rFalse").textContent = fals + " 項目（見のがした本当の差：" + miss + " 項目）";
+    var above = res.s.filter(function (o) { return o.sig && o.p > o.crit; }).length;
+    var msg = "q = " + q.toFixed(2) + " のとき、基準線上か、それより下にある点のうち順位がいちばん大きいのは " + (res.k ? res.k + "位なので、1〜" + res.k + "位の " + res.k + "項目が有意です。" : "ありません。有意な項目はありません。") +
+      (above ? "このうち " + above + "項目は基準線より上にありますが、後ろの順位の点が基準線上か下にあるので有意になります。" : "") +
+      "Bonferroni 補正（境目 " + (q / m).toFixed(4) + "）では " + nb + "項目です。";
+    if (mode === "sim") msg += "この20個のうち本当に差があるのは6項目です（黒い輪）。BH 法で有意とした " + res.k + "項目のうち、偶然の発見は " + fals + "項目" + (res.k ? "（割合 " + Math.round(fals / res.k * 100) + "%）" : "") + "でした。シミュレーションを何度もくり返すと、この割合の平均が " + Math.round(q * 100) + "% 以下になります（1回ごとには超えることもあります）。";
+    $("explain").textContent = msg;
+    var tb = $("tab").querySelector("tbody") || $("tab"); tb.innerHTML = "";
+    res.s.forEach(function (o) {
+      var tr = document.createElement("tr");
+      [o.rank, o.item + (o.truth ? "（本当の差あり）" : ""), o.p < 0.0001 ? "0.0001未満" : o.p.toFixed(4), o.crit.toFixed(4), o.qv < 0.0001 ? "0.0001未満" : o.qv.toFixed(4), o.sig ? "有意" : "—"].forEach(function (c) {
+        var td = document.createElement("td"); td.textContent = c; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    window.__page.last = res;
+  }
+  $("qq").addEventListener("input", function (e) { q = Number(e.target.value) / 100; update(); });
+  $("bDef").addEventListener("click", function () { mode = "def"; setDef(); update(); });
+  $("bSim").addEventListener("click", function () { mode = "sim"; setSim(); update(); });
+  setDef(); update();
+  (function () { var save = q; q = 0.05; $("okN").textContent = bh(DEF.map(function (p) { return { p: p }; })).k; q = save; })();
+})();
+</script>
+</body>
+</html>

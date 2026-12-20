@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mann–Whitney の U 検定：値を順位に置きかえて、どちらのグループが大きくなりやすいかを調べる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、Mann–Whitney の U 検定（Wilcoxon の順位和検定）を説明する解説ページです。1年生と3年生のアルバイトの月収の仮のデータで、値を順位に置きかえる様子と、1人の外れ値を大きくしても U 検定の結果は変わらないのに t検定の結果は大きく変わる様子を、つまみで確かめられます。「中央値の差の検定」と言い切れない理由も説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>Mann–Whitney の U 検定：値を順位に置きかえて、どちらのグループが大きくなりやすいかを調べる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>Mann–Whitney の U 検定</b>は、対応のない2つのグループのデータを、まとめて小さい順に並べて<b>順位</b>に置きかえ、一方のグループに上位の順位が偏っているかを調べる検定です。<b>Wilcoxon の順位和検定</b>とも呼ばれ、中身は同じです。</p>
+  <p>たとえるなら、2つのチームの選手を背の順に1列に並べ、「Bチームの選手ばかりが後ろの方にいるか」を見るようなものです。何センチ高いかは見ずに順番だけを見るので、1人だけ極端に背の高い選手（外れ値）がいても、結果はあまり変わりません。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：順位に置きかえると、外れ値に振り回されない</h2>
+<p>1年生7人と3年生7人の、1か月のアルバイト収入（万円、<b>作った仮のデータ</b>）です。つまみで、3年生の1人の収入を大きくしていくと、t検定と U 検定の結果がどう変わるかを見てください。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="mVal" aria-pressed="true">値で見る</button>
+    <button type="button" id="mRank" aria-pressed="false">順位に置きかえて見る</button>
+  </div>
+  <div class="slider">
+    <label for="out">3年生の1人の月収（外れ値）：<b id="outVal"></b></label><br>
+    <input type="range" id="out" min="7.5" max="40" step="0.5" value="7.5">
+  </div>
+  <svg id="plot" viewBox="0 0 640 190" role="img" aria-label="2つのグループの月収、または順位"></svg>
+  <div class="legend"><span style="--c:#0072B2">1年生</span><span style="--c:#E69F00">3年生</span><span style="--c:#CC79A7">つまみで動かす3年生の1人</span><span style="--c:#1f2328">値で見るときの縦の線は平均</span></div>
+  <div class="readout">
+    <span>1年生の順位の合計：<b id="rR1"></b></span>
+    <span>3年生の順位の合計：<b id="rR2"></b></span>
+    <span><i>U</i>（3年生の方が大きい組の数）：<b id="rU"></b></span>
+    <span>3年生の方が大きくなる割合：<b id="rPS"></b></span>
+  </div>
+  <div class="readout">
+    <span>U 検定の p値（正確な分布）：<b id="rPU"></b></span>
+    <span>t検定（ウェルチ）の p値：<b id="rPT"></b></span>
+    <span>平均の差：<b id="rMD"></b></span>
+    <span>中央値の差：<b id="rMed"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+<p>つまみを右いっぱいまで動かしてみてください（このつまみの範囲では、動かす3年生は常に14人の中で最大です）。3年生の1人の月収が増えるほど、3年生の平均は上がるのに、t検定の p値は<b>大きく</b>なり、有意でなくなります。外れ値でばらつき（標準偏差）が大きくなり、差が「ばらつきに埋もれる」ためです。一方、その人はもともと14人の中で1番なので、大きくしても順位は14位のままで、U 検定の結果は変わりません。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<ol>
+  <li><b>まとめて順位をつける</b>：2つのグループを合わせた14人を小さい順に並べ、1位〜14位をつけます。同じ値（同点、<b>同順位</b>）があれば、順位の平均をつけます（<a href="#ties">4節</a>）。</li>
+  <li><b>グループごとに順位を合計する</b>：グループに上位が偏っていれば、合計が大きくなります。</li>
+  <li><b><i>U</i> を計算する</b>：1年生と3年生から1人ずつ選ぶ組（7 × 7 = 49組）のうち、3年生の方が大きい組の数が <i>U</i> です。順位の合計から次の式でも求められます。</li>
+</ol>
+<div class="eq"><i>U</i> = （3年生の順位の合計） − <i>n</i><sub>2</sub>(<i>n</i><sub>2</sub> + 1) ÷ 2</div>
+<p><i>n</i><sub>2</sub> は3年生の人数（7人）です。「グループに違いがない」なら、<i>U</i> は 49 ÷ 2 = 24.5 のまわりにばらつくはずです。<i>U</i> ÷ 49 は「3年生から1人、1年生から1人を選んだとき、3年生の方が大きい確率」の推定値で、差の大きさを表す目安になります（同じ値の組があるときは、その組を0.5組と数えます。つまり「大きい確率 ＋ 同じになる確率の半分」です）。</p>
+<p>帰無仮説は「2つのグループの分布が同じ」です。p値は、帰無仮説の下で14人の順位をあらゆる分け方で7人ずつに分けたときの <i>U</i> の分布（正確な分布）から求めます。<a href="../置換検定/index.html">置換検定</a>を順位で行っているのと同じです。人数が多いときなどは、正規分布による近似も使われます（<a href="#pvalue">5節</a>）。</p>
+</section>
+
+<section>
+<h2 id="ties">4. 同点があるときの順位の付け方</h2>
+<p>同じ値の人に順位の差をつけるのは不公平なので、<b>本来その人たちが占めるはずだった順位の平均</b>を、全員につけます（<b>平均順位</b>、中間順位）。たとえば、2位・3位・4位を占める3人が同点なら、3人とも (2 + 3 + 4) ÷ 3 = <b>3位</b>です。次の人は5位から始まります。</p>
+<div class="fig">
+  <p style="margin-top:0">授業の満足度（1〜5）を、従来の授業と新しい授業でたずねた、という<b>作った仮のデータ</b>です。人数は書き換えられます。</p>
+  <div class="steps"><button type="button" data-tp="0">8人ずつの例</button><button type="button" data-tp="1">30人ずつの例</button></div>
+  <div class="tablewrap"><table id="tieTab">
+    <thead><tr><th>満足度</th><th>従来（人）</th><th>新しい（人）</th><th>占める順位</th><th>平均順位</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <div class="readout">
+    <span>従来の順位の合計：<b id="tR1"></b></span>
+    <span>新しい授業の順位の合計：<b id="tR2"></b></span>
+    <span><i>U</i>（新しい授業）：<b id="tU"></b></span>
+    <span>新しい授業の方が大きくなる割合（同点は半分）：<b id="tPS"></b></span>
+  </div>
+  <div class="explain" id="tE" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>順位の合計は、同点があっても変わりません。</b>平均を配り直しているだけなので、2グループの順位の合計を足すと、いつも <i>N</i>(<i>N</i> + 1) ÷ 2 です（<i>N</i> は全員の人数）。手計算の検算に使えます。</li>
+  <li><b><i>U</i> を数えるときに問題になるのは、2つのグループにまたがる同点です。</b>その組は「どちらが大きいとも言えない」ので、<i>U</i> では0.5組と数えます。同じグループの中だけの同点なら、<i>U</i> の値には影響しません（p値の計算には影響します）。</li>
+  <li><b>同点が多いと、順位のばらつきが小さくなります。</b>そのため、p値を求めるときに調整が要ります（次の節）。</li>
+  <li><b>同点の人を除いたり、順番を適当に決めたりしません。</b>結果が変わってしまいます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="pvalue">5. p値の求め方：正確法と近似法</h2>
+<p>「グループに違いがない」とき、<i>U</i> はどんな値になりやすいか。その分布を、<b>全部数える</b>のが正確法、<b>正規分布で代わりにする</b>のが近似法です。図の棒は、あらゆる分け方を数えた正確な分布で、曲線は正規分布です。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-pd="0">月収（7人ずつ、同点なし）</button><button type="button" data-pd="1">満足度（4節の表の人数）</button></div>
+  <svg id="pf" viewBox="0 0 460 240" role="img" aria-label="Uの正確な分布と、正規分布による近似"></svg>
+  <div class="legend"><span style="--c:#D55E00">観測した <i>U</i> と同じか、それより端（片側）。この確率の2倍が、正確法の両側の p値</span><span style="--c:#9CC9E8">それ以外</span><span style="--c:#1f2328">曲線：正規分布（同順位の補正あり）</span></div>
+  <div class="tablewrap"><table id="pTab" style="min-width:0;font-size:.82rem">
+    <thead><tr><th>p値の求め方</th><th>z</th><th>p値（両側）</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="note">「補正2つ」は、同順位の補正と連続性の補正の両方をしたものです。<span id="pN"></span></p>
+  <div class="explain" id="pE" aria-live="polite"></div>
+</div>
+
+<h3>正確法</h3>
+<p>全員の順位を、2つのグループに分けるすべての分け方を考えます。7人ずつなら 3,432通りです。違いがなければ、どの分け方も同じ確率で起こります。観測した <i>U</i> と同じか、それより端になる分け方の割合が、片側の p値です。<b>両側の p値は、小さい方の片側の2倍</b>（1を超えたら1）とするのが、R や Python のやり方です。</p>
+<ul>
+  <li><b>同点がなければ、</b><i>U</i> の分布は人数だけで決まります。教科書の数表は、この場合のものです。</li>
+  <li><b>同点があるときは、その平均順位のままで並べ替えて数えます。</b>同点なしの数表は使えません。</li>
+  <li><b>人数が少なすぎると、有意になりようがありません。</b>3人ずつなら分け方は20通りしかなく、完全に分かれても、両側の p値は 2 ÷ 20 = 0.1 です。</li>
+</ul>
+
+<h3>近似法（正規近似）</h3>
+<p>人数が増えると、<i>U</i> の分布は正規分布に近づきます。そこで、<i>U</i> が中心からどれだけ離れているかを、標準偏差の何個分かで表し（<i>z</i>）、正規分布から p値を求めます。</p>
+<div class="eq"><i>μ</i> = <i>n</i><sub>1</sub><i>n</i><sub>2</sub> ÷ 2　　　<i>z</i> = max( 0, |<i>U</i> − <i>μ</i>| − 0.5 ) ÷ <i>σ</i></div>
+<div class="eq"><i>σ</i><sup>2</sup> = ( <i>n</i><sub>1</sub><i>n</i><sub>2</sub> ÷ 12 ) × { (<i>N</i> + 1) − Σ(<i>t</i><sup>3</sup> − <i>t</i>) ÷ ( <i>N</i>(<i>N</i> − 1) ) }</div>
+<ul>
+  <li><b>連続性の補正</b>は、1つ目の式の「− 0.5」です。<i>U</i> は、同点がなければ1つ刻みのとびとびの値ですが、正規分布はなめらかです。棒1本の幅の半分だけ中心に寄せて、ずれを小さくしようとするものです。引いてマイナスになるときは0にします。補正をすると、p値は少し大きくなります。同点があると <i>U</i> の刻みは1つとは限りませんが、R も Python も同じ0.5を使います。<a href="../カイ二乗検定/index.html#yates">カイ二乗検定のイェーツの補正</a>と同じ考え方です。<b>補正すれば、いつも正確法に近づくわけではありません。</b>上の月収の例では、補正しない方が近くなっています。</li>
+  <li><b>同順位の補正</b>は、2つ目の式の Σ の部分です。<i>t</i> は、同点になっている人数で、同点のまとまりごとに計算して足します。同点がなければ0です。<b>補正をすると <i>σ</i> が小さくなるので、<i>U</i> が中心からずれていれば、<i>z</i> は大きく、p値は小さくなります。</b>全員が同点なら <i>σ</i> が0になり、近似法では計算できません。</li>
+  <li>人数が多いと、連続性の補正の影響はほとんどなくなります。30人ずつの例で確かめてください。</li>
+</ul>
+
+<h3>どれを使うか</h3>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>データ</th><th>向いている方法</th></tr></thead>
+  <tbody>
+    <tr><td>人数が少なく、同点がない</td><td>正確法</td></tr>
+    <tr><td>人数が少なく、同点がある</td><td>同点を考えた正確法（並べ替えて数える）。近似は、ずれることがある</td></tr>
+    <tr><td>人数が多い</td><td>近似法（同順位の補正と、連続性の補正あり）。1つの値に極端に集まっていなければ、正確法に近い値になりやすい</td></tr>
+  </tbody>
+</table>
+</div>
+<p>「何人から多いか」に決まった境目はありません。ソフトの初期設定は、次のように違います。<b>同じデータでも、ソフトや版によって p値が少し変わるのはこのためです。</b></p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>ソフト</th><th>正確法を使うとき（初期設定）</th><th>それ以外</th></tr></thead>
+  <tbody>
+    <tr><td>R 4.6.0 以降<br><code>wilcox.test</code></td><td>どちらのグループも50人未満（<b>同点があってもよい</b>）</td><td rowspan="2">近似法。同順位の補正と連続性の補正あり</td></tr>
+    <tr><td>R 4.5 まで<br><code>wilcox.test</code></td><td>どちらのグループも50人未満で、同点がない</td></tr>
+    <tr><td>Python<br><code>scipy.stats.mannwhitneyu</code></td><td>少なくとも一方が8人以下で、同点がない</td><td>近似法。同順位の補正と連続性の補正あり</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">R と scipy の公式の説明（2026年12月に確認。scipy は 1.17）によります。</p>
+<div class="ng">U 検定を行った結果、p = 0.04 であった。（正確法か近似法かが分からない）</div>
+<div class="ok"><span id="pOK"></span></div>
+<p class="note">よい書き方の数値は、8人ずつの例から計算しています。方法は、結果を見る前に決めます。p値の小さい方を選んではいけません。</p>
+</section>
+
+<section>
+<h2>6. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>手法</th><th>データの形</th><th>何を比べるか</th></tr></thead>
+  <tbody>
+    <tr><td>Mann–Whitney の U 検定</td><td>対応のない2グループ</td><td>一方の値がもう一方より大きくなりやすいか（順位）</td></tr>
+    <tr><td><a href="../t検定/index.html">t検定</a></td><td>対応のない2グループ</td><td>平均の差。外れ値の影響を受けやすい</td></tr>
+    <tr><td><a href="../Wilcoxon符号順位検定/index.html">Wilcoxon の符号順位検定</a></td><td>同じ人の前と後など、<b>対応のある</b>データ</td><td>差がプラスとマイナスのどちらに偏っているか（順位つき）</td></tr>
+    <tr><td>Kruskal–Wallis 検定</td><td>対応のない3グループ以上</td><td>U 検定を3グループ以上に広げたもの</td></tr>
+    <tr><td><a href="../置換検定/index.html">置換検定</a></td><td>対応のない2グループなど</td><td>値のまま（平均の差など）で名札を並べ替える</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>7. 注意点</h2>
+<h3>「中央値の差の検定」と言い切らない</h3>
+<p>U 検定は「中央値を比べる検定」と紹介されることがありますが、帰無仮説は「2つのグループの分布が同じ」で、検定が反応するのは主に「<b>一方の値がもう一方より大きくなりやすいか</b>」というずれです。2つのグループの分布の<b>形とばらつきが同じで、位置だけがずれている</b>と考えてよいときに限って、中央値の差の検定と読みかえられます。形が違えば、中央値が同じでも有意になることがあり、逆に中央値が違っても有意にならないことがあります。</p>
+<div class="fig">
+  <p style="margin:0 0 6px">例（作った仮の数値）：グループPとグループQは、どちらも中央値が <b id="medEx"></b> です。</p>
+  <div class="tablewrap"><table id="exTab"><tbody></tbody></table></div>
+  <p class="note" style="margin:4px 0 0">中央値は同じでも、QはPより小さい値が多く、「Qの方が大きくなる割合」は <b id="psEx"></b> で 0.5 から離れています。このような形の違う2つの分布から人数を増やして集めれば、中央値が同じでも U 検定は有意になりやすくなります。</p>
+</div>
+<div class="ng">U 検定の結果が有意だったので、3年生の月収の中央値は1年生より高い。</div>
+<div class="ok">3年生の月収は1年生より大きくなりやすかった（Mann–Whitney の U 検定、正確法、<i>U</i> = 46、両側 p = 0.004。3年生の方が大きい組の割合 0.94）。中央値は1年生 3.9万円、3年生 5.9万円だった。</div>
+<p class="note">よい書き方の数値は、図の初期のデータから計算した値です（ページを開いたときに確かめています：<span id="okCheck"></span>）。</p>
+<ul>
+  <li><b>t検定が「使えない」から U 検定、とは限りません。</b>人数が十分多ければ、t検定は正規分布でないデータにもかなり使えます。何を比べたいか（平均か、大きくなりやすさか）で選びます。</li>
+  <li><b>対応のあるデータには使いません。</b>同じ人の前後なら、差の分布が左右対称に近いときは <a href="../Wilcoxon符号順位検定/index.html">Wilcoxon の符号順位検定</a>、ほかに符号検定や対応のある <a href="../t検定/index.html">t検定</a>も候補です。</li>
+  <li><b>報告では、<i>U</i>（R では <i>W</i>）、p値、両グループの中央値と四分位範囲（データの真ん中50%の幅）や人数をそえます。</b>差の大きさの目安として「大きくなる割合」もそえると読み手に伝わります。</li>
+</ul>
+<p class="note">5段階の<a href="../リッカート尺度/index.html">リッカート尺度</a>のように同点が多いときは、<a href="#ties">4節</a>と<a href="#pvalue">5節</a>のとおり、同点を考えた方法で p値を求め、使った方法を書きます。</p>
+</section>
+
+<section>
+<h2>8. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は、R の例では日本語（月収、学年）、Python の例では英語（income, year）にしています。</p>
+<h3>R</h3>
+<pre><code>d$学年 &lt;- factor(d$学年, levels = c("3年", "1年"))
+wilcox.test(月収 ~ 学年, data = d)    # W は最初の水準（ここでは3年生）の U
+wilcox.test(月収 ~ 学年, data = d, exact = TRUE)                    # 正確法（同点があるときは R 4.6.0 以降）
+wilcox.test(月収 ~ 学年, data = d, exact = FALSE, correct = TRUE)   # 近似法。correct = FALSE で連続性の補正なし
+
+# R 4.5 までで、同点があるときの正確法。両側の p値を「中心から同じだけ離れた所の両側の合計」で求めるので、値が違うことがある
+library(coin)
+wilcox_test(月収 ~ 学年, data = d, distribution = "exact")</code></pre>
+<p class="note">R 4.5 までは、正確法が選ばれる人数（どちらも50人未満）で同点があると、「正確な p値を計算できない」という警告が出て、近似法の値になります。警告が出たら、論文には近似法と書きます。</p>
+<h3>Python（scipy）</h3>
+<pre><code>import numpy as np
+from scipy import stats
+x3 = df.loc[df["year"] == 3, "income"]
+x1 = df.loc[df["year"] == 1, "income"]
+res = stats.mannwhitneyu(x3, x1, alternative="two-sided")   # statistic は最初のグループ（x3）の U
+print(res.statistic, res.pvalue, res.statistic / (len(x3) * len(x1)))   # 最後は「x3 の方が大きくなる割合」
+
+# 方法を指定する
+stats.mannwhitneyu(x3, x1, method="exact")                             # 正確法。同点がないときだけ使う
+stats.mannwhitneyu(x3, x1, method="asymptotic", use_continuity=True)   # 近似法（同順位の補正は自動で入る）
+pm = stats.PermutationMethod(n_resamples=1_000_000, rng=np.random.default_rng(1))
+stats.mannwhitneyu(x3, x1, method=pm)   # 同点があるとき。分け方が n_resamples 通り以下なら全部数え、多ければ無作為に選んで近似する</code></pre>
+<p class="note"><code>method="exact"</code> は、<b>同点があっても警告を出さず、同点を考えない値を返します</b>。同点があるときは使いません。</p>
+<p class="note">R の <i>W</i> と Python の statistic は、どちらも最初に指定したグループの <i>U</i> です。グループの順番を逆にすると、<i>U</i> は <i>n</i><sub>1</sub><i>n</i><sub>2</sub> − <i>U</i>（月収の例なら 49 − <i>U</i>）になりますが、両側の p値は同じです。</p>
+</section>
+
+<section>
+<h2>9. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../Wilcoxon符号順位検定/index.html">Wilcoxon の符号順位検定</a>
+  <a href="../置換検定/index.html">置換検定</a>
+  <a href="../順位相関/index.html">順位相関</a>
+  <a href="../リッカート尺度/index.html">リッカート尺度</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：同点があるときの順位の付け方（4節）と、p値の求め方（5節。正確法、正規近似、連続性の補正、同順位の補正、ソフトの初期設定の違い）を、図と一緒に書き足した。</li>
+  <li>2026-12-15：作成（統計用語集の1語）。値を順位に置きかえる切りかえと、外れ値のつまみで t検定と U 検定を比べる図を作った。「中央値の検定」と言い切れない例を数値で示した。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+// ---- 仮のデータ（月収、万円） ----
+  var G1 = [3.2, 4.5, 2.8, 5.1, 3.9, 4.2, 2.5], G2base = [5.6, 4.8, 6.3, 7.0, 5.9, 4.4];
+  var outv = 7.5, mode = "val";
+  function ranks(all) {   // 同順位は平均順位
+    var idx = all.map(function (v, i) { return i; }).sort(function (a, b) { return all[a] - all[b]; });
+    var rk = new Array(all.length), i = 0;
+    while (i < idx.length) {
+      var j = i; while (j + 1 < idx.length && all[idx[j + 1]] === all[idx[i]]) j++;
+      for (var k = i; k <= j; k++) rk[idx[k]] = (i + j) / 2 + 1;
+      i = j + 1;
+    }
+    return rk;
+  }
+  function uDist(n1, n2) {   // 同順位がないときの U の正確な分布（数え上げ）
+    var memo = {};
+    function f(u, a, b) {   // a 人と b 人で U = u となる並び方の数
+      if (u < 0) return 0;
+      if (a === 0 || b === 0) return u === 0 ? 1 : 0;
+      var key = u + "," + a + "," + b;
+      if (memo[key] !== undefined) return memo[key];
+      return (memo[key] = f(u - a, a, b - 1) + f(u, a - 1, b));
+    }
+    var c = [], tot = 0;
+    for (var u = 0; u <= n1 * n2; u++) { c.push(f(u, n1, n2)); tot += c[u]; }
+    return c.map(function (v) { return v / tot; });
+  }
+  function mwu(x, y) {   // U は y（2番目）の方が大きい組の数
+    var all = x.concat(y), rk = ranks(all), n1 = x.length, n2 = y.length;
+    var R1 = sum(rk.slice(0, n1)), R2 = sum(rk.slice(n1));
+    var U = R2 - n2 * (n2 + 1) / 2;
+    var sorted = all.slice().sort(function (p, q) { return p - q; }), ties = 0, i = 0, N = all.length, p;
+    while (i < N) { var j = i; while (j + 1 < N && sorted[j + 1] === sorted[i]) j++; var t = j - i + 1; ties += t * t * t - t; i = j + 1; }
+    if (ties === 0) {   // 同順位がなければ正確な分布
+      var dist = uDist(n1, n2), lo = 0, hi = 0;
+      for (var u = 0; u < dist.length; u++) { if (u <= U + 1e-9) lo += dist[u]; if (u >= U - 1e-9) hi += dist[u]; }
+      p = Math.min(1, 2 * Math.min(lo, hi));
+    } else {           // 同順位があれば、同順位の補正と連続修正をした正規近似（R の初期設定と同じ形）
+      var mu = n1 * n2 / 2, sg = Math.sqrt(n1 * n2 / 12 * ((N + 1) - ties / (N * (N - 1)))), z = U - mu;
+      z = (z - (z > 0 ? 0.5 : z < 0 ? -0.5 : 0)) / sg; p = pZ2(z);
+    }
+    return { R1: R1, R2: R2, U: U, ps: U / (n1 * n2), p: p, rk: rk, exact: ties === 0 };
+  }
+  function welch(x, y) {
+    var v1 = Math.pow(sdev(x), 2) / x.length, v2 = Math.pow(sdev(y), 2) / y.length;
+    var t = (mean(y) - mean(x)) / Math.sqrt(v1 + v2);
+    var df = Math.pow(v1 + v2, 2) / (v1 * v1 / (x.length - 1) + v2 * v2 / (y.length - 1));
+    return { t: t, df: df, p: pT2(t, df) };
+  }
+  function median(a) { return quant(a.slice().sort(function (p, q) { return p - q; }), 0.5); }
+  function psRaw(p, q) { var c = 0; p.forEach(function (a) { q.forEach(function (b) { c += b > a ? 1 : b === a ? 0.5 : 0; }); }); return c / (p.length * q.length); }
+  window.__page = { mwu: mwu, welch: welch, uDist: uDist };
+
+  function draw(G2, m) {
+    var svg = $("plot"); clear(svg);
+    var L = 70, R = 620, rows = [{ v: G1, y: 45, c: "#0072B2", name: "1年生", off: 0 }, { v: G2, y: 115, c: "#E69F00", name: "3年生", off: G1.length }];
+    var sx, ticks, label;
+    if (mode === "val") {
+      var top = Math.max(10, Math.ceil(outv / 5) * 5);
+      sx = function (v) { return L + v / top * (R - L); };
+      ticks = []; for (var t = 0; t <= top; t += top > 20 ? 5 : 1) ticks.push(t);
+      label = "1か月のアルバイト収入（万円）";
+    } else {
+      sx = function (v) { return L + (v - 0.5) / 14 * (R - L); };
+      ticks = []; for (var t2 = 1; t2 <= 14; t2++) ticks.push(t2);
+      label = "14人をまとめて小さい順に並べたときの順位";
+    }
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    ticks.forEach(function (t) {
+      el(svg, "line", { x1: sx(t), x2: sx(t), y1: 15, y2: 150, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(t), y: 166, "text-anchor": "middle" }, g).textContent = t;
+    });
+    el(svg, "text", { x: (L + R) / 2, y: 184, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = label;
+    rows.forEach(function (row) {
+      el(svg, "text", { x: 8, y: row.y + 4, "font-size": "13", fill: "#1f2328" }).textContent = row.name;
+      row.v.forEach(function (v, i) {
+        var isOut = row.off > 0 && i === row.v.length - 1;
+        var x = mode === "val" ? sx(v) : sx(m.rk[row.off + i]);
+        el(svg, "circle", { cx: x, cy: row.y, r: 8, fill: isOut ? "#CC79A7" : row.c, "fill-opacity": 0.85 });
+        if (mode === "rank") el(svg, "text", { x: x, y: row.y - 13, "text-anchor": "middle", "font-size": "11", fill: "#57606a" }).textContent = v.toFixed(1);
+      });
+      if (mode === "val") { var mm = mean(row.v); el(svg, "line", { x1: sx(mm), x2: sx(mm), y1: row.y - 24, y2: row.y + 24, stroke: "#1f2328", "stroke-width": 3 }); }
+    });
+    if (mode === "rank") el(svg, "text", { x: R, y: 12, "text-anchor": "end", "font-size": "11", fill: "#57606a" }).textContent = "点の上の数字は元の月収（万円）";
+  }
+
+  function update() {
+    var G2 = G2base.concat([outv]);
+    var m = mwu(G1, G2), w = welch(G1, G2);
+    draw(G2, m);
+    $("outVal").textContent = outv.toFixed(1) + " 万円";
+    $("rR1").textContent = m.R1; $("rR2").textContent = m.R2; $("rU").textContent = m.U + " / 49";
+    $("rPS").textContent = m.ps.toFixed(2);
+    $("rPU").textContent = fmtP(m.p); $("rPT").textContent = fmtP(w.p);
+    $("rMD").textContent = num(mean(G2) - mean(G1), 2) + " 万円";
+    $("rMed").textContent = num(median(G2) - median(G1), 2) + " 万円";
+    $("explain").textContent = "U 検定の p値は " + fmtP(m.p) + "（" + (m.p < 0.05 ? "有意" : "有意でない") + "）、t検定の p値は " + fmtP(w.p) + "（" + (w.p < 0.05 ? "有意" : "有意でない") + "）です。" +
+      (outv > 7.5 ? "動かしている3年生は、このつまみの範囲では常に14人の中で最大なので順位は14位のままで、U 検定の結果は変わりません。t検定は、外れ値でばらつきが大きくなった分だけ p値が" + (w.p > 0.05 ? "大きくなり、有意でなくなりました。" : "大きくなっています。") :
+        "つまみを右に動かして、3年生の1人の月収を大きくしてみてください。");
+    window.__page.last = { m: m, w: w };
+  }
+  function setMode(md) { mode = md; $("mVal").setAttribute("aria-pressed", md === "val"); $("mRank").setAttribute("aria-pressed", md === "rank"); update(); }
+  $("mVal").addEventListener("click", function () { setMode("val"); });
+  $("mRank").addEventListener("click", function () { setMode("rank"); });
+  $("out").addEventListener("input", function (e) { outv = Number(e.target.value); update(); });
+  update();
+
+  // ---- 注意点の例：中央値は同じでも「大きくなる割合」は 0.5 でない ----
+  var P = [40, 45, 50, 55, 60], Q = [30, 35, 50, 51, 52];
+  $("medEx").textContent = median(P) + "（P）と " + median(Q) + "（Q）";
+  var tb = $("exTab").querySelector("tbody") || $("exTab");
+  [["グループP", P], ["グループQ", Q]].forEach(function (row) {
+    var tr = document.createElement("tr");
+    var th = document.createElement("th"); th.textContent = row[0]; tr.appendChild(th);
+    row[1].forEach(function (v) { var td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+  $("psEx").textContent = psRaw(P, Q).toFixed(2) + "（同じ値の組は 0.5 組と数える）";
+  var m0 = mwu(G1, G2base.concat([7.5]));
+  $("okCheck").textContent = "U = " + m0.U + "、p = " + fmtP(m0.p) + "、割合 " + m0.ps.toFixed(2) + "、中央値 " + median(G1).toFixed(1) + "万円と " + median(G2base.concat([7.5])).toFixed(1) + "万円";
+
+  // ---- 4節：同点の順位、5節：p値の求め方 ----
+  var TP = [[[1, 3, 3, 1, 0], [0, 1, 2, 3, 2]], [[3, 8, 10, 7, 2], [1, 5, 9, 10, 5]]], CT = null, pd = 0, inp = [];
+  function expand(c) { var a = []; c.forEach(function (n, i) { for (var k = 0; k < n; k++) a.push(i + 1); }); return a; }
+  function tieDist(x, y) {   // 平均順位のまま、あらゆる分け方で U を数える（順位は2倍して整数で扱う）
+    var all = x.concat(y), rk = ranks(all), n2 = y.length, cnt = {}, st = [{}]; rk.forEach(function (v) { var k = 2 * v; cnt[k] = (cnt[k] || 0) + 1; });
+    for (var i = 1; i <= n2; i++) st.push({}); st[0][0] = 1;
+    Object.keys(cnt).map(Number).forEach(function (v) {   // 同じ順位の m 人から k 人を y に選ぶ
+      var m = cnt[v], nw = []; for (var a = 0; a <= n2; a++) nw.push({});
+      for (var a2 = 0; a2 <= n2; a2++) { var ks = Object.keys(st[a2]); for (var k = 0; k <= m && a2 + k <= n2; k++) { var w = Math.exp(lchoose(m, k)), T = nw[a2 + k]; ks.forEach(function (q) { var z = Number(q) + k * v; T[z] = (T[z] || 0) + st[a2][q] * w; }); } }
+      st = nw;
+    });
+    var D = st[n2], tot = 0, out = []; Object.keys(D).forEach(function (q) { tot += D[q]; }); Object.keys(D).map(Number).sort(function (p, q) { return p - q; }).forEach(function (q) { out.push([q / 2 - n2 * (n2 + 1) / 2, D[q] / tot]); }); return out;
+  }
+  function pAll(x, y) {
+    var m = mwu(x, y), n1 = x.length, n2 = y.length, N = n1 + n2, cnt = {}, T = 0; x.concat(y).forEach(function (v) { cnt[v] = (cnt[v] || 0) + 1; }); Object.keys(cnt).forEach(function (k) { var t = cnt[k]; T += t * t * t - t; });
+    var mu = n1 * n2 / 2, s1 = Math.sqrt(n1 * n2 / 12 * (N + 1 - T / (N * (N - 1)))), s0 = Math.sqrt(n1 * n2 / 12 * (N + 1)), d = Math.abs(m.U - mu), dc = Math.max(0, d - 0.5), D = N <= 100 ? tieDist(x, y) : null, ex = null;
+    if (D) { var lo = 0, hi = 0; D.forEach(function (q) { if (q[0] <= m.U + 1e-9) lo += q[1]; if (q[0] >= m.U - 1e-9) hi += q[1]; }); ex = Math.min(1, 2 * Math.min(lo, hi)); }
+    return { low: D ? lo <= hi : m.U <= mu, U: m.U, R1: m.R1, R2: m.R2, ps: m.ps, mu: mu, s1: s1, s0: s0, T: T, D: D, ex: ex, z: [dc / s1, d / s1, dc / s0], p: [pZ2(dc / s1), pZ2(d / s1), pZ2(dc / s0)] };
+  }
+  function p4(p) { return p === null ? "（省略）" : p < 0.0001 ? "0.0001未満" : p.toFixed(4); }
+  function drawT() {
+    var x = expand(CT[0]), y = expand(CT[1]), ok = x.length > 0 && y.length > 0, at = 0, cross = [];
+    CT[0].forEach(function (a, i) { var t = a + CT[1][i], c = $("tieTab").querySelectorAll("tbody tr")[i].children; c[3].textContent = t === 0 ? "—" : t === 1 ? (at + 1) + "位" : (at + 1) + "〜" + (at + t) + "位"; c[4].textContent = t ? String(at + (t + 1) / 2) : "—"; if (a && CT[1][i]) cross.push(i + 1); at += t; });
+    var same = CT[0].filter(function (a, i) { return a + CT[1][i] > 0; }).length < 2;
+    if (!ok || same) { ["tR1", "tR2", "tU", "tPS"].forEach(function (k) { $(k).textContent = "—"; }); $("tE").textContent = same && ok ? "全員が同じ値なので、比べられません。" : "どちらのグループも、1人以上にしてください。"; return false; }
+    var q = pAll(x, y), N = x.length + y.length; $("tR1").textContent = q.R1; $("tR2").textContent = q.R2; $("tU").textContent = q.U + " / " + x.length * y.length; $("tPS").textContent = q.ps.toFixed(2);
+    $("tE").textContent = "順位の合計を足すと " + q.R1 + " + " + q.R2 + " = " + (q.R1 + q.R2) + " で、" + N + " × " + (N + 1) + " ÷ 2 と同じです。" + (cross.length ? "満足度 " + cross.join("、") + " は、両方のグループにいるので、その組は0.5組と数えています。" : "2つのグループにまたがる同点は、ありません。"); return true;
+  }
+  function drawP() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pd]"), function (b) { b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-pd")) === pd)); });
+    var svg = $("pf"), tb = $("pTab").querySelector("tbody"), x = pd ? expand(CT[0]) : G1, y = pd ? expand(CT[1]) : G2base.concat([7.5]); clear(svg); clear(tb); $("pN").textContent = "";
+    if (pd && !drawT()) { $("pE").textContent = "4節の表の人数を直すと、ここに結果が出ます。"; return; }
+    var q = pAll(x, y), M = x.length * y.length, rg = Math.max(4.2 * q.s1, Math.abs(q.U - q.mu) + 1), lo = Math.max(-0.5, q.mu - rg), hi = Math.min(M + 0.5, q.mu + rg), sx = function (u) { return 20 + (u - lo) / (hi - lo) * 420; }, H = {}, mx = 0, dev = Math.abs(q.U - q.mu), nrm = function (u) { return Math.exp(-Math.pow((u - q.mu) / q.s1, 2) / 2) / (q.s1 * Math.sqrt(2 * Math.PI)); };
+    // 棒は U の値1つ分（同点があるときは 0.5 刻みもある）。高さは「確率 ÷ 幅」にして、面積を曲線とそろえる
+    var half = !!q.D && q.D.some(function (d) { return Math.abs(d[0] - Math.round(d[0])) > 0.1; }), w = half ? 0.5 : 1; mx = nrm(q.mu); if (q.D) q.D.forEach(function (d) { mx = Math.max(mx, d[1] / w); });
+    if (q.D) q.D.forEach(function (d) { if (d[0] < lo || d[0] > hi) return; var far = q.low ? d[0] <= q.U + 1e-9 : d[0] >= q.U - 1e-9, h = d[1] / w / mx * 165, bw = Math.max(1, (sx(w) - sx(0)) * 0.9); el(svg, "rect", { x: sx(d[0]) - bw / 2, y: 185 - h, width: bw, height: h, fill: far ? "#D55E00" : "#9CC9E8" }); });
+    var P = ""; for (var i = 0; i <= 120; i++) { var u = lo + (hi - lo) * i / 120; P += (i ? "L" : "M") + sx(u).toFixed(1) + " " + (185 - nrm(u) / mx * 165).toFixed(1); } el(svg, "path", { d: P, fill: "none", stroke: "#1f2328", "stroke-width": 2 });
+    el(svg, "line", { x1: 20, x2: 440, y1: 185, y2: 185, stroke: "#57606a" }); [[q.mu, "中心 " + q.mu, 0], [q.U, "観測 " + q.U, 1]].forEach(function (t) { if (t[0] < lo || t[0] > hi) return; el(svg, "line", { x1: sx(t[0]), x2: sx(t[0]), y1: 185, y2: 191, stroke: "#1f2328" }); el(svg, "text", { x: Math.max(40, Math.min(415, sx(t[0]))), y: t[2] ? 222 : 206, "text-anchor": "middle", "font-size": 14, fill: t[2] ? "#A33F00" : "#57606a" }).textContent = t[1]; }); el(svg, "text", { x: 20, y: 222, "font-size": 14, fill: "#1f2328" }).textContent = "U の値";
+    [["正確法", null, q.ex], ["近似法（補正2つ）", q.z[0], q.p[0]], ["近似法（連続性の補正なし）", q.z[1], q.p[1]], ["近似法（同順位の補正なし）", q.z[2], q.p[2]]].forEach(function (c) { var tr = document.createElement("tr"); [c[0], c[1] === null ? "—" : c[1].toFixed(3), p4(c[2])].forEach(function (v) { var td = document.createElement("td"); td.textContent = v; tr.appendChild(td); }); tb.appendChild(tr); });
+    $("pN").textContent = q.T ? "同点があると、棒の高さが不ぞろいになり、人数が少ないうちは、なめらかな曲線と合いにくくなります。" : "";
+    var near = q.ex === null || dev === 0 ? "" : Math.abs(q.p[0] - q.p[1]) < 1e-12 ? "" : "正確法に近いのは、連続性の補正が" + (Math.abs(q.p[0] - q.ex) <= Math.abs(q.p[1] - q.ex) ? "ある" : "ない") + "方です。";
+    $("pE").textContent = "U = " + q.U + "、中心 " + q.mu + "、標準偏差 " + q.s1.toFixed(2) + (q.T ? "（同順位の補正をしないと " + q.s0.toFixed(2) + "）" : "（同点がないので、同順位の補正をしても同じ）") + "です。" + (q.ex === null ? "合わせて100人を超えるので、正確法は省略しました。" : near) + (dev === 0 ? "U がちょうど中心なので、p値は1です。" : "");
+  }
+  [1, 2, 3, 4, 5].forEach(function (v, i) { var tr = document.createElement("tr"); for (var c = 0; c < 5; c++) { var td = document.createElement("td"); if (c === 0) td.textContent = v; if (c === 1 || c === 2) { var e = document.createElement("input"); e.type = "number"; e.min = 0; e.max = 30; e.style.cssText = "width:3.6em;font-size:16px;padding:3px"; e.setAttribute("aria-label", "満足度" + v + "の人数、" + (c === 1 ? "従来" : "新しい授業")); (function (c, i, e) { e.addEventListener("input", function () { CT[c - 1][i] = Math.max(0, Math.min(30, Math.floor(Number(e.value)) || 0)); drawT(); drawP(); }); e.addEventListener("change", function () { e.value = CT[c - 1][i]; }); })(c, i, e); inp.push([e, c - 1, i]); td.appendChild(e); } tr.appendChild(td); } $("tieTab").querySelector("tbody").appendChild(tr); });
+  function preset(k) { CT = TP[k].map(function (a) { return a.slice(); }); inp.forEach(function (q) { q[0].value = CT[q[1]][q[2]]; }); drawT(); drawP(); }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tp]"), function (b) { b.addEventListener("click", function () { preset(Number(b.getAttribute("data-tp"))); }); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pd]"), function (b) { b.addEventListener("click", function () { pd = Number(b.getAttribute("data-pd")); drawP(); }); });
+  preset(0);
+  (function () { var x = expand(TP[0][0]), y = expand(TP[0][1]), q = pAll(x, y); $("pOK").textContent = "満足度は、新しい授業（" + y.length + "人、中央値 " + median(y) + "）の方が、従来の授業（" + x.length + "人、中央値 " + median(x) + "）より" + (q.ex < 0.05 ? "高い傾向があった" : "高めだったが、有意な差ではなかった") + "（Mann–Whitney の U 検定、U = " + q.U + "、両側 p = " + q.ex.toFixed(3) + "。同点を平均順位とした正確法。新しい授業の方が大きくなる割合（同点は半分と数える） " + q.ps.toFixed(2) + "）。"; })();
+  window.__page.pAll = pAll; window.__page.TP = TP; window.__page.expand = expand; window.__page.G = [G1, G2base.concat([7.5])];
+})();
+</script>
+</body>
+</html>

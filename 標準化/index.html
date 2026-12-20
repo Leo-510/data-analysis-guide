@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>標準化（Zスコア）：平均から標準偏差いくつ分離れているかにそろえる</title>
+<meta name="description" content="データの標準化（Zスコア）をゼミ生向けに説明する解説ページです。平均も散らばりも違う数学と英語のテストの仮の点を、ボタンで「平均を引く」「標準偏差で割る」と順に変換し、どちらの科目の点が相対的に高いかを比べられます。標準化しても分布の形（偏り）は変わらないこと、Min-Max 正規化との違いと外れ値への弱さ、偏差値との関係、R と Python での書き方も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › データの加工</nav>
+<h1>標準化（Zスコア）：平均から標準偏差いくつ分離れているかにそろえる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>標準化</b>は、データから平均を引き、標準偏差で割って、平均0・標準偏差1にそろえる変換です。変換した値を<b>Zスコア</b>（z得点）と呼び、「平均から標準偏差いくつ分離れているか」を表します。</p>
+  <p>平均や散らばりの違う量を、同じものさしで比べられるようになります。偏差値は、Zスコアを「平均50・標準偏差10」に置き直したものです（偏差値 ＝ 50 ＋ 10×Zスコア）。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：2科目の点を同じものさしにする</h2>
+<p>80人の数学と英語のテストの点の<b>作った仮のデータ</b>です。数学は平均が低めで点が広く散らばり、英語は易しくて高い点に集まり、低い点の側に長く伸びた形にしています。<b>Aさん</b>（仮の1人）は数学70点、英語80点でした。どちらの科目の方が、ほかの人と比べて良くできたと言えるでしょうか。ボタンを順に押してください。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" class="st" data-s="0" aria-pressed="true">① 元の点</button>
+    <button type="button" class="st" data-s="1" aria-pressed="false">② 平均を引く</button>
+    <button type="button" class="st" data-s="2" aria-pressed="false">③ 標準偏差で割る（Zスコア）</button>
+    <button type="button" class="st" data-s="3" aria-pressed="false">④ 比べる：Min-Max（0〜1）</button>
+  </div>
+  <div class="steps">
+    <button type="button" id="outlier" aria-pressed="false">数学0点の人を1人足す</button>
+  </div>
+  <svg id="hist" viewBox="0 0 640 330" role="img" aria-label="数学と英語の点の分布と、Aさんの位置"></svg>
+  <div class="legend"><span style="--c:#0072B2">数学</span><span style="--c:#E69F00">英語</span><span style="--c:#1f2328">黒い三角と縦線は Aさん、細い灰色の縦線は各科目の平均</span></div>
+  <div class="tablewrap"><table id="tab"><thead><tr><th>科目</th><th>人数</th><th>平均</th><th>標準偏差</th><th>Aさんの値</th></tr></thead><tbody></tbody></table></div>
+  <div class="explain" id="explain"></div>
+</div>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<div class="eq"><i>z</i> = （<i>x</i> − 平均） ÷ 標準偏差</div>
+<p><i>x</i> は1人の値です。平均を引くと（<b>中心化</b>）、平均より上か下か、何点離れているかが分かります。標準偏差で割ると、その差が「その科目のふだんの散らばり何個分か」になります。数学で平均より15点高いのと、英語で平均より15点高いのとでは、散らばりの小さい英語の方が、ふだんの散らばりを単位にすると平均から大きく離れています。標準偏差で割ると、その違いが数字に表れます。</p>
+<h3>標準化しても変わらないもの</h3>
+<ul>
+  <li><b>分布の形</b>：引いて割るだけなので、元の分布の山の形はそのままです（図では目盛りに合わせて棒の区切り方が変わるので、見た目は少し変わります）。英語のように片側に長く伸びた分布は、標準化しても伸びたままです。<b>標準化しても正規分布にはなりません。</b></li>
+  <li><b>順位と、ほかの変数との相関</b>：並び順は変わらず、相関係数も変わりません。</li>
+</ul>
+<p>正規分布に近いデータなら、Zスコアが ±2 の外側にいるのは全体の約5%です。ただし、これは分布が正規分布に近いときだけの目安です。偏った分布では外れます。</p>
+<details>
+  <summary>標準偏差は n で割るか n − 1 で割るか</summary>
+  <p>標本の標準偏差は、偏差の2乗和を <i>n</i> − 1 で割ってから平方根をとるのがふつうです（R の <code>scale()</code>、<code>sd()</code>、pandas の <code>std()</code>）。一方、Python の <code>scipy.stats.zscore</code> と scikit-learn の <code>StandardScaler</code> は、何も指定しないと <i>n</i> で割ります。人数が多ければ違いはわずかですが、ソフトで値が少しずれる原因になります。この図は <i>n</i> − 1 で割っています。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た変換との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>変換</th><th>式</th><th>特徴</th></tr></thead>
+  <tbody>
+    <tr><td>中心化</td><td><i>x</i> − 平均</td><td>単位はそのまま。回帰で<a href="../交差項/index.html">交差項</a>を使うときに係数を読みやすくする</td></tr>
+    <tr><td>標準化（Zスコア）</td><td>（<i>x</i> − 平均）÷ 標準偏差</td><td>平均0・標準偏差1。0〜1のような決まった範囲には収まらない</td></tr>
+    <tr><td>偏差値</td><td>50 ＋ 10 × <i>z</i></td><td>Zスコアを見慣れた目盛りに置き直したもの</td></tr>
+    <tr><td>Min-Max 正規化</td><td>（<i>x</i> − 最小値）÷（最大値 − 最小値）</td><td>0〜1に収まる。最小値と最大値の2人だけで決まるので、新しい最小値や最大値になる外れ値が1人加わると、多くの人の値が大きく変わることがある</td></tr>
+    <tr><td>順位・パーセンタイル</td><td>小さい方から何番目か、何%の位置か</td><td>外れ値の影響を受けにくいが、差の大きさの情報は捨てる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>どの集団の平均と標準偏差で割ったかを書きます。</b>同じ75点でも、クラスの中で標準化するか、学年全体で標準化するかで Zスコアは変わります。</li>
+  <li><b>標準化しても外れ値は外れ値のままです。</b>外れ値があると平均と標準偏差が引っ張られ、ほかの人の Zスコアも少し動きます。Min-Max 正規化では、外れ値が新しい最小値や最大値になると、ほかの人の値が大きく動くことがあります。</li>
+  <li><b>全員が同じ値の変数は標準化できません。</b>標準偏差が0（Min-Max なら最大値＝最小値）で、0で割ることになるからです。</li>
+  <li><b>「標準化したので正規分布とみなせる」とは書きません。</b>形は変わらないので、正規分布かどうかは標準化の前と同じように確かめます。</li>
+  <li><b>回帰で標準化した変数を使うと、係数の意味が変わります。</b>「1単位あたり」ではなく「1標準偏差あたり」になります（<a href="../標準化係数/index.html">標準化係数</a>）。0か1かの変数（ダミー変数）は、ふつう標準化しません。</li>
+  <li><b>予測モデルを作るときは、学習用のデータで計算した平均と標準偏差を、テスト用のデータにも使います。</b>テスト用のデータを含めて計算すると、評価が甘くなります。Min-Max の場合、テスト用のデータの値は0〜1の外に出ることもあります。</li>
+</ul>
+<div class="ng">得点を標準化して正規分布に変換したうえで、t検定を行った。</div>
+<div class="ok">科目間で比べるため、各科目の得点を受験者全体の平均と標準偏差で標準化した（Zスコア）。英語の得点は高得点側に集まり左に裾を引く分布で、標準化後も形は変わらない。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>d$数学_z &lt;- as.numeric(scale(d$数学))          # 標準化（n − 1 で割った標準偏差を使う）
+d$数学_偏差値 &lt;- 50 + 10 * d$数学_z
+d$数学_mm &lt;- (d$数学 - min(d$数学)) / (max(d$数学) - min(d$数学))   # Min-Max</code></pre>
+<p class="note"><code>scale()</code> は行列を返すので、<code>as.numeric()</code> で普通の数の列に戻しています。欠測値があるときは <code>scale()</code> が欠測を除いて計算しますが、<code>min()</code> と <code>max()</code> には <code>na.rm = TRUE</code> を付けます。</p>
+<h3>Python（pandas）</h3>
+<pre><code>df["math_z"] = (df["math"] - df["math"].mean()) / df["math"].std()   # pandas の std() は n − 1 で割る
+df["math_dev"] = 50 + 10 * df["math_z"]
+df["math_mm"] = (df["math"] - df["math"].min()) / (df["math"].max() - df["math"].min())</code></pre>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
+  <a href="../記述統計の基本/index.html">記述統計の基本</a>
+  <a href="../標準化係数/index.html">標準化係数</a>
+  <a href="../交差項/index.html">交差項</a>
+  <a href="../順位相関/index.html">順位相関</a>
+  <a href="../多重共線性/index.html">多重共線性</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：統計用語集の1語として作成。2科目の点を、平均を引く・標準偏差で割る・Min-Max の順に変換する図と、外れ値を足すボタンを作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function corr(a, b) {
+    var ma = mean(a), mb = mean(b), sab = 0, saa = 0, sbb = 0;
+    for (var i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+    return sab / Math.sqrt(saa * sbb);
+  }
+  function inv(A) {                                                                // 小さな行列の逆行列（掃き出し法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      var tmp = M[c]; M[c] = M[p]; M[p] = tmp;
+      var d = M[c][c]; for (var j = 0; j < 2 * n; j++) M[c][j] /= d;
+      for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = M[r2][c]; for (var j2 = 0; j2 < 2 * n; j2++) M[r2][j2] -= f * M[c][j2]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  // 最小二乗法。X は行ごとの説明変数（先頭に定数項の 1 を入れる）。通常の標準誤差と HC1 のロバスト標準誤差を返す
+  function ols(X, y) {
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, l;
+    for (j = 0; j < k; j++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) { Xty[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) XtX[j][l] += X[i][j] * X[i][l]; }
+    var V = inv(XtX), b = V.map(function (row) { return row.reduce(function (s, v, q) { return s + v * Xty[q]; }, 0); });
+    var e = [], rss = 0, my = mean(y), tss = 0;
+    for (i = 0; i < n; i++) { var f = 0; for (j = 0; j < k; j++) f += X[i][j] * b[j]; e.push(y[i] - f); rss += e[i] * e[i]; tss += (y[i] - my) * (y[i] - my); }
+    var df = n - k, s2 = rss / df;
+    var meat = []; for (j = 0; j < k; j++) meat.push(new Array(k).fill(0));
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) for (l = 0; l < k; l++) meat[j][l] += e[i] * e[i] * X[i][j] * X[i][l];
+    var hc = [];
+    for (j = 0; j < k; j++) { var s = 0; for (var a = 0; a < k; a++) for (var c = 0; c < k; c++) s += V[j][a] * meat[a][c] * V[c][j]; hc.push(Math.sqrt(s * n / df)); }
+    var r2 = 1 - rss / tss;
+    return { b: b, se: V.map(function (row, q) { return Math.sqrt(s2 * row[q]); }), hc1: hc, e: e, rss: rss, tss: tss, df: df,
+      r2: r2, adj: 1 - (1 - r2) * (n - 1) / df, V: V, s2: s2, n: n, k: k };
+  }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function sig(v, d) {                                                             // 有効数字 d 桁で表す（小さな係数用）
+    if (v === 0) return "0"; var a = Math.abs(v), p = Math.floor(Math.log10(a)), dec = Math.max(0, d - 1 - p);
+    return (v < 0 ? "−" : "") + a.toFixed(Math.min(dec, 8));
+  }
+  // 作った仮のデータ：80人の数学と英語の点。先頭の1人が Aさん（数学70点、英語80点）
+  var NP = 80, step = 0, outlier = false;
+  var MATH = [70], ENG = [80];
+  (function () {
+    var r = rng(20261215);
+    for (var i = 1; i < NP; i++) {
+      MATH.push(Math.max(5, Math.min(100, Math.round(55 + 15 * randn(r)))));
+      var g = -Math.log(1 - r()) - Math.log(1 - r());                       // 右に裾を引く量（ガンマ分布）
+      ENG.push(Math.max(20, Math.min(100, Math.round(97 - 8 * g))));
+    }
+  })();
+  var SUBJ = [{ name: "数学", col: "#0072B2" }, { name: "英語", col: "#E69F00" }];
+  function trans(v, arr) {
+    var m = mean(arr), s = sdev(arr), mn = Math.min.apply(null, arr), mx = Math.max.apply(null, arr);
+    if (step === 0) return v; if (step === 1) return v - m; if (step === 2) return (v - m) / s; return (v - mn) / (mx - mn);
+  }
+  function data() { return [outlier ? MATH.concat([0]) : MATH, ENG]; }
+  var AX = [{ lo: 0, hi: 100, st: 10, lab: "点" }, { lo: -60, hi: 50, st: 10, lab: "平均との差（点）" }, { lo: -4.5, hi: 2.5, st: 1, lab: "Zスコア" }, { lo: 0, hi: 1, st: 0.1, lab: "Min-Max の値（0〜1）" }];
+  function draw() {
+    var svg = $("hist"); clear(svg);
+    var L = 70, R = 620, ax = AX[step], d = data();
+    var sx = function (v) { return L + (v - ax.lo) / (ax.hi - ax.lo) * (R - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = ax.lo; v <= ax.hi + 1e-9; v += ax.st) {
+      var vv = Math.round(v * 100) / 100;
+      el(svg, "line", { x1: sx(vv), x2: sx(vv), y1: 10, y2: 280, stroke: vv === 0 && step > 0 ? "#8c959f" : "#eef1f4" }, g);
+      el(svg, "text", { x: sx(vv), y: 296, "text-anchor": "middle" }, g).textContent = num(vv, step === 3 ? 1 : 0);
+    }
+    el(svg, "text", { x: (L + R) / 2, y: 320, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = ax.lab;
+    var nb = 28, bw = (ax.hi - ax.lo) / nb;
+    var cnts = d.map(function (arr) { var c = new Array(nb).fill(0); arr.forEach(function (x) { var b = Math.floor((trans(x, arr) - ax.lo) / bw); c[Math.max(0, Math.min(nb - 1, b))]++; }); return c; });
+    var hmax = Math.max.apply(null, cnts.map(function (c) { return Math.max.apply(null, c); })), unitH = Math.min(8, 110 / hmax);   // いちばん高い棒が枠に収まるように
+    d.forEach(function (arr, k) {
+      var base = k === 0 ? 135 : 270, cnt = cnts[k];
+      el(svg, "text", { x: 8, y: base - 50, "font-size": "13", fill: "#1f2328" }).textContent = SUBJ[k].name;
+      cnt.forEach(function (c, b) { if (c) el(svg, "rect", { x: sx(ax.lo + b * bw) + 1, y: base - c * unitH, width: (R - L) / nb - 2, height: c * unitH, fill: SUBJ[k].col, "fill-opacity": 0.8 }); });
+      el(svg, "line", { x1: sx(trans(mean(arr), arr)), x2: sx(trans(mean(arr), arr)), y1: base - 118, y2: base, stroke: "#8c959f", "stroke-width": 1.5 });
+      var ax0 = sx(trans(arr[0], arr));
+      el(svg, "line", { x1: ax0, x2: ax0, y1: base - 118, y2: base, stroke: "#1f2328", "stroke-width": 2 });
+      el(svg, "path", { d: "M" + ax0 + "," + (base + 2) + " l-6,10 l12,0 z", fill: "#1f2328" });
+      el(svg, "text", { x: ax0 + 6, y: base - 104, "font-size": "12", fill: "#1f2328" }).textContent = "Aさん";
+    });
+  }
+  function hiLo(v) { return "平均より " + Math.abs(v).toFixed(1) + " 点" + (v >= 0 ? "高い" : "低い"); }
+  function fmtV(v) { return step === 0 ? v.toFixed(1) : step === 1 ? num(v, 1) : num(v, 2); }
+  function refresh() {
+    draw();
+    var d = data(), tb = document.querySelector("#tab tbody"); clear(tb);
+    var za = [], mm = [];
+    d.forEach(function (arr, k) {
+      var t = arr.map(function (x) { return trans(x, arr); });
+      var tr = document.createElement("tr");
+      [SUBJ[k].name, arr.length + " 人", fmtV(mean(t)), fmtV(sdev(t)), fmtV(t[0]) + (step === 0 ? " 点" : "")].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+      tb.appendChild(tr);
+      za.push((arr[0] - mean(arr)) / sdev(arr));
+      mm.push((arr[0] - Math.min.apply(null, arr)) / (Math.max.apply(null, arr) - Math.min.apply(null, arr)));
+    });
+    var msg;
+    if (step === 0) msg = "元の点では、Aさんは英語（80点）の方が数学（70点）より10点高く見えます。でも英語は平均が " + mean(d[1]).toFixed(1) + " 点と高く、数学は " + mean(d[0]).toFixed(1) + " 点です。";
+    else if (step === 1) msg = "平均を引くと（中心化）、Aさんは数学で" + hiLo(d[0][0] - mean(d[0])) + "、英語で" + hiLo(d[1][0] - mean(d[1])) + "位置です。ただし英語は点の散らばりが小さく（標準偏差 " + sdev(d[1]).toFixed(1) + " 点）、数学は大きい（" + sdev(d[0]).toFixed(1) + " 点）ので、同じ1点の重みが違います。";
+    else if (step === 2) msg = "標準偏差で割ると、どちらの科目も平均0・標準偏差1になります。Aさんの Zスコアは数学 " + num(za[0], 2) + "（偏差値 " + (50 + 10 * za[0]).toFixed(1) + "）、英語 " + num(za[1], 2) + "（偏差値 " + (50 + 10 * za[1]).toFixed(1) + "）で、" +
+      (za[0] > za[1] ? "ほかの人と比べると数学の方が良くできたと言えます。" : "ほかの人と比べても英語の方が良くできたと言えます。") + "山の形は元の点と同じで、英語は標準化しても左に裾を引いたままです。";
+    else msg = "Min-Max では、最低点が0、最高点が1になります。Aさんは数学 " + mm[0].toFixed(2) + "、英語 " + mm[1].toFixed(2) + " です。平均や標準偏差はそろわず、最低点と最高点の2人だけで値が決まります。";
+    if (outlier) msg += step === 3 ? "数学に0点の人を足したので、数学の最低点が0点になり、最高点の人（1のまま）を除いて、もとの人たちの値が右に寄りました。" : step === 0 ? "" : "数学に0点の人を足したので、数学の平均と標準偏差が少し動き、Aさんの値も変わりました。";
+    $("explain").textContent = msg;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("button.st"), function (b) {
+    b.addEventListener("click", function () {
+      step = Number(b.getAttribute("data-s"));
+      Array.prototype.forEach.call(document.querySelectorAll("button.st"), function (c) { c.setAttribute("aria-pressed", c === b ? "true" : "false"); });
+      refresh();
+    });
+  });
+  $("outlier").addEventListener("click", function () {
+    outlier = !outlier; $("outlier").setAttribute("aria-pressed", outlier ? "true" : "false");
+    $("outlier").textContent = outlier ? "足した0点の人を外す" : "数学0点の人を1人足す"; refresh();
+  });
+  refresh();
+  window.__stat = { setStep: function (s) { step = s; refresh(); return $("explain").textContent; }, setOut: function (o) { outlier = o; }, data: data };
+})();
+</script>
+</body>
+</html>

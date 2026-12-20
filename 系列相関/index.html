@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自己相関・系列相関：となりの月の値が似ると、標準誤差はどう変わるか</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、自己相関（系列相関。時系列で近い時点の値や誤差が似ること）を説明する解説ページです。自己相関の強さのつまみで、仮の月ごとのデータの見た目と、となりの月との散布図がどう変わるかを確かめられます。関係のない2つの時系列を回帰する実験をくり返し、通常の標準誤差では有意になりすぎること、Newey–West の標準誤差で改善することも示します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › パネル・時系列</nav>
+<h1>自己相関・系列相関：となりの月の値が似ると、標準誤差はどう変わるか</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>自己相関</b>とは、同じ系列の、時間をずらした値どうしに相関があることです。正なら<b>近い時点の値どうしが似やすく</b>、負なら反対の方向に動きやすくなります。回帰分析の誤差（式で説明できない部分）にこれがあるとき、特に<b>系列相関</b>と呼ぶことが多いです。</p>
+  <p>たとえば、ある月の電気代が平年より高いと、翌月も高めになりがちです（寒い冬が続く、家族が増えた、など）。このとき、120か月分のデータがあっても、「互いに無関係な120個の情報」より少ない情報しか持っていません。そのことを考えずに計算すると、多くの場合、標準誤差が小さく、p値も小さく出すぎます。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る（1）：自己相関の強さと見た目</h2>
+<p><b>作った仮のデータ</b>です。ある家庭の120か月分の電気代の、平年からのずれ（千円）を乱数で作りました。どの強さでも、ずれの大きさ（標準偏差）は同じ1千円にそろえてあります。つまみで<b>自己相関の強さ</b>（<i>ρ</i>、ロー）を変えてください。</p>
+<div class="fig">
+  <div class="slider"><label for="sR">自己相関の強さ ρ（前の月のずれが、今月にどれだけ持ち越されるか）：<b id="vR"></b></label><br><input type="range" id="sR" min="0" max="7" step="1" value="2"></div>
+  <div class="steps" style="margin-top:10px"><button type="button" id="redraw">データを取り直す</button></div>
+  <h3 style="margin-top:6px">月ごとの推移</h3>
+  <svg id="ts" viewBox="0 0 640 230" role="img" aria-label="120か月の時系列の折れ線"></svg>
+  <h3>となりの月との散布図</h3>
+  <svg id="lag" viewBox="0 0 640 300" role="img" aria-label="前の月の値と今月の値の散布図"></svg>
+  <div class="readout">
+    <span>標本自己相関（ラグ1、データから計算）：<b id="rA"></b></span>
+    <span>平均を求めるときの実効的な標本の数（決めた ρ から計算）：<b id="rN"></b></span>
+  </div>
+  <div class="explain" id="ex"></div>
+</div>
+<ul>
+  <li><b>ρ を 0 にする</b>：毎月のずれはばらばらで、折れ線はぎざぎざです。データを作る仕組みに自己相関はありませんが、120か月分のデータでは、偶然に散布図に傾きが見えることがあります。</li>
+  <li><b>ρ を 0.9 にする</b>：高い月、低い月が続くので、折れ線はゆっくりした波になります。散布図は右上がりです。</li>
+  <li><b>ρ をマイナスにする</b>：高い月の次は低い月になりやすく、細かいぎざぎざになります（在庫の調整のように、前の月の反動が出る場合です）。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 図で見る（2）：関係のない2つの時系列を回帰する</h2>
+<p>次は、<b>互いに全く関係のない</b>2つの仮の月次データ（ある家庭の電気代のずれと、別の町の店の売上のずれ）を作り、一方を他方で回帰する実験です。どちらにも同じ強さの自己相関を入れ、本当の傾きは 0 です。この実験を300回くり返し、有意水準5%で「有意」になった割合を数えます。関係がないのだから、検定が適切に働いていれば、有意になる割合は約5%になるはずです。</p>
+<div class="fig">
+  <div class="slider"><label for="sR2">2つの系列の自己相関の強さ ρ：<b id="vR2"></b></label><br><input type="range" id="sR2" min="0" max="5" step="1" value="3"></div>
+  <div class="slider"><label for="sT">データの期間：<b id="vT"></b></label><br><input type="range" id="sT" min="0" max="2" step="1" value="1"></div>
+  <div class="steps" style="margin-top:10px"><button type="button" id="run" class="primary">300回くり返す</button></div>
+  <h3 style="margin-top:6px">最後の1回のデータ</h3>
+  <svg id="pair" viewBox="0 0 640 200" role="img" aria-label="関係のない2つの時系列の折れ線"></svg>
+  <div class="legend"><span style="--c:#0072B2">電気代のずれ</span><span style="--c:#E69F00">別の町の売上のずれ</span></div>
+  <h3>有意になった割合</h3>
+  <svg id="bar" viewBox="0 0 640 170" role="img" aria-label="通常の標準誤差とNewey-Westの標準誤差で有意になった割合"></svg>
+  <div class="explain" id="ex2">「300回くり返す」を押すと、結果がここに出ます。</div>
+</div>
+</section>
+
+<section>
+<h2>4. 考え方</h2>
+<h3>自己相関の強さ</h3>
+<div class="eq"><i>e</i><sub><i>t</i></sub> = <i>ρ</i> × <i>e</i><sub><i>t</i>−1</sub> + （その月の新しい偶然）</div>
+<p><i>e</i><sub><i>t</i></sub> は <i>t</i> 月のずれです。今月のずれは、先月のずれの <i>ρ</i> 倍に、その月の新しい偶然を足したもの、という形です（1次の自己回帰、AR(1) と呼びます）。<i>ρ</i> は −1 と 1 の間の値で、0 なら自己相関はありません。</p>
+
+<h3>なぜ標準誤差が小さく出すぎるのか</h3>
+<p>ふつうの標準誤差の式は、データの1つ1つが<b>互いに無関係</b>だと仮定しています。自己相関が正だと、似た値が続くので、新しい情報は見かけの数より少なくなります。平均を求めるとき、実効的な標本の数はおよそ</p>
+<div class="eq"><i>n</i> × （1 − <i>ρ</i>）÷（1 + <i>ρ</i>）</div>
+<p>です（どの時点も同じ性質を持つ系列についての、標本が大きいときの近似です）。<i>ρ</i> = 0.8 なら、120か月のデータは約13か月分の情報しかありません。ふつうの式はこれを120として計算するので、標準誤差は約3分の1に小さく出ます。</p>
+<p>回帰分析では、誤差の自己相関に加えて、説明変数の時間的な並び方も関係します。図2の実験のように、<b>説明変数と誤差の両方に同じ向きの正の自己相関がある</b>場合、通常の標準誤差は小さく出やすくなります。時系列データでは珍しくない状況です。説明変数が時間のトレンドや、介入の前後を表す 0/1 の変数の場合も、誤差の系列相関は問題になります（<a href="../中断時系列分析/index.html">中断時系列分析</a>）。正の系列相関があれば、すべての係数の標準誤差が必ず小さく出る、というわけではありません。</p>
+<details>
+  <summary>係数そのものはずれるのか</summary>
+  <p>説明変数が誤差と関係していなければ、系列相関があっても係数の推定はずれません（平均的には本当の値のまわりに出ます）。問題は、<b>不確かさの計算</b>（標準誤差、p値、信頼区間）です。ただし、前の時点の結果を説明変数に入れたモデル（ラグ付きの従属変数）で誤差に系列相関があると、係数そのものもずれます。</p>
+</details>
+<details>
+  <summary>ρ が 1 のとき（見せかけの回帰）</summary>
+  <p><i>ρ</i> = 1 だと、ずれは元に戻らず、ふらふらとどこまでも離れていきます（<b>ランダムウォーク</b>、単位根がある、と言います）。関係のない2つのランダムウォークを回帰すると、データを増やしても「有意」が出続け、決定係数も大きく出ます。これを<b>見せかけの回帰</b>と言います。物価、GDP、人口のような、伸び続ける系列どうしの回帰で起きやすい問題です。この場合は標準誤差を直すだけでは足りず、前の時点からの変化（差分）で分析する、などの対策が必要です。</p>
+</details>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>何が似ているか（関係しているか）</th><th>主な対策</th></tr></thead>
+  <tbody>
+    <tr><td>自己相関・系列相関</td><td>同じ系列の、近い時点どうしの誤差</td><td>Newey–West の標準誤差、モデルに前の時点を入れる</td></tr>
+    <tr><td><a href="../不均一分散/index.html">不均一分散</a></td><td>誤差の大きさ（ばらつき）が観測によって違う</td><td>ロバスト標準誤差</td></tr>
+    <tr><td><a href="../クラスターロバスト標準誤差/index.html">クラスター内の相関</a></td><td>同じ集団（学校、地域、同じ人）の中の誤差</td><td>クラスターロバスト標準誤差</td></tr>
+    <tr><td><a href="../多重共線性/index.html">多重共線性</a></td><td>説明変数どうし（誤差ではない）</td><td>変数の選び方を見直す</td></tr>
+  </tbody>
+</table>
+</div>
+<p>パネルデータ（同じ対象を何期も観察したデータ）では、同じ対象の誤差が時点をまたいで似ます。この場合は、対象の単位で<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>を使うと、系列相関とクラスター内の相関をまとめて扱えます。</p>
+</section>
+
+<section>
+<h2>6. 注意点</h2>
+<ul>
+  <li><b>時系列データの回帰では、残差の自己相関を確かめます。</b>残差を時間順に並べた図や、自己相関のグラフ（コレログラム）を見ます。</li>
+  <li><b>時系列データで、ふつうの標準誤差の p値をそのまま使いません。</b>Newey–West の標準誤差などを使い、何を使ったかを書きます。</li>
+  <li><b>伸び続ける系列どうしの回帰に注意します。</b>どちらも年々増えているだけで、強い相関と小さな p値が出ます（見せかけの回帰）。</li>
+  <li><b>月次データを「120個の独立なデータ」と書きません。</b>自己相関が強いと、情報の量はずっと少なくなります。</li>
+</ul>
+<div class="ng">10年分の月次データ（120か月）で、広告費と売上の関係は p &lt; 0.001 で有意だった（通常の最小二乗法の標準誤差）。</div>
+<div class="ok">残差に強い自己相関が見られたため（1か月ずれの自己相関 0.7）、Newey–West の標準誤差（ラグ4）を用いた。広告費の係数は 0.8（95%信頼区間 0.1〜1.5）だった。</div>
+<p class="note">「よい書き方」の数値は書き方の例です。</p>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">
+  Newey, W. K., &amp; West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. <i>Econometrica</i>, 55(3), 703–708.<br>
+  Granger, C. W. J., &amp; Newbold, P. (1974). Spurious regressions in econometrics. <i>Journal of Econometrics</i>, 2(2), 111–120.</p>
+</details>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は、R の例では日本語（売上、広告費）、Python の例では英語（sales, ad）にしています。データは時間の順に並んでいるとします。</p>
+<h3>R（sandwich、lmtest パッケージ）</h3>
+<pre><code>library(sandwich); library(lmtest)
+m &lt;- lm(売上 ~ 広告費, data = d)
+acf(resid(m))                                        # 残差の自己相関のグラフ
+L &lt;- floor(4 * (nobs(m) / 100)^(2 / 9))              # ラグの数（120か月なら 4）
+coeftest(m, vcov. = NeweyWest(m, lag = L, prewhite = FALSE, adjust = FALSE))   # Newey–West の標準誤差</code></pre>
+<p class="note"><code>NeweyWest</code> は、何も指定しないとラグの数をデータから自動で選び、前処理（prewhite）も行います。上の例は、このページの図と同じ計算にするための指定です。</p>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+from statsmodels.graphics.tsaplots import plot_acf
+res = smf.ols("sales ~ ad", data=df).fit()
+plot_acf(res.resid)                                  # 残差の自己相関のグラフ
+L = int(4 * (len(df) / 100) ** (2 / 9))             # ラグの数（120か月なら 4）
+res_nw = smf.ols("sales ~ ad", data=df).fit(
+    cov_type="HAC", cov_kwds={"maxlags": L, "use_correction": False}, use_t=True)
+print(res_nw.summary())                              # Newey–West の標準誤差</code></pre>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../相関分析の基本と種類/index.html">相関分析の基本と種類</a>
+  <a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>
+  <a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>
+  <a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>
+  <a href="../中断時系列分析/index.html">中断時系列分析（ITS）</a>
+  <a href="../不均一分散/index.html">不均一分散</a>
+  <a href="../固定効果モデル/index.html">固定効果モデル</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成。自己相関の強さのつまみで時系列の見た目ととなりの月との散布図が変わる図と、関係のない2つの時系列の回帰を300回くり返し、通常の標準誤差と Newey–West の標準誤差で有意になる割合を比べる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function pEq(p) { return p < 0.001 ? "p < 0.001" : "p = " + fmtP(p); }
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+  function invert(A) {                                                             // 逆行列（ガウス・ジョルダン法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var piv = c;
+      for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
+      var d = M[c][c]; if (Math.abs(d) < 1e-12) return null;
+      for (var k = 0; k < 2 * n; k++) M[c][k] /= d;
+      for (r = 0; r < n; r++) if (r !== c) { var f = M[r][c]; if (f !== 0) for (k = 0; k < 2 * n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  function ols(X, y) {                                                             // 最小二乗法（X の各行の先頭に 1 を入れる）
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, r;
+    for (i = 0; i < k; i++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (r = 0; r < n; r++) { var x = X[r]; for (i = 0; i < k; i++) { Xty[i] += x[i] * y[r]; for (j = 0; j < k; j++) XtX[i][j] += x[i] * x[j]; } }
+    var inv = invert(XtX), b = [];
+    if (!inv) return null;                                                         // 推定できないとき
+    for (i = 0; i < k; i++) { var s = 0; for (j = 0; j < k; j++) s += inv[i][j] * Xty[j]; b.push(s); }
+    var resid = [], ss = 0;
+    for (r = 0; r < n; r++) { var f = 0; for (i = 0; i < k; i++) f += X[r][i] * b[i]; resid.push(y[r] - f); ss += (y[r] - f) * (y[r] - f); }
+    var df = n - k, s2 = ss / df, se = [], t = [], p = [];
+    for (i = 0; i < k; i++) { se.push(Math.sqrt(s2 * inv[i][i])); t.push(b[i] / se[i]); p.push(pT2(b[i] / se[i], df)); }
+    return { b: b, se: se, t: t, p: p, df: df, resid: resid, inv: inv, s2: s2 };
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function niceStep(span) { var raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+  function axes(svg, o) {                                                          // 目盛りと軸の名前を描く
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    var sx = o.sx, sy = o.sy, v;
+    var stx = o.stx || niceStep(o.x1 - o.x0), sty = o.sty || niceStep(o.y1 - o.y0);
+    if (!o.noX) for (v = Math.ceil(o.x0 / stx) * stx; v <= o.x1 + 1e-9; v += stx) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: o.T, y2: o.B, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: o.B + 16, "text-anchor": "middle" }, g).textContent = o.fx ? o.fx(v) : +v.toFixed(6);
+    }
+    for (v = Math.ceil(o.y0 / sty) * sty; v <= o.y1 + 1e-9; v += sty) {
+      el(svg, "line", { x1: o.L, x2: o.R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: o.L - 6, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = o.fy ? o.fy(v) : +v.toFixed(6);
+    }
+    el(svg, "line", { x1: o.L, x2: o.R, y1: o.B, y2: o.B, stroke: "#8c959f" });
+    el(svg, "line", { x1: o.L, x2: o.L, y1: o.T, y2: o.B, stroke: "#8c959f" });
+    if (o.xlab) el(svg, "text", { x: (o.L + o.R) / 2, y: o.B + 34, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = o.xlab;
+    if (o.ylab) el(svg, "text", { x: o.L, y: o.T - 8, "text-anchor": "start", "font-size": "13", fill: "#1f2328" }).textContent = o.ylab;
+  }
+
+  // ---- 共通：AR(1) の系列を作る ----
+  function ar1(r, rho, n, sd) {
+    var a = [], e = sd * randn(r);                     // 最初の値も同じばらつきから取る
+    a.push(e);
+    for (var t = 1; t < n; t++) { e = rho * e + sd * Math.sqrt(1 - rho * rho) * randn(r); a.push(e); }
+    return a;
+  }
+  function acf1(a) {
+    var m = mean(a), num1 = 0, den = 0;
+    for (var t = 0; t < a.length; t++) { den += (a[t] - m) * (a[t] - m); if (t > 0) num1 += (a[t] - m) * (a[t - 1] - m); }
+    return num1 / den;
+  }
+
+  // ---- 図1：見た目 ----
+  var RHOS = [-0.8, -0.5, 0, 0.3, 0.6, 0.8, 0.9, 0.95], rho = 0, seed = 1, S1 = null, N1 = 120;
+  function make1() { S1 = ar1(rng(seed * 7919 + 29), rho, N1, 1); }
+  function draw1() {
+    var svg = $("ts"); clear(svg);
+    var L = 46, R = 620, T = 24, B = 196, y0 = -3.5, y1 = 3.5;
+    var sx = function (t) { return L + t / (N1 - 1) * (R - L); }, sy = function (v) { return B - (Math.max(y0, Math.min(y1, v)) - y0) / (y1 - y0) * (B - T); };
+    axes(svg, { L: L, R: R, T: T, B: B, x0: 0, x1: N1 - 1, y0: y0, y1: y1, stx: 12, sty: 1, sx: sx, sy: sy, fx: function (v) { return (v / 12 + 1) + "年目"; }, ylab: "平年からのずれ（千円）" });
+    el(svg, "line", { x1: L, x2: R, y1: sy(0), y2: sy(0), stroke: "#8c959f" });
+    var d = ""; S1.forEach(function (v, t) { d += (t ? "L" : "M") + sx(t) + "," + sy(v); });
+    el(svg, "path", { d: d, fill: "none", stroke: "#0072B2", "stroke-width": 1.8 });
+    var g = $("lag"); clear(g);
+    var L2 = 200, R2 = 470, T2 = 22, B2 = 262, a0 = -3.5, a1 = 3.5;
+    var qx = function (v) { return L2 + (Math.max(a0, Math.min(a1, v)) - a0) / (a1 - a0) * (R2 - L2); }, qy = function (v) { return B2 - (Math.max(a0, Math.min(a1, v)) - a0) / (a1 - a0) * (B2 - T2); };
+    axes(g, { L: L2, R: R2, T: T2, B: B2, x0: a0, x1: a1, y0: a0, y1: a1, stx: 1, sty: 1, sx: qx, sy: qy, xlab: "前の月のずれ", ylab: "今月のずれ" });
+    for (var t = 1; t < N1; t++) el(g, "circle", { cx: qx(S1[t - 1]), cy: qy(S1[t]), r: 3.5, fill: "#0072B2", "fill-opacity": 0.55 });
+    var r1 = acf1(S1), m = mean(S1);
+    el(g, "line", { x1: qx(a0), y1: qy(m + r1 * (a0 - m)), x2: qx(a1), y2: qy(m + r1 * (a1 - m)), stroke: "#1f2328", "stroke-width": 2 });
+    $("rA").textContent = num(r1, 2);
+    var den = 1; for (var h = 1; h < N1; h++) den += 2 * (1 - h / N1) * Math.pow(rho, h);
+    var neff = N1 / den;                                    // 有限の標本での式（本文の式はこれの近似）
+    $("rN").textContent = "約 " + Math.round(neff) + " 個分（見かけは " + N1 + " 個）";
+    var msg = "データを作るときに決めた ρ は " + num(rho, 2) + "、データから計算したとなりの月との相関は " + num(r1, 2) + " です。";
+    if (rho > 0.5) msg += "高い月、低い月が何か月も続くので、折れ線はゆっくりした波に見えます。平均を求めるとき、120か月のデータは互いに無関係なデータ約 " + Math.round(neff) + " 個分の情報しか持ちません。";
+    else if (rho > 0) msg += "弱い自己相関です。見た目では、ρ = 0 のときと区別しにくいことがあります。";
+    else if (rho === 0) msg += "データを作る仕組みでは、毎月のずれは互いに無関係です。ただし、120か月分のデータでは、偶然に散布図に少し傾きが見えることがあります。";
+    else msg += "高い月の次は低い月になりやすく、折れ線は細かくぎざぎざします。この場合、平均を求めるときの情報はむしろ見かけより多くなります（約 " + Math.round(neff) + " 個分）。";
+    $("ex").textContent = msg;
+  }
+  function sync1() { rho = RHOS[+$("sR").value]; $("vR").textContent = num(rho, 2); }
+  $("sR").addEventListener("input", function () { sync1(); make1(); draw1(); });
+  $("redraw").addEventListener("click", function () { seed++; make1(); draw1(); });
+  $("sR").value = "2"; sync1(); make1(); draw1();
+
+  // ---- 図2：関係のない2つの時系列の回帰 ----
+  var RHOS2 = [0, 0.3, 0.6, 0.8, 0.9, 0.95], TL = [60, 120, 240], rho2 = 0.8, T2n = 120, seed2 = 1, REPS = 300;
+  function nwLag(n) { return Math.floor(4 * Math.pow(n / 100, 2 / 9)); }
+  function oneRun(r) {
+    var x = ar1(r, rho2, T2n, 1), y = ar1(r, rho2, T2n, 1);   // 本当の傾きは 0
+    var mx = mean(x), my = mean(y), sxx = 0, sxy = 0, n = T2n, t;
+    for (t = 0; t < n; t++) { sxx += (x[t] - mx) * (x[t] - mx); sxy += (x[t] - mx) * (y[t] - my); }
+    var b = sxy / sxx, a = my - b * mx, u = [], ss = 0;
+    for (t = 0; t < n; t++) { u.push(y[t] - a - b * x[t]); ss += u[t] * u[t]; }
+    var seOls = Math.sqrt(ss / (n - 2) / sxx);
+    var L = nwLag(n), s = 0, z = [];
+    for (t = 0; t < n; t++) z.push((x[t] - mx) * u[t]);
+    for (t = 0; t < n; t++) s += z[t] * z[t];
+    for (var j = 1; j <= L; j++) { var w = 1 - j / (L + 1), c = 0; for (t = j; t < n; t++) c += z[t] * z[t - j]; s += 2 * w * c; }
+    var seNw = Math.sqrt(Math.max(s, 0)) / sxx;
+    return { x: x, y: y, b: b, pO: pT2(b / seOls, n - 2), pN: pT2(b / seNw, n - 2) };
+  }
+  var res2 = null;
+  function run2() {
+    var r = rng(seed2 * 104729 + 31), last = null, kO = 0, kN = 0;
+    for (var k = 0; k < REPS; k++) { last = oneRun(r); if (last.pO < 0.05) kO++; if (last.pN < 0.05) kN++; }
+    res2 = { last: last, kO: kO, kN: kN }; seed2++;
+    draw2();
+  }
+  function draw2() {
+    var svg = $("pair"); clear(svg);
+    var L = 46, R = 620, T = 24, B = 170, y0 = -3.5, y1 = 3.5;
+    var n = res2 ? res2.last.x.length : T2n;
+    var sx = function (t) { return L + t / (n - 1) * (R - L); }, sy = function (v) { return B - (Math.max(y0, Math.min(y1, v)) - y0) / (y1 - y0) * (B - T); };
+    axes(svg, { L: L, R: R, T: T, B: B, x0: 0, x1: n - 1, y0: y0, y1: y1, stx: n > 120 ? 24 : 12, sty: 1, sx: sx, sy: sy, fx: function (v) { return v + "か月"; }, ylab: "ずれ（標準偏差を1にそろえた値）" });
+    var bars = $("bar"); clear(bars);
+    if (!res2) {
+      el(svg, "text", { x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", "font-size": "14", fill: "#57606a" }).textContent = "「300回くり返す」を押してください";
+      return;
+    }
+    [[res2.last.x, "#0072B2"], [res2.last.y, "#E69F00"]].forEach(function (p) {
+      var d = ""; p[0].forEach(function (v, t) { d += (t ? "L" : "M") + sx(t) + "," + sy(v); });
+      el(svg, "path", { d: d, fill: "none", stroke: p[1], "stroke-width": 1.6 });
+    });
+    var Lb = 200, Rb = 600, bx = function (v) { return Lb + v / 100 * (Rb - Lb); };
+    var g = el(bars, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 0; v <= 100; v += 20) {
+      el(bars, "line", { x1: bx(v), x2: bx(v), y1: 10, y2: 120, stroke: "#eef1f4" }, g);
+      el(bars, "text", { x: bx(v), y: 136, "text-anchor": "middle" }, g).textContent = v + "%";
+    }
+    var rows = [["通常の標準誤差", res2.kO, "#E69F00"], ["Newey–West の標準誤差", res2.kN, "#0072B2"]];
+    rows.forEach(function (rw, i) {
+      var y = 30 + i * 50, pct = rw[1] / REPS * 100;
+      el(bars, "text", { x: 8, y: y + 5, "font-size": "13", fill: "#1f2328" }).textContent = rw[0];
+      el(bars, "rect", { x: Lb, y: y - 12, width: Math.max(1, bx(pct) - Lb), height: 24, fill: rw[2] });
+      el(bars, "text", { x: bx(pct) + 6, y: y + 5, "font-size": "13", fill: "#1f2328" }).textContent = num(pct, 1) + "%（" + rw[1] + "回）";
+    });
+    el(bars, "line", { x1: bx(5), x2: bx(5), y1: 10, y2: 120, stroke: "#009E73", "stroke-width": 2.5, "stroke-dasharray": "5 3" });
+    el(bars, "text", { x: bx(5) + 4, y: 158, "font-size": "12", fill: "#007a5a" }).textContent = "緑の線：あるべき割合 5%";
+    var pO = res2.kO / REPS * 100, pN = res2.kN / REPS * 100;
+    var msg = "関係のない2つの系列なのに、通常の標準誤差では300回のうち " + res2.kO + " 回（" + num(pO, 1) + "%）が「有意」になりました。";
+    if (rho2 === 0) msg += "自己相関がない設定なので、通常の標準誤差でも、あるべき割合はおよそ5%です（今回の結果は偶然で少しずれます）。";
+    else if (pO > 10) msg += "今回は、あるべき5%を大きく超えました。自己相関のある系列どうしは、偶然に同じ方向へ長く動くことがあり、通常の標準誤差はそれを考えずに小さく出るからです。";
+    else msg += "今回の5%からのずれは小さめでした（ρ = " + num(rho2, 2) + "）。";
+    msg += "Newey–West の標準誤差（ラグ " + nwLag(T2n) + "）では " + res2.kN + " 回（" + num(pN, 1) + "%）でした。";
+    if (rho2 > 0) {
+      var better = Math.abs(pN - 5) < Math.abs(pO - 5);
+      if (better && pN > 8) msg += "今回は通常の標準誤差より5%に近づきましたが、まだ5%を超えています。自己相関が強く期間が短いと、Newey–West の標準誤差でも大きく外れることがあり、ラグの数の選び方にも左右されます。";
+      else if (better) msg += "今回は通常の標準誤差より5%に近づきました。";
+      else msg += "今回は通常の標準誤差と比べて5%に近づきませんでした。Newey–West の標準誤差は標本が大きいときの近似で、期間が短いとうまく働かないことがあります。";
+    }
+    $("ex2").textContent = msg;
+  }
+  function sync2() { rho2 = RHOS2[+$("sR2").value]; T2n = TL[+$("sT").value]; $("vR2").textContent = num(rho2, 2); $("vT").textContent = T2n + " か月"; }
+  ["sR2", "sT"].forEach(function (id) { $(id).addEventListener("input", function () { sync2(); res2 = null; draw2(); $("ex2").textContent = "「300回くり返す」を押すと、結果がここに出ます。"; }); });
+  $("run").addEventListener("click", run2);
+  $("sR2").value = "3"; $("sT").value = "1"; sync2(); draw2();
+  window.__page = {
+    one: function (rh, s) { $("sR").value = String(RHOS.indexOf(rh)); seed = s; sync1(); make1(); draw1(); return { r1: acf1(S1), msg: $("ex").textContent }; },
+    sim: function (rh, T, s) { $("sR2").value = String(RHOS2.indexOf(rh)); $("sT").value = String(TL.indexOf(T)); sync2(); seed2 = s; run2(); return { kO: res2.kO, kN: res2.kN, msg: $("ex2").textContent }; }
+  };
+})();
+</script>
+</body>
+</html>

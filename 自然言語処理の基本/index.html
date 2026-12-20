@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自然言語処理の基本：文章を、数えられるデータに変える</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、自然言語処理（NLP）の基本を説明する解説ページです。知りたいことから手法を選ぶ表、MeCab と Sudachi で実際に形態素解析した結果の比較、分かち書き・トークン・ストップワード・n-gram・固有表現抽出などの用語、前処理の手順、数える方法から生成AIまでの技術の流れ、論文での書き方、Python・R の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 自然言語処理・テキスト分析</nav>
+<h1>自然言語処理の基本：文章を、数えられるデータに変える</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。用語、形態素解析、前処理、分析の全体の流れ。手法ごとのページの入口です</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">全体の地図：知りたいことから手法を選ぶ</a></li>
+  <li><a href="#s3">図で見る：形態素解析</a></li>
+  <li><a href="#s4">基本の用語</a></li>
+  <li><a href="#s5">前処理の手順</a></li>
+  <li><a href="#s6">技術の流れ：数える方法から生成AIまで</a></li>
+  <li><a href="#s7">注意点と論文での書き方</a></li>
+  <li><a href="#s8">分析ソフトでの書き方</a></li>
+  <li><a href="#s9">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>自然言語処理</b>（NLP、Natural Language Processing）は、日本語や英語のような<b>人の言葉</b>をコンピューターで扱う技術です。アンケートの自由回答、口コミ、新聞記事、企業の報告書などの文章を、分析できるデータに変えます。</p>
+  <p>コンピューターは文章をそのままでは計算できません。そこで、<b>文章を単語や、もっと短い切れ端に区切り、数値に変える</b>ところから始めます。日本語は英語と違って単語の間に空白がないので、この「区切る」作業に特別な道具が要ります。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 全体の地図：知りたいことから手法を選ぶ</h2>
+<div class="tablewrap">
+<table class="wide2 pick">
+  <thead><tr><th>知りたいこと</th><th>手法</th><th>ページ</th></tr></thead>
+  <tbody>
+    <tr><td>どんな言葉がよく使われているか</td><td>頻度分析、ワードクラウド</td><td><a href="../頻度分析とTF-IDF/index.html">頻度分析・ワードクラウド・TF-IDF</a></td></tr>
+    <tr><td>グループごとに特徴的な言葉は何か</td><td>TF-IDF、特徴語の比較</td><td>同じページ</td></tr>
+    <tr><td>どの言葉とどの言葉が一緒に使われるか</td><td>共起分析、共起ネットワーク</td><td><a href="../共起分析/index.html">共起分析</a></td></tr>
+    <tr><td>意味の近い言葉や文を探したい</td><td>単語のベクトル化（word2vec など）、文のベクトル化（Sentence-BERT など）</td><td><a href="../単語のベクトル化/index.html">単語のベクトル化</a></td></tr>
+    <tr><td>文脈を考えて、文を分類したり探したりしたい</td><td>Transformer、BERT</td><td><a href="../TransformerとBERT/index.html">Transformer と BERT</a></td></tr>
+    <tr><td>要約や分類を、指示文で行いたい</td><td>生成AI（大規模言語モデル）</td><td><a href="../生成AIの仕組み/index.html">生成AIの仕組み</a></td></tr>
+    <tr><td>どんな話題に分かれるか</td><td>トピックモデル（LDA など）、文ベクトルの<a href="../k-means法/index.html">クラスタリング</a></td><td>この表の下で説明</td></tr>
+    <tr><td>前向きな内容か、後ろ向きな内容か</td><td>感情分析（極性分析）</td><td>この表の下で説明</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><b>トピックモデル</b>：たくさんの文書を、「一緒に出やすい言葉のまとまり」（話題）に自動で分ける方法です。代表的な LDA では、話題の数は分析者が決め、話題の名前も言葉を見て分析者が付けます。1つの文書が、いくつかの話題を混ぜて持つと考えます。</li>
+  <li><b>感情分析</b>：文章が肯定的か否定的かを判定します。肯定・否定の言葉の一覧（<b>極性辞書</b>）で数える方法と、学習させたモデルで判定する方法があります。辞書で数える方法は、「おいしくない」のような否定や皮肉に弱いので、一部を人が読んで確かめます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s3">3. 図で見る：形態素解析</h2>
+<p>意味や文法上の働きを持つ最小の単位を<b>形態素</b>と呼びます。文を区切り、品詞と元の形を付ける処理が<b>形態素解析</b>です。実際の道具は、辞書や設定によって、形態素より長い単位にまとめることもあります。下は、2つの代表的な道具で<b>実際に解析した結果</b>です。文を選んで、区切り方の違いを見てください。</p>
+<div class="fig">
+  <div class="steps" id="sb"></div>
+  <h4 class="lab2">MeCab（辞書：UniDic）</h4><div class="toks" id="tm"></div>
+  <h4 class="lab2">Sudachi（短い単位 A）</h4><div class="toks" id="ta"></div>
+  <h4 class="lab2">Sudachi（長い単位 C）</h4><div class="toks" id="tc"></div>
+  <div class="legend"><span style="--c:#0072B2">名詞</span><span style="--c:#D55E00">動詞</span><span style="--c:#E69F00">形容詞・形状詞</span><span style="--c:#8c959f">助詞・助動詞・記号など</span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p class="note">上の段が文に出てきた形、下の段が品詞と元の形です。「形状詞」は、「静かだ」の「静か」のような、学校文法でいう形容動詞の語幹です。</p>
+<h3>どうやって区切っているのか</h3>
+<p>道具は、<b>辞書</b>にある単語と、辞書にない言葉（未知語）を推測する決まりから、区切り方の候補を作り、「この単語は出やすい」「この品詞の次にはこの品詞が来やすい」という点数を足して、<b>一番自然な並び</b>を選びます。点数は、人が正しく区切った文章から学んだものです。そのため、<b>辞書にない新しい言葉</b>と、<b>どちらにも読める並び</b>で間違えやすくなります。</p>
+</section>
+
+<section>
+<h2 id="s4">4. 基本の用語</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>用語</th><th>意味</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><td>コーパス</td><td>分析のために集めた文章のまとまり</td><td>自由回答540件、3年分の記事</td></tr>
+    <tr><td>文書</td><td>1件として数える単位。何を1件とするかは分析者が決める</td><td>回答1件、記事1本、1段落</td></tr>
+    <tr><td>分かち書き</td><td>単語の間に空白を入れて書くこと。品詞は付けず、区切るだけ</td><td>「席 が 少ない」</td></tr>
+    <tr><td>形態素解析</td><td>区切ったうえで、品詞と元の形も付ける処理</td><td>「食べ」= 動詞「食べる」</td></tr>
+    <tr><td>トークン、<br>トークン化</td><td>コンピューターが扱う1つ1つの切れ端と、それに分ける処理。単語とは限らない</td><td>「ニュー／##トラ／##ル」</td></tr>
+    <tr><td>サブワード</td><td>単語を作る、より短い文字のまとまり。珍しい単語も、知っている部品の組み合わせで表せる。BERT や生成AIが使う</td><td>上の「##トラ」</td></tr>
+    <tr><td>表層形と原形</td><td>文に出てきた形と、辞書に載っている元の形</td><td>「多く」と「多い」</td></tr>
+    <tr><td>正規化</td><td>表記のゆれをそろえること</td><td>「ＳＮＳ」→「SNS」、「サーバー」と「サーバ」</td></tr>
+    <tr><td>ストップワード</td><td>分析の目的に照らして、集計から除くと決めた言葉。どの文にも出て、内容を表しにくい言葉を選ぶことが多い</td><td>「する」「いる」「こと」</td></tr>
+    <tr><td>n-gram</td><td>続いた n 個のまとまり。2つなら bigram</td><td>「再生可能 エネルギー」</td></tr>
+    <tr><td>Bag of Words</td><td>語順を捨て、どの単語が何回出たかだけで文書を表す方法</td><td>{席:1, 少ない:1}</td></tr>
+    <tr><td>固有表現抽出</td><td>人名、地名、組織名、日付、金額などを見つける処理</td><td>「滋賀県」= 地名</td></tr>
+    <tr><td>係り受け解析</td><td>どの言葉がどの言葉を説明しているかを調べる処理</td><td>「おいしい」→「カレー」</td></tr>
+    <tr><td>語彙</td><td>コーパスに出てくる単語の種類。種類の数を異なり語数、出た回数の合計を延べ語数と呼ぶ</td><td>延べ500語、異なり180語</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2 id="s5">5. 前処理の手順</h2>
+<ol>
+  <li><b>文章を集めて、1件の単位を決める。</b>回答者の番号、日付、学年などの情報を、文章と一緒に残します。後でグループを比べるために必要です。</li>
+  <li><b>不要な部分を取り除く。</b>URL、HTML のタグ、「特になし」などの回答。除いた件数を記録します。</li>
+  <li><b>表記をそろえる。</b>全角と半角、大文字と小文字など。「太陽光発電」と「ソーラー発電」のような<b>同じ意味の言葉をまとめる</b>かどうかは、研究の目的で決め、一覧を残します。</li>
+  <li><b>形態素解析をする。</b>専門用語や新しい言葉が正しく区切られているかを見て、必要なら<b>ユーザー辞書</b>に足します。</li>
+  <li><b>使う品詞を選ぶ。</b>名詞・動詞・形容詞を残すことが多くあります。<b>「ない」などの否定の言葉</b>は助動詞になることが多く、品詞で選ぶと消えてしまいます。</li>
+  <li><b>原形にそろえ、ストップワードを除く。</b></li>
+  <li><b>結果を、元の文と見比べる。</b>よく出る単語の上位と、無作為に選んだ20〜30件を目で確かめ、4〜6に戻って直します。</li>
+</ol>
+<p>前処理は1回では終わりません。<b>直した内容は、すべて記録に残します。</b>BERT や生成AIを使うときは、単語の選択や原形への統一は行わず、文をそのまま入れるのがふつうです。モデルが語順や語尾も手がかりにするためです。</p>
+</section>
+
+<section>
+<h2 id="s6">6. 技術の流れ：数える方法から生成AIまで</h2>
+<p class="note">年は、代表的な手法が広く知られるようになった時期の目安です。</p>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>段階</th><th>文章をどう表すか</th><th>できること</th><th>できないこと</th></tr></thead>
+  <tbody>
+    <tr><td>1. 数える</td><td>単語の回数（Bag of Words、TF-IDF）</td><td>何がよく出るか、どのグループに特徴的か</td><td>「安い」と「お得」が近いことは分からない</td></tr>
+    <tr><td>2. 単語をベクトルに<br>（2013年ごろ〜）</td><td>1つの単語に1つの数値の並び（word2vec）</td><td>意味の近い単語を探せる</td><td>「マウス」が動物か機械かを区別できない</td></tr>
+    <tr><td>3. 文脈を読む<br>（2018年ごろ〜）</td><td>文の中の位置ごとに、違う数値の並び（BERT）</td><td>文脈による意味の違いを区別し、分類や検索に使える</td><td>長い文章を自由に書くのは苦手</td></tr>
+    <tr><td>4. 文章を作る<br>（2020年ごろ〜）</td><td>次に来る言葉の予測をくり返す（GPT などの生成AI）</td><td>指示文だけで、要約、分類、翻訳、会話ができる</td><td>内容が正しいとは限らない</td></tr>
+  </tbody>
+</table>
+</div>
+<p><b>新しい方法が、いつもよいわけではありません。</b>自由回答300件の傾向を説明する卒業論文なら、頻度と共起で十分なことが多く、どう数えたかを説明できる強みがあります。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>道具と辞書の名前と版を書く。</b>図で見たように、道具が違えば単語の数え方が変わります。「形態素解析をした」だけでは、ほかの人が再現できません。</li>
+  <li><b>数字だけで終わらせず、元の文に戻る。</b>「席」が多く出ても、「席が多くてよい」のか「席が足りない」のかは、文を読まないと分かりません。</li>
+  <li><b>だれの文章かを考える。</b>口コミや SNS を書く人は、利用者全体の代表ではありません（<a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>）。</li>
+  <li><b>集めてよい文章かを確かめる。</b>サイトの利用規約、著作権、個人情報に注意します。自由回答には、名前や連絡先が書かれていることがあります。SNS の投稿をそのまま論文に載せると、検索で本人が分かってしまいます。</li>
+  <li><b>分析者の判断が入ることを認める。</b>除いた言葉、まとめた言葉、頻度の境目は、一覧にして付録に載せます。</li>
+</ul>
+<div class="ng">自由回答をテキストマイニングしたところ、「席」が多く、学生は席に満足していることが分かった。</div>
+<div class="ok">自由回答○件を、MeCab（辞書は UniDic、○版）で形態素解析し、名詞・動詞・形容詞・形状詞の原形を集計した。「する」「いる」など○語を除いた（付録A）。「席」は○件に出現した。該当する回答を読むと、○件が席の不足に関するものだった。</div>
+<p class="note">○には実際の値を入れます。</p>
+</section>
+
+<section>
+<h2 id="s8">8. 分析ソフトでの書き方</h2>
+<p>プログラムを書かずに使える <b>KH Coder</b>（無料版と有料版があり、無料版には制限があります）でも、頻度、共起ネットワーク、<a href="../マーケティング分析の手法/index.html#s4">対応分析</a>まで行えます。</p>
+<h3>Python（fugashi：MeCab を使うための道具）</h3>
+<pre><code># 準備：pip install fugashi unidic-lite
+import unicodedata, fugashi
+
+tagger = fugashi.Tagger()
+KEEP = {"名詞", "動詞", "形容詞", "形状詞"}
+STOP = {"する", "いる", "ある", "こと"}
+
+def words(text):
+    text = unicodedata.normalize("NFKC", text)     # 全角と半角などをそろえる
+    out = []
+    for w in tagger(text):
+        base = w.feature.orthBase or w.surface      # 原形。辞書にない語は、そのままの形
+        if w.feature.pos1 in KEEP and base not in STOP:
+            out.append(base)
+    return out
+
+print(words("昼休みは席が見つからなかった。"))     # 否定の「なかっ」は消えることに注意
+print(" ".join(w.surface for w in tagger("席が少ない")))   # 分かち書き</code></pre>
+<h3>R（RMeCab）</h3>
+<pre><code># MeCab 本体と RMeCab を先に入れておく。辞書が違うと、品詞の分け方や原形も変わる
+library(RMeCab)
+res &lt;- unlist(RMeCabC("席が少ないので座れない", 1))   # 1 を付けると原形
+res[names(res) %in% c("名詞", "動詞", "形容詞")]</code></pre>
+</section>
+
+<section>
+<h2 id="s9">9. よくある質問</h2>
+<details>
+  <summary>回答は何件くらいあればよいですか？</summary>
+  <p>決まった数はありません。頻度や共起を見るなら、1つの単語が何件の回答に出るかが大切です。上位の単語でも2〜3件にしか出ないなら、数えるより全部読んで分類した方が確かです。100件より少なければ、まず読んで分類することをすすめます（統計の決まりではなく、作業の目安です）。</p>
+</details>
+<details>
+  <summary>MeCab と Sudachi は、どちらがよいですか？</summary>
+  <p>どちらもよく使われます。Sudachi は、短い単位と長い単位を選べます。大切なのは、<b>自分の文章を両方で少し解析して、専門用語がうまく区切られる方を選び、途中で変えない</b>ことです。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../頻度分析とTF-IDF/index.html">頻度分析・ワードクラウド・TF-IDF</a>
+  <a href="../共起分析/index.html">共起分析</a>
+  <a href="../単語のベクトル化/index.html">単語のベクトル化</a>
+  <a href="../TransformerとBERT/index.html">Transformer と BERT</a>
+  <a href="../生成AIの仕組み/index.html">生成AIの仕組み</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+</p>
+<ul class="note">
+  <li>樋口耕一（2020）『社会調査のための計量テキスト分析（第2版）』ナカニシヤ出版。</li>
+  <li>岡﨑直観・荒瀬由紀・鈴木潤・鶴岡慶雅・宮尾祐介（2022）『IT Text 自然言語処理の基礎』オーム社。</li>
+  <li>Kudo, T., Yamamoto, K., &amp; Matsumoto, Y. (2004). Applying conditional random fields to Japanese morphological analysis. <i>Proceedings of EMNLP 2004</i>, 230–237.（MeCab）</li>
+</ul>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。形態素解析の区切り方の違いを見る図、用語の表、前処理の手順、技術の流れを入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  // 実際に解析した結果：MeCab（fugashi、unidic-lite）と Sudachi（短い単位 A、長い単位 C）
+  var TK = [{"s":"カレーがおいしかったので、また食べたい。","m":[["カレー","名詞","カレー"],["が","助詞","が"],["おいしかっ","形容詞","おいしい"],["た","助動詞","た"],["の","助詞","の"],["で","助動詞","だ"],["、","補助記号","、"],["また","副詞","また"],["食べ","動詞","食べる"],["たい","助動詞","たい"],["。","補助記号","。"]],"a":[["カレー","名詞","カレー"],["が","助詞","が"],["おいしかっ","形容詞","おいしい"],["た","助動詞","た"],["の","助詞","の"],["で","助動詞","だ"],["、","補助記号","、"],["また","副詞","また"],["食べ","動詞","食べる"],["たい","助動詞","たい"],["。","補助記号","。"]],"c":[["カレー","名詞","カレー"],["が","助詞","が"],["おいしかっ","形容詞","おいしい"],["た","助動詞","た"],["の","助詞","の"],["で","助動詞","だ"],["、","補助記号","、"],["また","副詞","また"],["食べ","動詞","食べる"],["たい","助動詞","たい"],["。","補助記号","。"]]},{"s":"昼休みは席が見つからなかった。","m":[["昼休み","名詞","昼休み"],["は","助詞","は"],["席","名詞","席"],["が","助詞","が"],["見つから","動詞","見つかる"],["なかっ","助動詞","ない"],["た","助動詞","た"],["。","補助記号","。"]],"a":[["昼休み","名詞","昼休み"],["は","助詞","は"],["席","名詞","席"],["が","助詞","が"],["見つから","動詞","見つかる"],["なかっ","助動詞","ない"],["た","助動詞","た"],["。","補助記号","。"]],"c":[["昼休み","名詞","昼休み"],["は","助詞","は"],["席","名詞","席"],["が","助詞","が"],["見つから","動詞","見つかる"],["なかっ","助動詞","ない"],["た","助動詞","た"],["。","補助記号","。"]]},{"s":"国立国会図書館に行く。","m":[["国立","名詞","国立"],["国会","名詞","国会"],["図書","名詞","図書"],["館","接尾辞","館"],["に","助詞","に"],["行く","動詞","行く"],["。","補助記号","。"]],"a":[["国立","名詞","国立"],["国会","名詞","国会"],["図書","名詞","図書"],["館","接尾辞","館"],["に","助詞","に"],["行く","動詞","行く"],["。","補助記号","。"]],"c":[["国立","名詞","国立"],["国会","名詞","国会"],["図書館","名詞","図書館"],["に","助詞","に"],["行く","動詞","行く"],["。","補助記号","。"]]},{"s":"推し活が楽しい。","m":[["推し","動詞","推す"],["活","接頭辞","活"],["が","助詞","が"],["楽しい","形容詞","楽しい"],["。","補助記号","。"]],"a":[["推し活","名詞","推し活"],["が","助詞","が"],["楽しい","形容詞","楽しい"],["。","補助記号","。"]],"c":[["推し活","名詞","推し活"],["が","助詞","が"],["楽しい","形容詞","楽しい"],["。","補助記号","。"]]},{"s":"外国人参政権","m":[["外国","名詞","外国"],["人参","名詞","人参"],["政権","名詞","政権"]],"a":[["外国","名詞","外国"],["人","接尾辞","人"],["参政","名詞","参政"],["権","接尾辞","権"]],"c":[["外国人参政権","名詞","外国人参政権"]]},{"s":"くるまでまつ","m":[["くる","動詞","くる"],["まで","助詞","まで"],["まつ","助動詞","まつ"]],"a":[["くる","動詞","くる"],["まで","助詞","まで"],["まつ","助動詞","まつ"]],"c":[["くる","動詞","くる"],["まで","助詞","まで"],["まつ","助動詞","まつ"]]},{"s":"すもももももももものうち","m":[["すもも","名詞","すもも"],["も","助詞","も"],["もも","名詞","もも"],["も","助詞","も"],["もも","名詞","もも"],["の","助詞","の"],["うち","名詞","うち"]],"a":[["すもも","名詞","すもも"],["も","助詞","も"],["もも","名詞","もも"],["も","助詞","も"],["もも","名詞","もも"],["の","助詞","の"],["うち","名詞","うち"]],"c":[["すもも","名詞","すもも"],["も","助詞","も"],["もも","名詞","もも"],["も","助詞","も"],["もも","名詞","もも"],["の","助詞","の"],["うち","名詞","うち"]]},{"s":"スマホでSNSを見る。","m":[["スマホ","名詞","スマホ"],["で","助詞","で"],["SNS","名詞","SNS"],["を","助詞","を"],["見る","動詞","見る"],["。","補助記号","。"]],"a":[["スマホ","名詞","スマホ"],["で","助詞","で"],["SNS","名詞","SNS"],["を","助詞","を"],["見る","動詞","見る"],["。","補助記号","。"]],"c":[["スマホ","名詞","スマホ"],["で","助詞","で"],["SNS","名詞","SNS"],["を","助詞","を"],["見る","動詞","見る"],["。","補助記号","。"]]}];
+  var NOTE = [
+    "「おいしかっ」の元の形は「おいしい」、「食べ」は「食べる」です。元の形にそろえると、「おいしい」「おいしかった」「おいしく」を同じ言葉として数えられます。",
+    "「見つからなかった」は「見つから／なかっ／た」に分かれます。名詞と動詞だけを残すと「なかっ」が消え、「席が見つかった」という文と区別できなくなります。",
+    "",
+    "新しい言葉「推し活」は、この MeCab の辞書では「推し」と「活」に分かれました。元の形も動詞の「推す」になっています。Sudachi では1つの言葉です。辞書にない言葉は、ユーザー辞書に足します。",
+    "MeCab は「外国／人参／政権」と区切り、野菜の「人参」が現れてしまいました。Sudachi の短い単位では「外国／人／参政／権」、長い単位では全体で1語です。読めばすぐ分かる誤りでも、集計の数字だけを見ていると気づけません。",
+    "「車で待つ」ではなく「くる（来る）まで」と区切られました。ひらがなだけの文は、人でもどちらか決められません。文脈がないと区切り方が決まらない例です。",
+    "有名な早口言葉です。「も」が続いても、辞書と品詞の並びの点数から、正しく区切れています。",
+    "カタカナやアルファベットの言葉です。「スマホ」と「スマートフォン」は別の言葉として数えられるので、同じとみなすなら自分でそろえます。"];
+  var cur = 0;
+  function col(p) { return p === "名詞" || p === "代名詞" ? "#0072B2" : p === "動詞" ? "#D55E00" : p === "形容詞" || p === "形状詞" ? "#E69F00" : "#8c959f"; }
+  function show(id, T) {
+    var b = $(id); clear(b);
+    T.forEach(function (t) {
+      var d = document.createElement("span"), a = document.createElement("b"), c = document.createElement("small"); d.className = "tk"; d.style.borderTopColor = col(t[1]);
+      a.textContent = t[0]; c.textContent = t[1].replace("補助記号", "記号") + (t[2] !== t[0] ? "：" + t[2] : ""); d.appendChild(a); d.appendChild(c); b.appendChild(d);
+    });
+  }
+  function draw() {
+    var x = TK[cur]; show("tm", x.m); show("ta", x.a); show("tc", x.c); press("data-s", cur);
+    var j = function (T) { return T.map(function (t) { return t[0]; }).join("／"); };
+    $("e1").textContent = NOTE[cur] || ("同じ文でも、Sudachi の短い単位では「" + j(x.a) + "」、長い単位では「" + j(x.c) + "」です。どちらが正しいというより、数えたい単位に合う方を選びます。MeCab は「" + j(x.m) + "」と区切りました。");
+  }
+  TK.forEach(function (x, i) { var b = document.createElement("button"); b.type = "button"; b.textContent = x.s; b.setAttribute("data-s", i); $("sb").appendChild(b); });
+  onAll("data-s", function (v) { cur = +v; draw(); }); draw();
+})();
+</script>
+</body>
+</html>

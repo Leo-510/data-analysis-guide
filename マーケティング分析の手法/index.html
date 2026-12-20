@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マーケティング分析の手法：知りたいことから、使う分析を選ぶ</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、マーケティングの代表的な定量分析の手法を説明する解説ページです。知りたいことから手法を選ぶ表と、RFM 分析、コレスポンデンス分析による知覚マップ、コンジョイント分析、価格感度分析（PSM）を仮のデータで試せる図があります。価格弾力性、A/B テスト、マーケティング・ミックス・モデリング、CS ポートフォリオ、NPS、顧客生涯価値なども短く紹介し、論文での書き方と R・Python の例を載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › マーケティング分析</nav>
+<h1>マーケティング分析の手法：知りたいことから、使う分析を選ぶ</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。RFM 分析、コレスポンデンス分析、コンジョイント分析、価格感度分析（PSM）を図で試せます</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">知りたいことから手法を選ぶ</a></li>
+  <li><a href="#s3">RFM 分析：客を買い方で分ける</a></li>
+  <li><a href="#s4">コレスポンデンス分析：ブランドの位置を図にする</a></li>
+  <li><a href="#s5">コンジョイント分析：何が選ぶ決め手かを測る</a></li>
+  <li><a href="#s6">価格の分析：PSM と価格弾力性</a></li>
+  <li><a href="#s7">施策の効果を確かめる</a></li>
+  <li><a href="#s8">そのほかの手法</a></li>
+  <li><a href="#s9">注意点と論文での書き方</a></li>
+  <li><a href="#s10">分析ソフトでの書き方</a></li>
+  <li><a href="#s11">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p>マーケティングの分析は、<b>「だれに」「何を」「いくらで」「どう伝えて」売るか、そして「効果はあったか」</b>を、データで考えるためのものです。手法の名前から入らず、<b>知りたいこと</b>を1文で書いてから選びます。</p>
+  <p>手法は大きく3つに分かれます。<b>整理する</b>（客や商品を分けたり図にしたりする）、<b>予測する</b>（だれが買いそうかを当てる）、<b>効果を測る</b>（施策で変わったかを確かめる）です。整理や予測の結果から「施策の効果があった」とは言えません。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 知りたいことから手法を選ぶ</h2>
+<div class="tablewrap">
+<table class="wide2 pick">
+  <thead><tr><th>知りたいこと</th><th>手法</th><th>必要なデータ</th><th>種類</th></tr></thead>
+  <tbody>
+    <tr><td>どの客を大切にするか</td><td><a href="#s3">RFM 分析</a>、デシル分析</td><td>会員番号・日付・金額の入った購入履歴</td><td>整理</td></tr>
+    <tr><td>客をどんなグループに分けられるか</td><td><a href="../k-means法/index.html">k-means 法</a>、<a href="../ウォード法/index.html">ウォード法</a></td><td>客ごとの行動や意識の数値</td><td>整理</td></tr>
+    <tr><td>何が一緒に買われるか</td><td><a href="../バスケット分析/index.html">バスケット分析</a></td><td>レシートごとの商品の一覧</td><td>整理</td></tr>
+    <tr><td>ブランドはどう見られているか</td><td><a href="#s4">コレスポンデンス分析</a>、<a href="../主成分分析/index.html">主成分分析</a></td><td>ブランド × イメージの集計表や評価点</td><td>整理</td></tr>
+    <tr><td>商品のどの特徴が決め手か</td><td><a href="#s5">コンジョイント分析</a></td><td>特徴を組み合わせた案への評価や選択（アンケート）</td><td>好みの推定</td></tr>
+    <tr><td>どの項目を優先してほしいか</td><td><a href="../BWS/index.html">BWS</a></td><td>並べた項目から「最も重要」「最も重要でない」を選ぶアンケート</td><td>好みの推定</td></tr>
+    <tr><td>いくらなら受け入れられるか</td><td><a href="#s6">PSM</a></td><td>価格の感じ方をたずねた4つの質問</td><td>整理</td></tr>
+    <tr><td>値上げで売れる数はどう変わるか</td><td><a href="#elas">価格弾力性</a></td><td>価格と販売数の記録（価格が変わった時期を含む）</td><td>関係の推定（効果と言うには条件が要る）</td></tr>
+    <tr><td>だれが買いそうか・やめそうか</td><td><a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>、<a href="../勾配ブースティング/index.html">勾配ブースティング</a></td><td>客ごとの特徴と、買った・買わなかったの結果</td><td>予測</td></tr>
+    <tr><td>満足度には何が関わるか</td><td><a href="../回帰分析の基本/index.html">重回帰分析</a>、<a href="#s8">CS ポートフォリオ</a></td><td>満足度のアンケート（<a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>）</td><td>整理</td></tr>
+    <tr><td>広告や施策の効果はあったか</td><td><a href="#s7">A/B テスト</a>、<a href="../差の差法/index.html">差の差法</a></td><td>施策をした側としない側の結果</td><td>効果を測る</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">卒業論文では、アンケートか公開データで使える手法が中心になります。購入履歴やレシートは、企業の協力を得るか、研究用に公開されているデータを探します。</p>
+</section>
+
+<section>
+<h2 id="s3">3. RFM 分析：客を買い方で分ける</h2>
+<p><b>RFM 分析</b>は、購入履歴から客ごとに次の3つを計算し、その組み合わせで客を分ける方法です。</p>
+<ul>
+  <li><b>R（Recency）</b>：最後に買ってから何日たったか。<b>小さいほどよい</b>値です。</li>
+  <li><b>F（Frequency）</b>：決めた期間に何回買ったか。</li>
+  <li><b>M（Monetary）</b>：決めた期間にいくら使ったか。</li>
+</ul>
+<p>下は、ある雑貨店の会員80人の、1年間の<b>作った仮のデータ</b>です。ここでは分かりやすいように R と F の2つで4つに分け、M は丸の大きさで示します。境目を動かしてみてください。</p>
+<div class="fig">
+  <div class="slider"><label for="rR">「最近」の境目：<b id="rRv"></b></label><br><input type="range" id="rR" min="30" max="180" step="10" value="90"></div>
+  <div class="slider"><label for="rF">「よく買う」の境目：<b id="rFv"></b></label><br><input type="range" id="rF" min="3" max="12" step="1" value="6"></div>
+  <svg id="f1" viewBox="0 0 460 290" role="img" aria-label="会員の散布図。横軸は最後に買ってからの日数、縦軸は購入回数"></svg>
+  <div class="tablewrap"><table class="num">
+    <thead><tr><th>グループ</th><th>人数</th><th>売上の割合</th><th>1人あたり</th></tr></thead>
+    <tbody id="t1"></tbody>
+  </table></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>実務では、R・F・M をそれぞれ3〜5段階の点にして組み合わせることが多くあります。段階の境目は、人数が同じになるように切る方法と、「3か月以内」のように意味で決める方法があります。<b>どちらで決めたかを必ず書きます。</b>境目を変えると、グループの人数も結論も変わるためです。</p>
+<p>RFM 分析は過去の買い方の整理です。「離れかけ」の客にクーポンを送れば戻ってくる、とまでは分かりません。また、F と M は似た動きをしやすいので、M は1回あたりの金額に替えることもあります。<b>デシル分析</b>は、M だけを使い、金額の順に客を10等分して比べる方法です。</p>
+</section>
+
+<section>
+<h2 id="s4">4. コレスポンデンス分析：ブランドの位置を図にする</h2>
+<p><b>コレスポンデンス分析（対応分析）</b>は、「ブランド × イメージ」のような集計表の行と列を、1枚の図に点で置く方法です。ブランドの立ち位置を示す<b>知覚マップ（ポジショニングマップ）</b>を作るのによく使います。</p>
+<p>学生100人に、5つのカフェについて「当てはまるイメージをすべて選んでください」とたずねた、という<b>作った仮のデータ</b>です。カフェを選ぶと、その位置になった理由が右の棒グラフ（スマホでは下）に出ます。</p>
+<div class="fig">
+  <div class="steps" id="caB"></div>
+  <div class="twofig">
+    <div><svg id="f2" viewBox="0 0 340 320" role="img" aria-label="カフェとイメージの知覚マップ"></svg><div class="figcap">● カフェ　◇ イメージ　＋ 平均（原点）</div></div>
+    <div><svg id="f2b" viewBox="0 0 340 320" role="img" aria-label="選んだカフェのイメージの割合と、全体の平均"></svg><div class="figcap">棒：選んだカフェの内訳　｜：全体の平均</div></div>
+  </div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<h3>読み方</h3>
+<ul>
+  <li><b>原点に近い点は、この2つの軸で見る限り、平均に近い点です。</b>特徴が弱いという意味で、人気がないという意味ではありません。選ばれた数の多さは図に出ません。</li>
+  <li><b>カフェどうしが近ければ、イメージの内訳が似ています。</b>イメージどうしも同じです。</li>
+  <li><b>カフェとイメージの間の距離は、そのまま読めません。</b>行と列は別々に置かれているからです。原点から見て<b>同じ方向</b>にあるかを見ます。原点から遠く、同じ方向にあるほど、そのイメージが平均より多く選ばれている傾向があります。これも目安なので、最後に元の集計表で、割合が全体の平均より高いかを確かめます。</li>
+  <li><b>2つの軸で、元の表の違いの何%を表せているか（寄与率）を書きます。</b>低いときは、図に出ていない違いが多く残っています。</li>
+</ul>
+<details>
+  <summary>もう少し詳しく：何を計算しているか</summary>
+  <p>表の各マスについて「実際の数と、行と列に関係がないときの期待度数とのずれ」を計算し、そのずれを少ない軸で表せるように分解します。<a href="../カイ二乗検定/index.html">カイ二乗検定</a>の χ<sup>2</sup> を表の合計で割った値（<b>慣性</b>）を、軸ごとに分けていると言えます。仕組みは<a href="../主成分分析/index.html">主成分分析</a>に近く、集計表のための主成分分析と考えると分かりやすくなります。</p>
+  <p>なお、この例は1人が複数の答えを選んでいるので、表全体に普通のカイ二乗検定を使って p値を出すことはできません。図にして整理する目的で使います。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s5">5. コンジョイント分析：何が選ぶ決め手かを測る</h2>
+<p>「価格は大事ですか」と直接たずねると、たいていの人は「大事」と答えます。<b>コンジョイント分析</b>は、特徴を組み合わせた<b>商品の案</b>を見せて評価してもらい、どの特徴が評価をどれだけ動かしたかを計算で取り出します。特徴を<b>属性</b>、その中身（150円・200円など）を<b>水準</b>、水準ごとの点を<b>部分効用</b>と呼びます。</p>
+<p>カップアイスの案が8つあります。<b>1（買いたくない）〜10（ぜひ買いたい）</b>で、自分の点を付けてみてください。</p>
+<div class="fig">
+  <div class="steps"><span class="lab">回答の例：</span>
+    <button type="button" data-cj="0">価格を重視する人</button><button type="button" data-cj="1">味を重視する人</button><button type="button" data-cj="2">全部同じ点の人</button>
+  </div>
+  <div class="tablewrap"><table class="num cj">
+    <thead><tr><th>案</th><th>味</th><th>価格</th><th>容器</th><th>点</th></tr></thead>
+    <tbody id="t3"></tbody>
+  </table></div>
+  <svg id="f3" viewBox="0 0 460 250" role="img" aria-label="水準ごとの部分効用の棒グラフと、属性の重要度"></svg>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+<h3>考え方</h3>
+<p>8つの案では、どの水準も4回ずつ出てきて、ほかの属性と偏りなく組み合わされています。そのため、部分効用は平均の差だけで計算できます。</p>
+<div class="eq">部分効用 = その水準を含む案の平均点 − 全部の案の平均点</div>
+<div class="eq">重要度 = その属性の部分効用の幅 ÷ すべての属性の幅の合計</div>
+<ul>
+  <li>これは、属性ごとに係数の合計が0になるようにした<a href="../回帰分析の基本/index.html">重回帰分析</a>と同じ結果になります（10節のコードの形）。ふつうのダミー変数では、係数は「基準にした水準との差」になるので、部分効用とは値が違います。</li>
+  <li><b>重要度は、用意した水準の幅で変わります。</b>150円と200円ではなく150円と400円で比べれば、価格の重要度は上がるのがふつうです。「価格は重要度40%」とだけ書かず、比べた水準も書きます。</li>
+  <li>属性が増えると組み合わせが多くなりすぎるので、<a href="../直交表/index.html">直交表</a>で案を選びます。属性は3〜5個、1人が評価する案は8〜16ほどにすると答えやすくなります。</li>
+  <li>この計算は、味と価格の<b>組み合わせ特有の好み</b>（交互作用）はないと考えています。</li>
+  <li>図の下に出る「○円分の価値」は、価格と評価点の関係が直線だと考えた換算です。価格による点の差が小さいと、金額が大きくぶれます。</li>
+</ul>
+<details>
+  <summary>もう少し詳しく：評価型と選択型</summary>
+  <p>上の例は、案に点を付ける<b>評価型</b>です。いまの調査では、3〜4案から1つを選んでもらう<b>選択型（CBC。<a href="../選択型実験/index.html">選択型実験</a>のページ）</b>が広く使われます。買い物に近い答え方で、「どれも買わない」も入れられます。その場合は平均の差ではなく、条件付きロジットなどのモデルで推定します（<a href="../尤度と最尤法/index.html">尤度・最尤法</a>）。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s6">6. 価格の分析：PSM と価格弾力性</h2>
+<h3>PSM（価格感度分析）：受け入れられる価格の幅</h3>
+<p><b>PSM</b>（Price Sensitivity Meter）は、商品を説明したうえで、次の4つの価格をたずねます。</p>
+<ol>
+  <li>安すぎて、品質が不安になるのはいくらからか（<b>安すぎる</b>）</li>
+  <li>安いと感じるのはいくらからか（<b>安い</b>）</li>
+  <li>高いと感じるのはいくらからか（<b>高い</b>）</li>
+  <li>高すぎて、買わないのはいくらからか（<b>高すぎる</b>）</li>
+</ol>
+<p>価格ごとに、そう感じる人の割合を線にします。下は、学食の新しい弁当について120人にたずねた、という<b>作った仮のデータ</b>です。価格を動かしてみてください。</p>
+<div class="fig">
+  <div class="slider"><label for="pp">価格：<b id="ppv"></b></label><br><input type="range" id="pp" min="200" max="900" step="10" value="500"></div>
+  <svg id="f4" viewBox="0 0 460 300" role="img" aria-label="価格ごとに、安すぎる・安い・高い・高すぎると感じる人の割合の線"></svg>
+  <div class="legend"><span style="--c:#CC79A7">安すぎる（点線）</span><span style="--c:#009E73">安い</span><span style="--c:#E69F00">高い</span><span style="--c:#D55E00">高すぎる（点線）</span></div>
+  <div class="tablewrap"><table class="num">
+    <thead><tr><th>交わる点</th><th>2本の線</th><th>価格</th></tr></thead>
+    <tbody id="t4"></tbody>
+  </table></div>
+  <div class="explain" id="e4" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>下限から上限まで</b>が、受け入れられやすい価格の幅の目安です。</li>
+  <li><b>「理想価格」という名前でも、利益が最大になる価格ではありません。</b>「安すぎる」と「高すぎる」の割合が等しくなる点です。費用も、競合の商品も、実際に買うかも考えに入っていません。</li>
+  <li>線の作り方と点の名前は、本やソフトによって違います。元の方法では「安い」「高い」の代わりに「安くない」「高くない」の線を使って上限と下限を決めます。<b>どの2本の線の交わりかを書きます。</b></li>
+  <li>4つの答えが「安すぎる ＜ 安い ＜ 高い ＜ 高すぎる」の順になっていない回答の扱い（除いた人数）も書きます。</li>
+</ul>
+<h3 id="elas">価格弾力性：値段が1%変わると、売れる数は何%変わるか</h3>
+<p>実際の販売データがあるときは、<b>価格弾力性</b>を推定します。価格と販売数の対数をとって回帰すると、価格の係数がそのまま弾力性になります。</p>
+<div class="eq">log(販売数) = <i>a</i> + <i>b</i> × log(価格) + そのほかの要因　（<i>b</i> が弾力性）</div>
+<p><i>b</i> が −2 なら、価格が1%上がると販売数は約2%減る、と読みます。<i>b</i> が −1 より小さい（−2 など）ときは、値上げすると売上の金額も減ります。</p>
+<p>注意したいのは、<b>店は売れ行きを見ながら価格を決めている</b>ことです。売れそうな時期に値上げしていると、値上げの影響が小さく見えます（<a href="../内生性と逆因果/index.html">内生性・逆因果</a>）。特売の日、曜日、季節の影響も取り除く必要があります。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 施策の効果を確かめる</h2>
+<p>広告、値引き、陳列の変更に<b>効果があったか</b>は、「した場合」と「しなかった場合」を比べて考えます。前と後を比べるだけでは、季節や流行の影響と区別できません。</p>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>方法</th><th>どう比べるか</th><th>使える場面と注意</th></tr></thead>
+  <tbody>
+    <tr><td>A/B テスト</td><td>見せる相手を<b>無作為に</b>2つに分け、結果を比べる。割合なら<a href="../カイ二乗検定/index.html">カイ二乗検定</a>、平均なら<a href="../t検定/index.html">t検定</a></td><td>効果を一番確かめやすい。始める前に<a href="../サンプル数の考え方/index.html">必要な人数</a>を決め、有意になった時点で止めることはしない。人を分けたなら、買い物の回数ではなく人を単位に比べる</td></tr>
+    <tr><td><a href="../差の差法/index.html">差の差法</a></td><td>施策をした店としない店の、前後の変化の差を比べる</td><td>施策がなければ同じように動いたはず、という前提が要る</td></tr>
+    <tr><td><a href="../中断時系列分析/index.html">中断時系列分析</a></td><td>施策の前の推移を延ばした線と、施策の後を比べる</td><td>比べる店がないとき。同じ時期のほかの出来事と区別しにくい</td></tr>
+    <tr><td>マーケティング・<br>ミックス・<br>モデリング（MMM）</td><td>週ごとの売上を、広告費・価格・季節などで説明する回帰モデル</td><td>広告の効果が後に残ることや、増やすほど効きが弱まることも組み込む。広告費どうしが一緒に動くと分けにくい（<a href="../多重共線性/index.html">多重共線性</a>）。広告を無作為に割り当てていないので、効果と言うには強い前提が要る</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2 id="s8">8. そのほかの手法</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>手法</th><th>何をするか</th><th>気をつけること</th></tr></thead>
+  <tbody>
+    <tr><td>CS ポートフォリオ</td><td>項目（接客、価格など）ごとに、満足度の高さと、総合満足度との関係の強さを2つの軸にして並べる。「関係が強いのに満足度が低い」項目を改善の候補にする</td><td>関係の強さに相関係数を使うと、項目どうしの重なりは除けない。改善すれば総合満足度が上がるとは限らない</td></tr>
+    <tr><td>NPS</td><td>「友人にすすめたいか」を0〜10でたずね、全回答者に占める9〜10の割合から、0〜6の割合を引く</td><td>7〜8の人は引き算に出てこないが、割合の分母には入れる。答え方の傾向は国や文化で違うので、よその国の値とそのまま比べない</td></tr>
+    <tr><td><a href="../因子分析/index.html">因子分析</a></td><td>たくさんの質問への答えの裏にある、共通の意識（「価格志向」など）を取り出す</td><td>因子の数と名前は分析者が決める。主成分分析とは目的が違う</td></tr>
+    <tr><td>共分散構造分析（SEM）</td><td>「品質の評価 → 満足 → また買いたい」のような道筋を、1つのモデルで調べる（<a href="../媒介/index.html">媒介</a>）</td><td>モデルがデータに合っても、矢印の向きが正しい証明にはならない。多くの人数が要る</td></tr>
+    <tr><td>顧客生涯価値（LTV）</td><td>1人の客が将来もたらすと見込まれる利益を、今の価値に割り引いて合計する。続けて買う確率、1回の利益、割引率から計算する</td><td>続けて買う確率の置き方で大きく変わる。前提を書く</td></tr>
+    <tr><td>バスモデル</td><td>新商品の普及を予測する。新しく買う人の出やすさを、広告など外からの影響と、すでに買った人からの影響の組み合わせで表す</td><td>発売の初期のデータだけでは、予測が安定しない</td></tr>
+    <tr><td><a href="../自然言語処理の基本/index.html">テキストマイニング</a></td><td>口コミや自由回答を単語に分け、出てくる回数や一緒に使われる言葉を調べる</td><td>口コミを書く人は客の一部。単語だけでなく元の文も読んで確かめる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2 id="s9">9. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>整理の結果を、効果として書かない。</b>「優良客はアプリを使っている」から「アプリを使わせれば優良客になる」とは言えません（<a href="../交絡/index.html">交絡</a>）。</li>
+  <li><b>だれのデータかを書く。</b>会員だけ、アプリの利用者だけ、自分の大学の学生だけのデータから、すべての消費者のことは言えません。</li>
+  <li><b>「買いたい」と「買う」は違います。</b>アンケートの購入意向は、実際の購入より高く出やすいことが知られています。</li>
+  <li><b>分析者が決めた数字を書く。</b>RFM の境目、グループの数、価格の水準、最小支持度などは、決めた理由と一緒に書きます。境目を変えても結論が同じかを確かめると、説得力が上がります。</li>
+  <li><b>購入履歴は個人の情報です。</b>名前や電話番号を除いた形で受け取り、保管と公表の範囲を先に決めます。</li>
+</ul>
+<div class="ng">コンジョイント分析の結果、消費者は価格を最も重視していることが分かった。したがって、値下げすれば売上が増える。</div>
+<div class="ok">大学生○人に、味・価格（150円、200円）・容器の3属性を組み合わせた8案を評価してもらった。重要度は価格が○%で最も高かった。ただし、この値は比べた価格の幅に左右され、実際の購入を調べたものではない。</div>
+<div class="ng">知覚マップで「カフェA」と「安い」の点の距離が一番近いので、カフェA は安いと思われている。</div>
+<div class="ok">コレスポンデンス分析の第1軸と第2軸で、表の違いの○%を表せた。カフェA は原点から見て「安い」と同じ方向にあり、集計表でも「安い」の割合が全体の平均より高かった。</div>
+<p class="note">○には実際の値を入れます。</p>
+</section>
+
+<section>
+<h2 id="s10">10. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code># RFM：1行が1回の購入の表 d（id, date, amount）。date は Date 型
+library(dplyr)
+base &lt;- as.Date("2026-04-01")                     # 基準日（データの最後の日の翌日など）
+rfm &lt;- d |&gt; group_by(id) |&gt;
+  summarise(R = as.numeric(base - max(date)), F = n(), M = sum(amount)) |&gt;
+  mutate(r = ntile(-R, 3), f = ntile(F, 3), m = ntile(M, 3))   # 3が一番よい
+
+# コレスポンデンス分析：tab は行がブランド、列がイメージの集計表
+library(ca)
+res &lt;- ca(tab); summary(res); plot(res)
+
+# コンジョイント分析（評価型）：1行が1人 × 1案の評価の表 e
+opt &lt;- list(taste = contr.sum, price = contr.sum, pack = contr.sum)
+fit &lt;- lm(score ~ taste + price + pack, data = e, contrasts = opt)   # 3つとも factor 型にしておく
+coef(fit)                                          # 最後の水準の部分効用は、ほかの係数の合計 × (−1)
+
+# PSM：4つの価格の列を持つ表 p
+library(pricesensitivitymeter)
+psm_analysis(toocheap = "toocheap", cheap = "cheap",
+             expensive = "expensive", tooexpensive = "tooexpensive", data = p)
+
+# 価格弾力性
+lm(log(quantity) ~ log(price) + promotion + factor(month), data = s)</code></pre>
+<h3>Python</h3>
+<pre><code>import numpy as np, pandas as pd
+import statsmodels.formula.api as smf
+
+# RFM：1行が1回の購入の表 d（id, date, amount）。date は日付の型
+base = pd.Timestamp("2026-04-01")
+rfm = d.groupby("id").agg(last=("date", "max"), F=("date", "size"), M=("amount", "sum"))
+rfm["R"] = (base - rfm["last"]).dt.days
+rfm["r"] = pd.qcut(rfm["R"].rank(method="first"), 3, labels=[3, 2, 1])   # 最近ほど3
+rfm["f"] = pd.qcut(rfm["F"].rank(method="first"), 3, labels=[1, 2, 3])
+rfm["m"] = pd.qcut(rfm["M"].rank(method="first"), 3, labels=[1, 2, 3])
+
+# コレスポンデンス分析：tab は集計表（DataFrame）
+P = tab.to_numpy() / tab.to_numpy().sum()
+r, c = P.sum(axis=1), P.sum(axis=0)
+U, s, Vt = np.linalg.svd((P - np.outer(r, c)) / np.sqrt(np.outer(r, c)), full_matrices=False)
+rows = U / np.sqrt(r)[:, None] * s                 # 行（ブランド）の座標
+cols = Vt.T / np.sqrt(c)[:, None] * s              # 列（イメージ）の座標
+print(s**2 / (s**2).sum())                         # 軸ごとの寄与率
+
+# コンジョイント分析（評価型）
+fit = smf.ols("score ~ C(taste, Sum) + C(price, Sum) + C(pack, Sum)", data=e).fit()
+print(fit.params)
+
+# 価格弾力性
+print(smf.ols("np.log(quantity) ~ np.log(price) + promotion + C(month)", data=s_df).fit().params)</code></pre>
+<p class="note">1人が何案も評価したデータをまとめて回帰するときは、同じ人の答えが似ることを考えて<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>などを使います。同じ点の客が段階の境目にいるとき、<code>ntile</code> や <code>rank(method="first")</code> は同じ値でも別の段階に分けることがあります。R の <code>psm_analysis</code> は元の方法（「安くない」「高くない」の線）で上限と下限を出すので、6節の図の決め方とは値が違います。図と同じ決め方にするには <code>acceptable_range = "narrower"</code> を加えます。バスケット分析のコードは<a href="../バスケット分析/index.html">別のページ</a>にあります。</p>
+</section>
+
+<section>
+<h2 id="s11">11. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>12. 関連する用語と参考文献</h2>
+<p class="related">
+  <a href="../BWS/index.html">BWS（優先順位）</a>
+  <a href="../仮想評価法/index.html">仮想評価法（CV）</a>
+  <a href="../バスケット分析/index.html">バスケット分析</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../k-means法/index.html">k-means 法</a>
+  <a href="../主成分分析/index.html">主成分分析</a>
+  <a href="../直交表/index.html">直交表</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../差の差法/index.html">差の差法</a>
+</p>
+<ul class="note">
+  <li>Fader, P. S., Hardie, B. G. S., &amp; Lee, K. L. (2005). RFM and CLV: Using iso-value curves for customer base analysis. <i>Journal of Marketing Research</i>, 42(4), 415–430.</li>
+  <li>Green, P. E., &amp; Srinivasan, V. (1978). Conjoint analysis in consumer research: Issues and outlook. <i>Journal of Consumer Research</i>, 5(2), 103–123.</li>
+  <li>Greenacre, M. (2017). <i>Correspondence Analysis in Practice</i> (3rd ed.). Chapman &amp; Hall/CRC.</li>
+  <li>Van Westendorp, P. H. (1976). NSS Price Sensitivity Meter (PSM): A new approach to study consumer perception of prices. <i>Proceedings of the 29th ESOMAR Congress</i>, 139–167.</li>
+</ul>
+</section>
+
+<section>
+<h2>13. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。知りたいことから手法を選ぶ表、RFM 分析・コレスポンデンス分析・コンジョイント分析・PSM を試せる図、効果の確かめ方、そのほかの手法の一覧、R・Python の例を入れた。バスケット分析は別のページにした。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+  function press(sel, attr, v) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function yen(v) { return Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+
+  // ---- 図1：RFM ----
+  var CU = (function () {
+    var r = rng(77), a = [];
+    for (var i = 0; i < 80; i++) {
+      var f = Math.max(1, Math.min(20, Math.round(Math.exp(1.35 + 0.75 * randn(r)))));
+      var R = Math.max(1, Math.min(360, Math.round(-Math.log(1 - r()) * (f >= 6 && r() < 0.75 ? 40 : 130))));
+      a.push({ R: R, F: f, M: Math.round(f * (1800 + 900 * Math.abs(randn(r))) / 10) * 10 });
+    }
+    return a;
+  })();
+  var SG = ["よく買う・最近も買った", "たまに買う・最近買った", "よく買っていた・最近は来ない", "たまに買う・最近は来ない"], SC = ["#009E73", "#0072B2", "#D55E00", "#8c959f"];
+  function seg(c, r, f) { return c.R <= r ? (c.F >= f ? 0 : 1) : (c.F >= f ? 2 : 3); }
+  function draw1() {
+    var r = +$("rR").value, f = +$("rF").value, svg = $("f1"); clear(svg);
+    $("rRv").textContent = r + "日以内に買った"; $("rFv").textContent = "1年に" + f + "回以上";
+    var L = 40, Rr = 452, T = 8, B = 242, sx = function (v) { return L + v / 365 * (Rr - L); }, sy = function (v) { return B - v / 21 * (B - T); };
+    [0, 90, 180, 270, 360].forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }); el(svg, "text", { x: sx(v), y: B + 17, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v); });
+    [0, 5, 10, 15, 20].forEach(function (v) { el(svg, "line", { x1: L, x2: Rr, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }); el(svg, "text", { x: L - 5, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v); });
+    el(svg, "text", { x: (L + Rr) / 2, y: B + 38, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "最後に買ってからの日数（横）　縦は購入回数");
+    CU.forEach(function (c) { var k = seg(c, r, f); el(svg, "circle", { cx: sx(c.R), cy: sy(c.F), r: 2.5 + Math.sqrt(c.M) / 22, fill: SC[k], "fill-opacity": 0.55, stroke: SC[k] }); });
+    el(svg, "line", { x1: sx(r + 0.5), x2: sx(r + 0.5), y1: T, y2: B, stroke: "#1f2328", "stroke-dasharray": "5 4" });
+    el(svg, "line", { x1: L, x2: Rr, y1: sy(f - 0.5), y2: sy(f - 0.5), stroke: "#1f2328", "stroke-dasharray": "5 4" });
+    var tot = sum(CU.map(function (c) { return c.M; })), G = [0, 1, 2, 3].map(function (k) { var a = CU.filter(function (c) { return seg(c, r, f) === k; }); return { n: a.length, m: sum(a.map(function (c) { return c.M; })) }; });
+    var t = $("t1"); clear(t);
+    G.forEach(function (g, k) { var tr = row(t, [SG[k], g.n + "人", pct(g.m / tot, 0), g.n ? yen(g.m / g.n) : "—"]); tr.children[0].style.borderLeft = "8px solid " + SC[k]; });
+    $("e1").textContent = "「" + SG[0] + "」は " + G[0].n + "人（会員の " + pct(G[0].n / 80, 0) + "）で、売上の " + pct(G[0].m / tot, 0) + " を占めます。" +
+      (G[2].n ? "「" + SG[2] + "」は " + G[2].n + "人で、売上の " + pct(G[2].m / tot, 0) + " です。離れかけているかもしれない客として、理由を調べる候補になります。" : "「" + SG[2] + "」に当てはまる人はいません。");
+  }
+  ["rR", "rF"].forEach(function (id) { $(id).addEventListener("input", draw1); });
+  draw1();
+
+  // ---- 図2：コレスポンデンス分析 ----
+  var CR = ["カフェA", "カフェB", "カフェC", "カフェD", "カフェE"], CC = ["安い", "おしゃれ", "落ち着く", "健康的", "手軽", "学生向け"];
+  var CT = [[62, 12, 15, 10, 58, 49], [12, 72, 26, 14, 16, 24], [14, 20, 66, 36, 13, 12], [15, 12, 40, 63, 22, 14], [33, 30, 34, 29, 32, 27]];
+  function jacobi(A) {                                  // 対称行列の固有値と固有ベクトル
+    var n = A.length, V = A.map(function (_, i) { return A.map(function (__, j) { return i === j ? 1 : 0; }); }); A = A.map(function (r) { return r.slice(); });
+    for (var s = 0; s < 60; s++) for (var p = 0; p < n; p++) for (var q = p + 1; q < n; q++) {
+      if (Math.abs(A[p][q]) < 1e-15) continue;
+      var th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(th), si = Math.sin(th), k, x, y;
+      for (k = 0; k < n; k++) { x = A[k][p]; y = A[k][q]; A[k][p] = c * x - si * y; A[k][q] = si * x + c * y; }
+      for (k = 0; k < n; k++) { x = A[p][k]; y = A[q][k]; A[p][k] = c * x - si * y; A[q][k] = si * x + c * y; }
+      for (k = 0; k < n; k++) { x = V[k][p]; y = V[k][q]; V[k][p] = c * x - si * y; V[k][q] = si * x + c * y; }
+    }
+    return A.map(function (_, i) { return { v: A[i][i], u: V.map(function (r) { return r[i]; }) }; }).sort(function (a, b) { return b.v - a.v; });
+  }
+  function ca(T) {
+    var N = sum(T.map(sum)), r = T.map(function (x) { return sum(x) / N; }), c = T[0].map(function (_, j) { return sum(T.map(function (x) { return x[j]; })) / N; });
+    var S = T.map(function (x, i) { return x.map(function (v, j) { return (v / N - r[i] * c[j]) / Math.sqrt(r[i] * c[j]); }); });
+    var E = jacobi(S.map(function (a) { return S.map(function (b) { return sum(a.map(function (v, j) { return v * b[j]; })); }); }));
+    var tot = sum(E.map(function (e) { return Math.max(0, e.v); }));
+    return { r: r, c: c, share: E.map(function (e) { return Math.max(0, e.v) / tot; }), inertia: tot,
+      rows: r.map(function (ri, i) { return [0, 1].map(function (k) { return E[k].u[i] * Math.sqrt(E[k].v) / Math.sqrt(ri); }); }),
+      cols: c.map(function (cj, j) { return [0, 1].map(function (k) { return sum(S.map(function (x, i) { return x[j] * E[k].u[i]; })) / Math.sqrt(cj); }); }) };
+  }
+  var CA = ca(CT), caS = 0;
+  function draw2() {
+    var svg = $("f2"); clear(svg);
+    var all = CA.rows.concat(CA.cols), mx = Math.max.apply(null, all.map(function (p) { return Math.max(Math.abs(p[0]), Math.abs(p[1])); })) * 1.25;
+    var sx = function (v) { return 170 + v / mx * 145; }, sy = function (v) { return 150 - v / mx * 145; };
+    el(svg, "line", { x1: 6, x2: 334, y1: 150, y2: 150, stroke: "#c5ccd3" }); el(svg, "line", { x1: 170, x2: 170, y1: 5, y2: 295, stroke: "#c5ccd3" });
+    el(svg, "text", { x: 334, y: 314, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, "横：第1軸 " + pct(CA.share[0], 0) + "　縦：第2軸 " + pct(CA.share[1], 0));
+    var p0 = CA.rows[caS]; el(svg, "line", { x1: 170, y1: 150, x2: sx(p0[0]), y2: sy(p0[1]), stroke: "#0072B2", "stroke-width": 2 });
+    var used = CA.rows.concat(CA.cols).map(function (p) { return [sx(p[0]) - 7, sy(p[1]) - 7, 14, 14]; });      // 点の場所もよける
+    var lab = function (p, t, col, b) {                  // 右・左・下・上の順に、重ならない場所へ文字を置く
+      var x = sx(p[0]), y = sy(p[1]), w = t.length * 14, h = 15, C = [];
+      [0, 8, 16, 24].forEach(function (d) { C.push([x + 9, y - 8 + d], [x - 9 - w, y - 8 + d], [x + 9, y - 8 - d], [x - 9 - w, y - 8 - d], [x - w / 2, y + 8 + d], [x - w / 2, y - 23 - d]); });
+      var ok = C.filter(function (q) { return q[0] > 0 && q[0] + w < 340 && !used.some(function (u) { return q[0] < u[0] + u[2] && u[0] < q[0] + w && q[1] < u[1] + u[3] && u[1] < q[1] + h; }); })[0] || C[0];
+      used.push([ok[0], ok[1], w, h]);
+      el(svg, "text", { x: ok[0], y: ok[1] + 13, "font-size": 14, fill: col, "font-weight": b ? 700 : 400 }, t);
+    };
+    CA.cols.forEach(function (p, j) { el(svg, "path", { d: "M" + sx(p[0]) + " " + (sy(p[1]) - 6) + "l6 6l-6 6l-6 -6z", fill: "#fff", stroke: "#B35900", "stroke-width": 2 }); lab(p, CC[j], "#B35900"); });
+    CA.rows.forEach(function (p, i) { el(svg, "circle", { cx: sx(p[0]), cy: sy(p[1]), r: i === caS ? 7 : 5, fill: "#0072B2" }); lab(p, CR[i], "#0072B2", i === caS); });
+    var g = $("f2b"); clear(g);
+    var tot = sum(CT[caS]), pr = CT[caS].map(function (v) { return v / tot; }), bx = function (v) { return 74 + v / 0.5 * 215; };
+    CC.forEach(function (n, j) {
+      var y = 18 + j * 48;
+      el(g, "text", { x: 68, y: y + 18, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, n);
+      el(g, "rect", { x: 74, y: y + 2, width: bx(pr[j]) - 74, height: 24, fill: "#0072B2", "fill-opacity": pr[j] > CA.c[j] ? 0.85 : 0.35 });
+      el(g, "line", { x1: bx(CA.c[j]), x2: bx(CA.c[j]), y1: y - 4, y2: y + 32, stroke: "#1f2328", "stroke-width": 2 });
+      el(g, "text", { x: Math.max(bx(pr[j]), bx(CA.c[j])) + 5, y: y + 19, "font-size": 13, fill: "#1f2328" }, pct(pr[j], 0));
+    });
+    var hi = pr.map(function (v, j) { return [v / CA.c[j], j]; }).sort(function (a, b) { return b[0] - a[0]; }).filter(function (q) { return q[0] > 1.2; });
+    $("e2").textContent = CR[caS] + "が受けた回答 " + tot + "件のうち、" + (hi.length ? "全体の平均よりはっきり多い（1.2倍を超える）のは" + hi.map(function (q) { return "「" + CC[q[1]] + "」（平均の " + q[0].toFixed(1) + "倍）"; }).join("、") + "です。地図でも、原点から見てこれらのイメージに近い方向にあります。" : "平均を大きく超えるイメージはありません。地図でも原点の近くにあります。特徴が弱いのであって、選ばれていないわけではありません。") +
+      "2つの軸で、表の違いの " + pct(CA.share[0] + CA.share[1], 0) + " を表せています。";
+    press("[data-ca]", "data-ca", caS);
+  }
+  CR.forEach(function (n, i) { var b = document.createElement("button"); b.type = "button"; b.textContent = n; b.setAttribute("data-ca", i); b.addEventListener("click", function () { caS = i; draw2(); }); $("caB").appendChild(b); });
+  draw2();
+
+  // ---- 図3：コンジョイント分析 ----
+  var AT = ["味", "価格", "容器"], LV = [["抹茶", "バニラ"], ["150円", "200円"], ["紙", "プラスチック"]];
+  var CARD = [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 1, 1]];
+  var CP = [[8, 8, 4, 3, 9, 8, 5, 4], [9, 8, 8, 7, 4, 3, 3, 2], [5, 5, 5, 5, 5, 5, 5, 5]];
+  function conj(y) {
+    var m = sum(y) / 8, U = AT.map(function (_, a) { return [0, 1].map(function (l) { return sum(y.filter(function (_, i) { return CARD[i][a] === l; })) / 4 - m; }); });
+    var rg = U.map(function (u) { return Math.abs(u[0] - u[1]); }), s = sum(rg);
+    return { m: m, U: U, rg: rg, imp: rg.map(function (v) { return s > 1e-12 ? v / s : null; }) };
+  }
+  CARD.forEach(function (c, i) {
+    var tr = row($("t3"), ["案" + (i + 1)].concat(c.map(function (l, a) { return LV[a][l]; })).concat([""])), s = document.createElement("select");
+    s.id = "cj" + i; s.setAttribute("aria-label", "案" + (i + 1) + "の点");
+    for (var k = 1; k <= 10; k++) { var o = document.createElement("option"); o.value = k; o.textContent = k; s.appendChild(o); }
+    s.addEventListener("change", draw3); tr.children[4].appendChild(s);
+  });
+  function setC(k) { CP[k].forEach(function (v, i) { $("cj" + i).value = String(v); }); draw3(); }
+  function draw3() {
+    var y = CARD.map(function (_, i) { return +$("cj" + i).value; }), r = conj(y), svg = $("f3"); clear(svg);
+    CP.forEach(function (p, k) { if (p.join() === y.join()) press("[data-cj]", "data-cj", k); });
+    if (!CP.some(function (p) { return p.join() === y.join(); })) press("[data-cj]", "data-cj", -1);
+    var mx = Math.max(1, Math.max.apply(null, r.rg) / 2), X = 220, sc = 70 / mx, col = ["#009E73", "#0072B2", "#E69F00"];
+    el(svg, "text", { x: X, y: 16, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "部分効用（点）"); el(svg, "text", { x: 415, y: 16, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "重要度");
+    AT.forEach(function (n, a) {
+      var y0 = 28 + a * 74;
+      [0, 1].forEach(function (l) {
+        var u = r.U[a][l], yy = y0 + l * 30, w = Math.abs(u) * sc;
+        el(svg, "text", { x: 4, y: yy + 18, "font-size": 14, fill: "#1f2328" }, LV[a][l]);
+        el(svg, "rect", { x: u >= 0 ? X : X - w, y: yy + 3, width: w, height: 20, fill: col[a], "fill-opacity": 0.8 });
+        el(svg, "text", { x: u >= 0 ? X + w + 5 : X - w - 5, y: yy + 18, "text-anchor": u >= 0 ? "start" : "end", "font-size": 13, fill: "#1f2328" }, (u > 0 ? "+" : u < 0 ? "−" : "") + Math.abs(u).toFixed(2));
+      });
+      el(svg, "text", { x: 415, y: y0 + 24, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, n);
+      el(svg, "text", { x: 415, y: y0 + 46, "text-anchor": "middle", "font-size": 18, "font-weight": 700, fill: "#1f2328" }, r.imp[a] === null ? "—" : pct(r.imp[a], 0));
+      if (a < 2) el(svg, "line", { x1: 4, x2: 456, y1: y0 + 66, y2: y0 + 66, stroke: "#eef1f4" });
+    });
+    el(svg, "line", { x1: X, x2: X, y1: 24, y2: 244, stroke: "#57606a" });
+    if (r.imp[0] === null) { $("e3").textContent = y.some(function (v) { return v !== y[0]; }) ? "点は案によって違いますが、どの属性でも水準の平均が同じです。この計算（組み合わせ特有の好みを考えない方法）では、何を重視しているかを取り出せません。" : "どの属性でも水準の平均が同じなので、何を重視しているかは分かりません。全部同じ点を付けた回答は、分析の前に見つけて扱いを決めます。"; return; }
+    var top = Math.max.apply(null, r.rg), tops = AT.filter(function (_, a) { return r.rg[a] > top - 1e-9; });
+    var best = LV.map(function (v, a) { return Math.abs(r.U[a][0] - r.U[a][1]) < 1e-9 ? null : r.U[a][0] > r.U[a][1] ? v[0] : v[1]; }).filter(Boolean);
+    var m = "この回答で重要度が一番高いのは「" + tops.join("」と「") + "」です。点の高い水準の組み合わせは「" + best.join("・") + "」です。", dp = r.U[1][0] - r.U[1][1], dt = r.U[0][0] - r.U[0][1];
+    if (dp > 1e-9 && Math.abs(dt) > 1e-9) { var w = Math.abs(dt) / dp * 50; m += "50円の差が " + dp.toFixed(2) + "点、味の差が " + Math.abs(dt).toFixed(2) + "点なので、" + (dt > 0 ? LV[0][0] : LV[0][1]) + "であることは約" + Math.round(w) + "円分の価値にあたります。" + (w > 50 ? "ただし、比べた価格の幅（50円）を超えるので、当てにしすぎないでください。" : ""); }
+    else if (Math.abs(dp) <= 1e-9) m += "価格による点の差がないので、味の差を金額に直すことはできません。";
+    else if (dp < -1e-9) m += "高い方の案に良い点が付いているので、味の差を金額に直すことはできません。";
+    $("e3").textContent = m;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-cj]"), function (b) { b.addEventListener("click", function () { setC(+b.getAttribute("data-cj")); }); });
+  setC(0);
+
+  // ---- 図4：PSM ----
+  var PS = (function () {
+    var r = rng(314), a = [], q = function (v) { return Math.round(v / 10) * 10; };
+    for (var i = 0; i < 120; i++) { var m = 500 + 70 * randn(r), c = q(m - 30 - 50 * r()), e = q(m + 30 + 70 * r()); a.push([q(c - 40 - 110 * r()), c, e, q(e + 40 + 140 * r())]); }
+    return a;
+  })();
+  var PN = ["安すぎる", "安い", "高い", "高すぎる"], PC = ["#CC79A7", "#009E73", "#E69F00", "#D55E00"];
+  function share(k, p) { return PS.filter(function (x) { return k < 2 ? x[k] >= p : x[k] <= p; }).length / PS.length; }   // 安い側は「その価格以上を答えた人」、高い側は「その価格以下を答えた人」
+  function cross(a, b) {                                // 10円きざみの線が交わる価格（間は直線で結ぶ）
+    for (var p = 100; p < 1200; p += 10) { var d0 = share(a, p) - share(b, p), d1 = share(a, p + 10) - share(b, p + 10); if (d0 > 0 && d1 <= 0) return p + 10 * d0 / (d0 - d1); }
+    return null;
+  }
+  var XS = [["下限", 0, 2], ["理想価格", 0, 3], ["妥協価格", 1, 2], ["上限", 1, 3]].map(function (q) { return { n: q[0], a: q[1], b: q[2], p: cross(q[1], q[2]) }; });
+  XS.forEach(function (x) { row($("t4"), [x.n, "「" + PN[x.a] + "」と「" + PN[x.b] + "」", "約" + yen(x.p)]); });
+  function draw4() {
+    var p = +$("pp").value, svg = $("f4"); clear(svg); $("ppv").textContent = p + "円";
+    var L = 44, R = 450, T = 24, B = 250, sx = function (v) { return L + (v - 200) / 700 * (R - L); }, sy = function (v) { return B - v * (B - T); };
+    el(svg, "rect", { x: sx(XS[0].p), y: T, width: sx(XS[3].p) - sx(XS[0].p), height: B - T, fill: "#0072B2", "fill-opacity": 0.08 });
+    el(svg, "text", { x: (sx(XS[0].p) + sx(XS[3].p)) / 2, y: 16, "text-anchor": "middle", "font-size": 13, fill: "#0072B2" }, "下限〜上限");
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }); el(svg, "text", { x: L - 4, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, pct(v, 0)); });
+    [200, 300, 400, 500, 600, 700, 800, 900].forEach(function (v) { el(svg, "text", { x: sx(v), y: B + 18, "text-anchor": v === 900 ? "end" : "middle", "font-size": 13, fill: "#57606a" }, v); });
+    el(svg, "text", { x: (L + R) / 2, y: B + 40, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "価格（円）　縦は、そう感じる人の割合");
+    PN.forEach(function (_, k) { var d = ""; for (var v = 200; v <= 900; v += 10) d += (d ? "L" : "M") + sx(v).toFixed(1) + " " + sy(share(k, v)).toFixed(1); el(svg, "path", { d: d, fill: "none", stroke: PC[k], "stroke-width": 2.5, "stroke-dasharray": k % 3 ? "none" : "6 4" }); });
+    XS.forEach(function (x) { var f = (x.p - Math.floor(x.p / 10) * 10) / 10, p0 = Math.floor(x.p / 10) * 10; el(svg, "circle", { cx: sx(x.p), cy: sy(share(x.a, p0) * (1 - f) + share(x.a, p0 + 10) * f), r: 4.5, fill: "#1f2328" }); });
+    el(svg, "line", { x1: sx(p), x2: sx(p), y1: T, y2: B, stroke: "#1f2328", "stroke-width": 1.5 });
+    var s = [0, 1, 2, 3].map(function (k) { return share(k, p); });
+    $("e4").textContent = p + "円のとき、安すぎると感じる人は " + pct(s[0], 0) + "、安いと感じる人は " + pct(s[1], 0) + "、高いと感じる人は " + pct(s[2], 0) + "、高すぎて買わないと答えた人は " + pct(s[3], 0) + " です。" + (p < XS[0].p ? "下限より安く、「安すぎる」と感じる人が「高い」と感じる人より多くなります。" : p > XS[3].p ? "上限より高く、「高すぎる」と感じる人が「安い」と感じる人より多くなります。" : "受け入れられやすい幅の中にあります。");
+  }
+  $("pp").addEventListener("input", draw4); draw4();
+  window.__m = { CU: CU, seg: seg, CA: CA, CT: CT, conj: conj, CP: CP, PS: PS, XS: XS, share: share };
+})();
+</script>
+</body>
+</html>

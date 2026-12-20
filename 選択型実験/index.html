@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>選択型実験と条件付きロジット：案を選んでもらい、特徴ごとの価値を測る</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、選択型実験（離散選択実験、選択型コンジョイント）と条件付きロジットを説明する解説ページです。電気のプランを選ぶ8問に自分で答え、300人の仮のデータから特徴ごとの支払意思額と信頼区間を読み、新しい案が選ばれる割合を予測できます。調査の作り方、IIA などの注意点、仮想評価法や BWS との違い、論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 測定・尺度</nav>
+<h1>選択型実験と条件付きロジット：案を選んでもらい、特徴ごとの価値を測る</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。離散選択実験（DCE）、選択型コンジョイントとも呼ばれます</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>選択型実験</b>は、特徴の違ういくつかの案を並べて「どれを選びますか」とたずねることを、組み合わせを変えながらくり返す方法です。選ばれ方から、<b>仮の質問の中で、どの特徴がどれだけ選ばれ方に関わったか</b>を推定します。</p>
+  <p>案の特徴に<b>価格や負担額</b>を入れておくと、「この特徴には月○円の価値がある」という<b>特徴ごとの支払意思額</b>を計算できます。</p>
+  <p>推定に使うのが<b>条件付きロジット</b>というモデルです。<a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>を、「いくつかの案から1つを選ぶ」場面に広げたものです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：自分で選んでみる</h2>
+<p>家庭の電気の契約を選ぶ、という<b>作った仮の質問</b>です。8問あります。「今のまま」も選べます。実際に払うつもりで選んでください。</p>
+<div class="fig">
+  <div class="steps" id="qn"></div>
+  <div class="tablewrap"><table class="cx">
+    <thead><tr><th id="qh"></th><th>プランA</th><th>プランB</th><th>今のまま</th></tr></thead>
+    <tbody id="qt"></tbody>
+  </table></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>1つの質問（<b>選択セット</b>）では、「再エネは多いが高い」と「安いが再エネは少ない」のように、<b>何かを取れば何かをあきらめる</b>ことになります。この迷い方の中に、特徴どうしの重さの比べ方が表れます。</p>
+</section>
+
+<section>
+<h2>3. 考え方：条件付きロジット</h2>
+<p>人は、案ごとの<b>効用</b>（満足の大きさ）を比べて、一番大きい案を選ぶと考えます。効用を、特徴の値と係数で表します。</p>
+<div class="eq"><i>V</i> = <i>β</i><sub>1</sub> × 再エネの割合 + <i>β</i><sub>2</sub> × 県内 + <i>β</i><sub>3</sub> × 蓄電池 + <i>β</i><sub>4</sub> × 追加の月額 + <i>β</i><sub>5</sub> × 今のまま</div>
+<p class="note">この資料の計算では、再エネの割合は「10ポイント」、追加の月額は「100円」を1単位にしています。県内・蓄電池・今のままは、当てはまれば1、そうでなければ0です。</p>
+<p>効用には、調べていない理由によるぶれも加わるので、同じ案でも選ぶ人と選ばない人がいます。このぶれが案ごとに独立で、同じ形の分布（第Ⅰ種極値分布）に従うと仮定すると、案 A が選ばれる確率は次の式になります。</p>
+<div class="eq">P(A) = exp(<i>V</i><sub>A</sub>) ÷ { exp(<i>V</i><sub>A</sub>) + exp(<i>V</i><sub>B</sub>) + exp(<i>V</i><sub>今のまま</sub>) }</div>
+<ul>
+  <li><b>係数がプラス</b>なら、その特徴があると選ばれやすくなります。追加の月額の係数は、マイナスになるはずです。</li>
+  <li><b>「今のまま」には専用の定数を付けます。</b>「変えたくない」という気持ちなど、調べた特徴だけでは説明できない、「今のまま」の選ばれやすさをまとめて表すためです。</li>
+  <li><b>年齢や収入は、そのままでは入れられません。</b>同じ人の中では、どの案でも同じ値になり、比べても差が出ないからです。「再エネの割合 × 年齢」のように、案の特徴との<a href="../交差項/index.html">交差項</a>にして入れます。</li>
+</ul>
+<h3>特徴ごとの支払意思額（限界支払意思額）</h3>
+<div class="eq">支払意思額 = − ( 特徴の係数 ÷ 追加の月額の係数 )</div>
+<p>「その特徴が加わって増える満足」が、「何円の値上げで打ち消されるか」を計算しています。月額を100円単位で入れたときは、答えも100円単位なので、100を掛けて円に直します。</p>
+</section>
+
+<section>
+<h2>4. 図で見る：300人の結果から、支払意思額を出す</h2>
+<p>2節と同じ8問に300人が答えた、という<b>作った仮のデータ</b>です（300人 × 8問 = 2,400回の選択）。仮のデータは、人によって好みが少し違うように作っています。下の結果は全員に共通の係数を1組だけ推定したもので、1人ひとりの支払意思額の平均とぴったり同じとは限りません。</p>
+<div class="fig">
+  <div class="tablewrap"><table class="num tight w7">
+    <thead><tr><th>特徴</th><th>係数</th><th>標準誤差</th><th>p値</th><th>支払意思額（月）</th><th>95%信頼区間</th></tr></thead>
+    <tbody id="t2"></tbody>
+  </table></div>
+  <svg id="f2" viewBox="0 0 460 170" role="img" aria-label="特徴ごとの支払意思額と95%信頼区間"></svg>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<p class="note">標準誤差は、同じ人が8問答えていることを考えた<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>です。支払意思額の信頼区間は、デルタ法という近似で出しています。</p>
+<h3>案を作って、選ばれる割合を予測する</h3>
+<p>推定した係数を使うと、調査で見せていない組み合わせでも、選ばれる割合を予測できます（仮の質問での割合で、実際の契約の割合ではありません）。プランAの中身を変えてみてください。プランBは「再エネ40%・県外・蓄電池なし・月200円」に固定しています。</p>
+<div class="fig">
+  <div class="slider"><label for="s0">再エネの割合：<b id="s0v"></b></label><br><input type="range" id="s0" min="20" max="80" step="10" value="60"></div>
+  <div class="slider"><label for="s3">追加の月額：<b id="s3v"></b></label><br><input type="range" id="s3" min="0" max="1500" step="100" value="800"></div>
+  <div class="steps" style="margin-top:8px"><label><input type="checkbox" id="s1" checked> 県内で発電</label><label><input type="checkbox" id="s2" checked> 地域に蓄電池</label></div>
+  <svg id="f3" viewBox="0 0 460 150" role="img" aria-label="プランA、プランB、今のままが選ばれる予測割合"></svg>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+</section>
+
+<section>
+<h2>5. 調査の作り方</h2>
+<ol>
+  <li><b>特徴（属性）を3〜6個に絞る。</b>先行研究や、少人数への聞き取りから、選ぶときに本当に気にするものを選びます。似た意味の特徴は重ねません。</li>
+  <li><b>特徴の中身（水準）を決める。</b>「再エネ40%・60%・80%」のように、現実にありうる範囲にします。負担額は、低い額から「それは高い」と感じる人が出る額まで広げます。</li>
+  <li><b>組み合わせを選ぶ。</b>全部の組み合わせは多すぎるので、<a href="../直交表/index.html">直交表</a>や、推定の精度がよくなるように選ぶ方法（<b>効率的計画</b>、D 効率など）で絞ります。片方がすべての面で優れている質問は、答えが片方に集中し、特徴どうしの比べ方についての情報が少ないので避けます。</li>
+  <li><b>「今のまま」か「どちらも選ばない」を入れる。</b>この2つは意味が違うので、実際の場面に合う方を選びます。入れないと、どちらも要らない人も無理に選ぶことになり、支払意思額の意味があいまいになります。</li>
+  <li><b>1人の質問は6〜12問ほどにする。</b>多いときは質問を組に分け、人によって別の組を見せます。順番も人によって変えます。</li>
+  <li><b>説明と念押しを入れる。</b>特徴の意味を図や短い文で説明し、「実際に払うつもりで」「ほかに使えるお金が減ることを考えて」と書きます（<a href="../仮想評価法/index.html">仮想評価法</a>の5節と同じです）。</li>
+</ol>
+</section>
+
+<section>
+<h2>6. 似た手法との違い</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>手法</th><th>たずね方</th><th>分かること</th></tr></thead>
+  <tbody>
+    <tr><td><b>選択型実験</b></td><td>特徴の違う案から1つを選ぶ</td><td>特徴ごとの重さと支払意思額。新しい案が選ばれる割合</td></tr>
+    <tr><td><a href="../マーケティング分析の手法/index.html#s5">評価型コンジョイント</a></td><td>1つずつ見せた案に点を付ける</td><td>特徴ごとの重さ。買い物の場面とは答え方が違う</td></tr>
+    <tr><td><a href="../仮想評価法/index.html">仮想評価法（CV）</a></td><td>決まった1つの計画に、○円の負担で賛成するか</td><td>計画全体への支払意思額</td></tr>
+    <tr><td><a href="../BWS/index.html">BWS（項目型）</a></td><td>項目から「最も重要」と「最も重要でない」を選ぶ</td><td>項目の優先順位。金額は出ない</td></tr>
+    <tr><td><a href="../順序ロジットと多項ロジット/index.html">多項ロジット</a></td><td>（分析の方法）</td><td>この資料では、選んだ<b>人</b>の特徴で説明するものを多項ロジット、<b>案</b>の特徴で説明するものを条件付きロジットと呼び分ける。式の土台は同じで、両方をまとめて多項ロジットと呼ぶ本もある</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>7. 注意点</h2>
+<ul>
+  <li><b>支払意思額は「ほかの特徴が同じなら」の値です。</b>調べた水準の範囲の外（再エネ100%など）に延ばして使うときは、根拠が要ります。</li>
+  <li><b>係数の大きさを、別の調査や別のグループの係数とそのまま比べない。</b>ロジットの係数には、選び方のぶれの大きさも混ざっているからです。支払意思額なら、割り算でその影響が消えるので、特徴の定義や払い方がそろっていれば比べられます。</li>
+  <li><b>似た案を足すと、予測がおかしくなることがあります。</b>条件付きロジットは、ある2つの案の選ばれやすさの比が、ほかにどんな案があっても変わらないと考えます（<b>IIA</b>、無関係な選択肢からの独立）。プランAとほとんど同じプランを足すと、本当はAと客を分け合うはずなのに、モデルはどの案からも同じ割合で客を奪うと予測します。</li>
+  <li><b>人による好みの違いは、このモデルには入っていません。</b>違いを見たいときは、人の特徴との交差項を入れるか、<b>混合ロジット</b>（係数が人によって違うと考える）、<b>潜在クラスモデル</b>（好みの似たグループに分ける）を使います。卒業論文では条件付きロジットを基本にし、余裕があれば広げます。</li>
+  <li><b>見ていない特徴がある人もいます。</b>負担額だけで選ぶ人、いつも「今のまま」を選ぶ人の人数を数え、理由をたずねておきます。「質問の前提が信用できない」「払い方に反対」という理由なら、仮想評価法の抵抗回答と同じ問題になります。「この内容なら要らない」という理由は、正当な答えとして残します。</li>
+  <li><b>仮の質問なので、支払意思額は高めに出やすい</b>ことも、仮想評価法と同じです。</li>
+</ul>
+<div class="ng">再エネの係数は○、蓄電池の係数は○だったので、蓄電池の方が重要である。（再エネは10ポイントあたり、蓄電池は「あり・なし」で、単位が違う）</div>
+<div class="ok">300人に、2つのプランと「今のまま」から1つを選ぶ質問を8問ずつ行い、条件付きロジットで推定した。<span id="ok2"></span>いずれも仮想の質問に基づく値である。</div>
+<p class="note">よい書き方の例の数値は、4節の仮のデータから計算しています。</p>
+<h3>論文に書くこと</h3>
+<p>特徴と水準の一覧表、選んだ理由、組み合わせの作り方、1人あたりの質問数、「今のまま」の有無、選択セットの例（図か表）、回答者の数と選択の数、モデル、標準誤差の種類、支払意思額の信頼区間の出し方。</p>
+</section>
+
+<section>
+<h2>8. 分析ソフトでの書き方</h2>
+<p>データは、<b>1行が「1人の、1問の、1つの案」</b>の縦長の表 <code>d</code> にします。300人 × 8問 × 3案なら7,200行です。</p>
+<div class="tablewrap">
+<table class="num tight">
+  <thead><tr><th>id（人）</th><th>set（人と問い）</th><th>chosen</th><th>re（10ポイント）</th><th>local</th><th>battery</th><th>price（100円）</th><th>sq（今のまま）</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>1-1</td><td>1</td><td>4</td><td>1</td><td>0</td><td>5</td><td>0</td></tr>
+    <tr><td>1</td><td>1-1</td><td>0</td><td>2</td><td>0</td><td>1</td><td>2</td><td>0</td></tr>
+    <tr><td>1</td><td>1-1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">行の値は形を示すための例です。<code>re</code> は「今の20%から何ポイント多いか ÷ 10」です。</p>
+<h3>R</h3>
+<pre><code>library(survival)
+fit &lt;- clogit(chosen ~ re + local + battery + price + sq + strata(set) + cluster(id),
+              data = d, method = "efron")
+summary(fit)
+
+b &lt;- coef(fit); V &lt;- vcov(fit)                 # cluster(id) を入れたので頑健な分散
+wtp &lt;- -100 * b["re"] / b["price"]             # 再エネ10ポイントあたりの支払意思額（円）
+g &lt;- 100 * c(-1 / b["price"], b["re"] / b["price"]^2)          # デルタ法
+se &lt;- sqrt(drop(t(g) %*% V[c("re", "price"), c("re", "price")] %*% g))
+c(wtp, wtp - 1.96 * se, wtp + 1.96 * se)</code></pre>
+<h3>Python</h3>
+<pre><code>import numpy as np
+from statsmodels.discrete.conditional_models import ConditionalLogit
+
+xs = ["re", "local", "battery", "price", "sq"]
+fit = ConditionalLogit(d["chosen"], d[xs], groups=d["set"]).fit()
+print(fit.summary())
+
+b = fit.params
+for k in ["re", "local", "battery"]:
+    print(k, -100 * b[k] / b["price"])         # 支払意思額（円）</code></pre>
+<p class="note">Python の例の標準誤差は、同じ人が何問も答えたことを考えていません。人を単位に取り直す<a href="../ブートストラップ/index.html">ブートストラップ</a>で、支払意思額の信頼区間を出せます（同じ人が2回以上選ばれたときは、別の人として新しい <code>id</code> と <code>set</code> を付けます）。混合ロジットには、R の <code>mlogit</code>、<code>gmnl</code>、<code>apollo</code>、Python の <code>xlogit</code> などのパッケージがあります。組み合わせを作るには、R の <code>support.CEs</code> や <code>idefix</code> が使えます。</p>
+</section>
+
+<section>
+<h2>9. よくある質問</h2>
+<details>
+  <summary>CV と選択型実験のどちらを使えばよいですか？</summary>
+  <p>決まった1つの計画を「するか、しないか」で評価するなら、質問が簡単な仮想評価法が向いています。「中身をどうするか」を比べたい、特徴ごとの価値を知りたいなら、選択型実験です。選択型実験は1人からたくさんの情報が得られますが、質問の設計と分析の手間は大きくなります。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連する用語と参考文献</h2>
+<p class="related">
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../仮想評価法/index.html">仮想評価法（CV）</a>
+  <a href="../BWS/index.html">BWS</a>
+  <a href="../順序ロジットと多項ロジット/index.html">順序ロジットと多項ロジット</a>
+  <a href="../直交表/index.html">直交表</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+</p>
+<ul class="note">
+  <li>McFadden, D. (1974). Conditional logit analysis of qualitative choice behavior. In P. Zarembka (Ed.), <i>Frontiers in Econometrics</i> (pp. 105–142). Academic Press.</li>
+  <li>Train, K. E. (2009). <i>Discrete Choice Methods with Simulation</i> (2nd ed.). Cambridge University Press.</li>
+  <li>Johnston, R. J., et al. (2017). Contemporary guidance for stated preference studies. <i>Journal of the Association of Environmental and Resource Economists</i>, 4(2), 319–405.</li>
+</ul>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。8問に答える図、300人の仮のデータで特徴ごとの支払意思額を出す表と図、選ばれる割合を予測する図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  // ---- 質問：案は [再エネ（今より何ポイント多いか÷10）, 県内, 蓄電池, 追加の月額（100円）, 今のまま] ----
+  var SQ = [0, 0, 0, 0, 1];
+  var SETS = (function () {
+    var r = rng(40), RE = [2, 4, 6], PR = [2, 5, 10, 15], out = [], pick = function (a) { return a[Math.floor(r() * a.length)]; };
+    while (out.length < 8) {
+      var P = [0, 1].map(function () { return [pick(RE), pick([0, 1]), pick([0, 1]), pick(PR), 0]; }), a = P[0], b = P[1];
+      var ge = function (x, y) { return x[0] >= y[0] && x[1] >= y[1] && x[2] >= y[2] && x[3] <= y[3]; };
+      if (ge(a, b) || ge(b, a)) continue;                // どちらかがすべての面で優れている組は使わない
+      out.push([a, b, SQ]);
+    }
+    return out;
+  })();
+  var N = 300, TB = [0.13, 0.35, 0.6, -0.14, 0.1];
+  var CH = (function () {
+    var r = rng(808), A = [];
+    for (var p = 0; p < N; p++) {
+      var u = [0.06 * randn(r), 0.3 * randn(r), 0.3 * randn(r), 0.03 * randn(r), 0.7 * randn(r)], b = TB.map(function (t, k) { return t + u[k]; });
+      A.push(SETS.map(function (S) { var e = S.map(function (x) { return Math.exp(dot(x, b)); }), v = r() * sum(e), k = 0; while (k < 2 && (v -= e[k]) > 0) k++; return k; }));
+    }
+    return A;
+  })();
+  var LAB = ["プランA", "プランB", "今のまま"], ANS = SETS.map(function () { return null; }), cur = 0;
+  function cell(x, k) { return k === 0 ? (20 + x[0] * 10) + "%" : k === 1 ? (x[1] ? "県内" : "県外") : k === 2 ? (x[2] ? "あり" : "なし") : "月" + yen(x[3] * 100); }
+  function draw1() {
+    var n = $("qn"); clear(n);
+    SETS.forEach(function (_, i) { var b = document.createElement("button"); b.type = "button"; b.className = "k"; b.textContent = (ANS[i] !== null ? "✓" : "") + (i + 1); b.setAttribute("aria-label", "問" + (i + 1)); b.setAttribute("aria-pressed", String(i === cur)); b.addEventListener("click", function () { cur = i; draw1(); }); n.appendChild(b); });
+    $("qh").textContent = "問" + (cur + 1);
+    var t = $("qt"); clear(t);
+    ["再エネの割合", "発電の場所", "地域の蓄電池（停電への備え）", "追加の月額"].forEach(function (l, k) { row(t, [l].concat(SETS[cur].map(function (x) { return cell(x, k); }))); });
+    var tr = row(t, ["選ぶ", "", "", ""]);
+    [0, 1, 2].forEach(function (k) { var b = document.createElement("button"); b.type = "button"; b.className = "pick1"; b.textContent = ANS[cur] === k ? "✓" : "選ぶ"; b.setAttribute("aria-label", LAB[k] + "を選ぶ"); b.setAttribute("aria-pressed", String(ANS[cur] === k)); b.addEventListener("click", function () { ANS[cur] = k; draw1(); }); tr.children[k + 1].appendChild(b); });
+    var dn = ANS.filter(function (a) { return a !== null; }).length, m = "";
+    if (ANS[cur] === null) m = "選ぶと、仮の300人の選び方が出ます。";
+    else { var c = [0, 1, 2].map(function (k) { return CH.filter(function (a) { return a[cur] === k; }).length / N; }); m = "あなたは「" + LAB[ANS[cur]] + "」を選びました。仮の300人では、プランA " + pct(c[0], 0) + "、プランB " + pct(c[1], 0) + "、今のまま " + pct(c[2], 0) + " です。"; }
+    if (dn === 8) {
+      var ch = ANS.filter(function (a, i) { return a < 2 && SETS[i][a][3] <= SETS[i][1 - a][3] || a === 2; }).length, re = ANS.filter(function (a, i) { return a < 2 && SETS[i][a][0] >= SETS[i][1 - a][0]; }).length, sq = ANS.filter(function (a) { return a === 2; }).length;
+      m += "8問すべてに答えました。「今のまま」は " + sq + "回、プランを選んだ " + (8 - sq) + "回のうち、再エネの割合が高い方（同じ場合も含む）は " + re + "回でした。1人の8問だけでは係数は安定しないので、ふつうは大勢の回答をまとめて推定します。";
+    } else m += "（" + dn + "問に回答済み）";
+    $("e1").textContent = m;
+  }
+  draw1();
+
+  // ---- 条件付きロジット（最尤法、ニュートン法）と、人を単位にした頑健な分散 ----
+  function clogit() {
+    var K = 5, b = [0, 0, 0, 0, 0], V, cnt = SETS.map(function (_, q) { return [0, 1, 2].map(function (k) { return CH.filter(function (a) { return a[q] === k; }).length; }); }), ll;
+    function prob(S) { var e = S.map(function (x) { return Math.exp(dot(x, b)); }), s = sum(e); return e.map(function (v) { return v / s; }); }
+    for (var it = 0; it < 50; it++) {
+      var g = [0, 0, 0, 0, 0], H = g.map(function () { return [0, 0, 0, 0, 0]; }); ll = 0;
+      SETS.forEach(function (S, q) {
+        var p = prob(S), m = g.map(function (_, i) { return sum(S.map(function (x, k) { return p[k] * x[i]; })); });
+        S.forEach(function (x, k) { ll += cnt[q][k] * Math.log(p[k]); for (var i = 0; i < K; i++) { g[i] += cnt[q][k] * (x[i] - m[i]); for (var j = 0; j < K; j++) H[i][j] += N * p[k] * (x[i] - m[i]) * (x[j] - m[j]); } });
+      });
+      V = inv(H); var d = mv(V, g); b = b.map(function (v, j) { return v + d[j]; }); if (Math.max.apply(null, d.map(Math.abs)) < 1e-12) break;
+    }
+    var P = SETS.map(prob), M = SETS.map(function (S, q) { return b.map(function (_, i) { return sum(S.map(function (x, k) { return P[q][k] * x[i]; })); }); }), B = b.map(function () { return [0, 0, 0, 0, 0]; });
+    CH.forEach(function (a) { var s = [0, 0, 0, 0, 0]; a.forEach(function (k, q) { for (var i = 0; i < K; i++) s[i] += SETS[q][k][i] - M[q][i]; }); for (var i = 0; i < K; i++) for (var j = 0; j < K; j++) B[i][j] += s[i] * s[j]; });
+    var mm = function (A, C) { return A.map(function (r) { return C[0].map(function (_, j) { return sum(r.map(function (v, k) { return v * C[k][j]; })); }); }); }, R = mm(mm(V, B), V);
+    return { b: b, V: R, V0: V, se: R.map(function (r, i) { return Math.sqrt(r[i]); }), ll: ll };
+  }
+  var F = clogit(), FN = ["再エネの割合（+10ポイント）", "県内で発電（県外と比べて）", "地域に蓄電池（なしと比べて）"];
+  function wtp(k) { var w = -100 * F.b[k] / F.b[3], g1 = -100 / F.b[3], g2 = 100 * F.b[k] / (F.b[3] * F.b[3]), s = Math.sqrt(g1 * g1 * F.V[k][k] + 2 * g1 * g2 * F.V[k][3] + g2 * g2 * F.V[3][3]); return [w, w - 1.959964 * s, w + 1.959964 * s]; }
+  var W = [0, 1, 2].map(wtp);
+  (function () {
+    var t = $("t2");
+    FN.forEach(function (n, k) { row(t, [n, mi(F.b[k], 3), F.se[k].toFixed(3), fmtP(pz(F.b[k] / F.se[k])), yen(W[k][0]), yen(W[k][1]) + "〜" + yen(W[k][2])]); });
+    row(t, ["追加の月額（100円）", mi(F.b[3], 3), F.se[3].toFixed(3), fmtP(pz(F.b[3] / F.se[3])), "—", "—"]);
+    row(t, ["今のまま（専用の定数）", mi(F.b[4], 3), F.se[4].toFixed(3), fmtP(pz(F.b[4] / F.se[4])), "—", "—"]);
+    var svg = $("f2"), L = 186, R = 450, mx = Math.ceil(Math.max(W[0][2], W[1][2], W[2][2]) / 100) * 100, sx = function (v) { return L + v / mx * (R - L); };
+    for (var v = 0; v <= mx; v += 200) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: 4, y2: 130, stroke: v ? "#eef1f4" : "#57606a" }); el(svg, "text", { x: sx(v), y: 148, "text-anchor": v >= mx ? "end" : "middle", "font-size": 13, fill: "#57606a" }, v); }
+    el(svg, "text", { x: R, y: 166, "text-anchor": "end", "font-size": 13, fill: "#1f2328" }, "支払意思額（円／月）、横線は95%信頼区間");
+    ["再エネ +10ポイント", "県内で発電", "地域に蓄電池"].forEach(function (n, k) { var y = 24 + k * 42; el(svg, "text", { x: 2, y: y + 5, "font-size": 14, fill: "#1f2328" }, n); el(svg, "line", { x1: sx(W[k][1]), x2: sx(W[k][2]), y1: y, y2: y, stroke: "#0072B2", "stroke-width": 3 }); el(svg, "circle", { cx: sx(W[k][0]), cy: y, r: 6, fill: "#0072B2" }); });
+    $("e2").textContent = "ほかの特徴が同じなら、地域に蓄電池があることには月" + yen(W[2][0]) + "、再エネが10ポイント増えることには月" + yen(W[0][0]) + "の追加負担と同じ重みがある、と読みます。再エネを20%から60%に増やす場合は、" + yen(W[0][0]) + " × 4 で約" + yen(4 * W[0][0]) + "です（増え方が一定だと考えた計算です）。";
+    $("ok2").textContent = "支払意思額は、地域の蓄電池が月" + yen(W[2][0]) + "（95%信頼区間 " + yen(W[2][1]) + "〜" + yen(W[2][2]) + "）、県内での発電が月" + yen(W[1][0]) + "（" + yen(W[1][1]) + "〜" + yen(W[1][2]) + "）、再エネの割合10ポイントあたり月" + yen(W[0][0]) + "（" + yen(W[0][1]) + "〜" + yen(W[0][2]) + "）だった。";
+  })();
+  function draw3() {
+    var re = +$("s0").value, pr = +$("s3").value, A = [(re - 20) / 10, $("s1").checked ? 1 : 0, $("s2").checked ? 1 : 0, pr / 100, 0], e = [A, [2, 0, 0, 2, 0], SQ].map(function (x) { return Math.exp(dot(x, F.b)); }), s = sum(e), svg = $("f3"); clear(svg);
+    $("s0v").textContent = re + "%"; $("s3v").textContent = yen(pr);
+    e.forEach(function (v, k) { var y = 6 + k * 48, p = v / s; el(svg, "text", { x: 2, y: y + 22, "font-size": 14, fill: "#1f2328" }, LAB[k]); el(svg, "rect", { x: 80, y: y, width: 305 * p, height: 32, fill: ["#0072B2", "#E69F00", "#8c959f"][k], "fill-opacity": 0.85 }); el(svg, "text", { x: 86 + 305 * p, y: y + 22, "font-size": 15, "font-weight": 700, fill: "#1f2328" }, pct(p)); });
+    $("e3").textContent = "プランAが選ばれる割合は " + pct(e[0] / s) + " と予測されます。プランBと「今のまま」の比は " + (e[1] / e[2]).toFixed(2) + " で、プランAの中身を変えても変わりません。これが7節の IIA という性質です。";
+  }
+  ["s0", "s3"].forEach(function (i) { $(i).addEventListener("input", draw3); }); ["s1", "s2"].forEach(function (i) { $(i).addEventListener("change", draw3); });
+  draw3();
+  window.__c = { SETS: SETS, CH: CH, F: F, W: W };
+})();
+</script>
+</body>
+</html>

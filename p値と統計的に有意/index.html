@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>p値と統計的に有意：「有意でない」は「効果がない」ではない</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、p値と「統計的に有意」の意味を説明する解説ページです。新しい勉強法のテストの点の仮のデータで、本当の差と人数をつまみで変え、同じ調査を100回くり返すと有意になる回数がどう変わるかを確かめられます。「有意でない＝効果がない」ではないこと、有意と有意でないの違いがそのまま差の違いではないことも、信頼区間の図で示します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 推定・検定の基本</nav>
+<h1>p値と統計的に有意：「有意でない」は「効果がない」ではない</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>p値</b>は、「もし本当は差（効果）がまったくないとしたら、今回のデータと同じくらい、またはそれ以上に極端な結果が、偶然だけで出る確率」です。</p>
+  <p><b>統計的に有意</b>とは、p値が前もって決めた境目（<b>有意水準</b>。ふつうは 5%＝0.05）より小さく、「偶然だけでは説明しにくい」と判定したことを言います。</p>
+  <p>たとえるなら、コインを10回投げて9回表が出たときに「このコインは本当に公平だろうか」と疑う手続きです。公平なコインでも9回以上表が出ることはありますが、めったにありません（約1%。裏が9回以上の場合も含めると約2%）。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：同じ調査を100回くり返す</h2>
+<p>「新しい勉強法を使ったグループ」と「使わなかったグループ」のテストの点を比べる、<b>作った仮の調査</b>です。使わなかったグループの点は平均60点・標準偏差10点の正規分布から、新しい勉強法のグループの点は平均「60点＋本当の差」・標準偏差10点の正規分布から、乱数で作っています。つまみで<b>本当の差</b>（神様だけが知っている値）と<b>1グループの人数</b>を決め、ボタンを押してください。</p>
+
+<div class="fig">
+  <div class="slider">
+    <label for="eff">本当の差（新しい勉強法で何点上がるか）：<b id="effVal"></b></label><br>
+    <input type="range" id="eff" min="0" max="10" step="1" value="3">
+  </div>
+  <div class="slider">
+    <label for="nn">1グループの人数：<b id="nVal"></b></label><br>
+    <input type="range" id="nn" min="0" max="7" step="1" value="2">
+  </div>
+  <div class="steps" style="margin-top:12px">
+    <button type="button" id="one" class="primary">1回だけ調べる</button>
+    <button type="button" id="hund">同じ調査を100回くり返す</button>
+  </div>
+
+  <h3 style="margin-top:6px">1回の調査の結果</h3>
+  <svg id="dots" viewBox="0 0 640 170" role="img" aria-label="2つのグループのテストの点の分布"></svg>
+  <div class="legend"><span style="--c:#0072B2">使わなかったグループ</span><span style="--c:#E69F00">新しい勉強法のグループ</span><span style="--c:#1f2328">縦の線はグループの平均</span></div>
+  <div class="readout">
+    <span>平均の差：<b id="rDiff"></b></span>
+    <span>95%信頼区間：<b id="rCi"></b></span>
+    <span>t値：<b id="rT"></b></span>
+    <span>p値：<b id="rP"></b></span>
+    <span>判定（有意水準5%）：<b id="rJ"></b></span>
+  </div>
+
+  <h3>100回の調査の結果</h3>
+  <svg id="forest" viewBox="0 0 640 430" role="img" aria-label="100回の調査それぞれの平均の差と95%信頼区間"></svg>
+  <div class="legend"><span style="--c:#E69F00">有意（p &lt; 0.05）</span><span style="--c:#8c959f">有意でない</span><span style="--c:#009E73">緑の縦線は本当の差</span></div>
+  <div class="readout">
+    <span>有意になった回数：<b id="rSig"></b></span>
+    <span>信頼区間が本当の差を含んだ回数：<b id="rCover"></b></span>
+  </div>
+  <div class="explain" id="explain">「同じ調査を100回くり返す」を押すと、結果がここに出ます。</div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>本当の差を0にする</b>：差がまったくないのに、100回のうち5回くらいは「有意」になります。有意水準5%とは、この「差がないのに有意と言ってしまう誤り」（<a href="../第一種の過誤/index.html">第一種の過誤</a>）を5%までは受け入れる、という約束です。</li>
+  <li><b>本当の差を3点、人数を20人にする</b>：本当に差があるのに、有意になるのは一部だけです。残りの調査では「有意でない」と出ますが、差がないわけではありません。人数が少なくて、差を見分けきれなかっただけです。</li>
+  <li><b>本当の差を1点、人数を1000人にする</b>：とても小さな差でも、人数が多いと半分以上の調査で有意になります。<b>有意になりやすさは、本当の差の大きさ、人数、データのばらつきによって変わります</b>。有意かどうかだけでは、差が実際に意味のある大きさかは分かりません。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>手順</h3>
+<ol>
+  <li><b>帰無仮説を立てる</b>：「2つのグループの平均に差はない」のように、否定できるかを調べたい仮説です。</li>
+  <li><b>検定統計量を計算する</b>：観測した差が、偶然のばらつき（<b>標準誤差</b>）の何倍あるかを測ります。2グループの平均の比較（t検定）なら次の式です。
+    <div class="eq"><i>t</i> = （平均の差） ÷ （平均の差の標準誤差）</div>
+  </li>
+  <li><b>p値を求める</b>：帰無仮説が正しいとしたら、この <i>t</i> と同じかそれ以上に極端な値（プラスとマイナスの両方向）が出る確率です。</li>
+  <li><b>判定する</b>：p値が有意水準（0.05）より小さければ「統計的に有意」とします。</li>
+</ol>
+<p>図の「1回の調査の結果」に出る t値と p値は、この手順を表示中のデータで計算したものです（人数が同じ2グループの t検定）。</p>
+
+<h3>p値が教えてくれないこと</h3>
+<p>p値は「差がないとしたら」という仮定の下での確率です。そのため、次のことは教えてくれません。</p>
+<ul>
+  <li><b>帰無仮説が正しい確率ではありません。</b>p = 0.03 は「差がない確率が3%」という意味ではありません。</li>
+  <li><b>差の大きさではありません。</b>p値が小さいほど効果が大きい、とは言えません。本当に差があるなら、差の大きさが同じでも、人数が多いほど p値は小さくなりやすくなります。</li>
+  <li><b>結果の重要さではありません。</b>1点の差が教育として意味があるかは、統計とは別に考える必要があります。</li>
+</ul>
+<details>
+  <summary>信頼区間との関係</summary>
+  <p>図の横線は <b>95%信頼区間</b>です。同じ方法で区間を作ることをくり返すと、そのうち約95%が本当の値を含みます（図の「信頼区間が本当の差を含んだ回数」で確かめられます）。この図のように、同じ標準誤差と分布を使って作った95%信頼区間と、有意水準5%の両側 t検定では、「信頼区間が 0 を含まない」ことと「p &lt; 0.05」が一致します。信頼区間は、有意かどうかに加えて、<b>差の大きさの見当とその不確かさ</b>も示すので、p値と一緒に報告するのがよい習慣です。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 「有意でない」と「有意の違い」を読み違えない</h2>
+<p>卒業論文で特によく見る読み違いが2つあります。下の図は、作った仮の4つの結果を、推定値と95%信頼区間で並べたものです。グループAとグループBは、別々の生徒から取った独立した標本とします。</p>
+
+<div class="fig">
+  <svg id="ci4" viewBox="0 0 640 270" role="img" aria-label="4つの仮の結果の推定値と95%信頼区間"></svg>
+  <div class="tablewrap"><table id="ci4tab"><thead><tr><th>結果</th><th>推定値</th><th>95%信頼区間</th><th>p値</th><th>判定</th></tr></thead><tbody></tbody></table></div>
+  <div class="note">推定値と標準誤差だけを決めて作った値です。p値と信頼区間は、正規分布で近似してこのページの中で計算しています。</div>
+</div>
+
+<h3>読み違い1：「有意でない」から「効果がない」と書く</h3>
+<p>グループBは有意ではありませんが、信頼区間は −0.6 くらいから 3 くらいまでと広く、<b>かなり大きな効果がある可能性も残っています</b>。「大きな調査」のように信頼区間が 0 の近くの狭い範囲に収まっていれば、「効果があったとしても小さい」とは言えます。そのときも、何点の差なら意味があるかを分析の前に決めておき、信頼区間がその大きさより十分小さい範囲に収まることを示します。効果がちょうど 0 だ、とまでは言えません。</p>
+<div class="ng">グループBでは、新しい勉強法に効果はなかった。</div>
+<div class="ok">グループBでは、点の差は統計的に有意ではなかった（差 1.2点、95%信頼区間 −0.6〜3.0点）。点がわずかに下がる可能性から、3点ほど上がる可能性まで残っており、効果の有無はこのデータからは判断できない。</div>
+
+<h3>読み違い2：「有意」と「有意でない」の違いを、効果の違いと書く</h3>
+<p>グループAは有意、グループBは有意でない、という結果から「Aでは効果があり、Bでは効果がなかった」「効果はAの方が大きい」と書きたくなります。しかし、2つの推定値の<b>差そのもの</b>（図の「AとBの差」）を見ると、信頼区間は 0 を含んでいて有意ではありません。<b>「有意」と「有意でない」の違いは、それ自体が有意な違いとは限らないのです</b>。グループの違いを主張したいときは、差そのものを検定します（回帰分析なら<a href="../交差項/index.html">交差項</a>を使います）。</p>
+<div class="ng">Aでは有意、Bでは有意でなかったので、新しい勉強法はAのような生徒にだけ効く。</div>
+<div class="ok">効果の推定値はAで 2.0点、Bで 1.2点だったが、その差は 0.8点（95%信頼区間 −1.7〜3.3点、p = 0.530）で統計的に有意ではなく、効果がグループによって違うとは言えない。</div>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>何を表すか</th><th>いつ決まるか</th></tr></thead>
+  <tbody>
+    <tr><td>有意水準</td><td>「差がないのに有意と言う誤り」を何%まで受け入れるかの境目（ふつう5%）</td><td>データを見る前に決める</td></tr>
+    <tr><td>p値</td><td>差がないとしたときに、今回以上に極端な結果が偶然出る確率</td><td>データから計算する</td></tr>
+    <tr><td>統計的に有意</td><td>p値が有意水準より小さいという判定</td><td>p値と有意水準を比べて決まる</td></tr>
+    <tr><td>信頼区間</td><td>推定値の不確かさの幅。差の大きさの見当がつく</td><td>データから計算する</td></tr>
+    <tr><td>効果量</td><td>差や関連の大きさ。p値と違い、人数が増えても大きくなるわけではない（推定の精度が上がる）</td><td>データから計算する</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>6. 注意点</h2>
+<ul>
+  <li><b>有意水準は先に決めます。</b>結果を見てから「10%なら有意」と境目を動かすのは避けます。10%を使うなら、分析の前にそう決めて書いておきます。</li>
+  <li><b>「*」の数で効果の強さを比べません。</b>「***（p &lt; 0.001）の変数の方が、*（p &lt; 0.05）の変数より影響が強い」とは言えません。強さは、単位をそろえた係数（<a href="../標準化係数/index.html">標準化係数</a>など）とその信頼区間で比べます。</li>
+  <li><b>検定をたくさんすると、偶然の有意が増えます。</b>本当はどれにも差がないとき、有意水準5%で20回検定すると、平均して1回は有意になります（<a href="../多重比較/index.html">多重比較</a>）。有意だったものだけを選んで報告すると、読み手を誤らせます。</li>
+  <li><b>有意でも、因果とは限りません。</b>p値は、差がないとしたら今回の結果がどれくらい珍しいかを示すだけで、<a href="../交絡/index.html">交絡</a>や<a href="../内生性と逆因果/index.html">逆の因果</a>までは判断しません。</li>
+  <li><b>報告するときは、推定値・信頼区間（か標準誤差）・p値をそろえて書きます。</b>「p = 0.03」だけ、「有意だった」だけでは、差の大きさが読み手に伝わりません。p値は「p &lt; 0.05」ではなく「p = 0.031」のように値で書くのが基本です（とても小さいときは「p &lt; 0.001」）。</li>
+</ul>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">
+  Wasserstein, R. L., &amp; Lazar, N. A. (2016). The ASA statement on p-values: Context, process, and purpose. <i>The American Statistician</i>, 70(2), 129–133.<br>
+  Gelman, A., &amp; Stern, H. (2006). The difference between "significant" and "not significant" is not itself statistically significant. <i>The American Statistician</i>, 60(4), 328–331.</p>
+</details>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は、R の例では日本語（点、グループ）、Python の例では英語（score, group）にしています。グループは「新」「旧」の2種類です。</p>
+<h3>R</h3>
+<pre><code>d$グループ &lt;- factor(d$グループ, levels = c("旧", "新"))   # 「旧」を基準にする
+t.test(点 ~ グループ, data = d, var.equal = TRUE)   # 2グループの t検定（p値と95%信頼区間が出る）
+m &lt;- lm(点 ~ グループ, data = d)                     # 係数「グループ新」が 新 − 旧 の差
+summary(m); confint(m)                               # 係数の p値と信頼区間</code></pre>
+<p class="note">t.test は「旧 − 新」の向きで差を出すので、t値と信頼区間の符号が lm と逆になります。t値の大きさと p値は同じです。</p>
+<h3>Python（scipy、statsmodels）</h3>
+<pre><code>from scipy import stats
+import statsmodels.formula.api as smf
+a = df.loc[df["group"] == "新", "score"]
+b = df.loc[df["group"] == "旧", "score"]
+print(stats.ttest_ind(a, b, equal_var=True))         # t値と p値
+res = smf.ols("score ~ C(group, Treatment('旧'))", data=df).fit()   # 「旧」を基準にする
+print(res.summary())                                 # 係数、p値、95%信頼区間</code></pre>
+<p class="note">2グループのばらつきが大きく違いそうなときは、R では <code>var.equal = FALSE</code>（何も書かないとこちら）、Python では <code>equal_var=False</code> にすると、ばらつきの違いを考えた検定（ウェルチの t検定）になります。その場合、普通の回帰分析の p値とは一般に一致しません。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+  <a href="../自由度/index.html">自由度</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../多重比較/index.html">多重比較</a>
+  <a href="../交差項/index.html">交差項</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成。卒業論文で多かった読み違い（「有意でない＝効果がない」、有意と有意でないの違いを効果の違いとすること）を中心に、100回くり返す動く図と、4つの結果の信頼区間の図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  window.__stat = { pT2: pT2, tCrit: tCrit, pZ2: pZ2 };
+
+  // ---- 図1：調査のシミュレーション ----
+  var NS = "http://www.w3.org/2000/svg";
+  var NLIST = [5, 10, 20, 50, 100, 200, 500, 1000];
+  var MU = 60, SD = 10;
+  var eff = 3, n = 20, seed = 1, last = null;
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function study(r) {
+    var a = [], b = [];
+    for (var i = 0; i < n; i++) { a.push(MU + SD * randn(r)); b.push(MU + eff + SD * randn(r)); }
+    var ma = a.reduce(function (s, v) { return s + v; }, 0) / n, mb = b.reduce(function (s, v) { return s + v; }, 0) / n;
+    var va = a.reduce(function (s, v) { return s + (v - ma) * (v - ma); }, 0) / (n - 1);
+    var vb = b.reduce(function (s, v) { return s + (v - mb) * (v - mb); }, 0) / (n - 1);
+    var df = 2 * n - 2, sp2 = ((n - 1) * va + (n - 1) * vb) / df, se = Math.sqrt(sp2 * 2 / n);
+    var d = mb - ma, t = d / se, p = pT2(t, df), c = tCrit(df);
+    return { a: a, b: b, ma: ma, mb: mb, d: d, se: se, t: t, p: p, lo: d - c * se, hi: d + c * se };
+  }
+
+  function drawDots(s) {
+    var svg = document.getElementById("dots"); clear(svg);
+    var W = 640, L = 150, R = 620, x0 = 20, x1 = 100;
+    var sx = function (v) { return L + (Math.max(x0, Math.min(x1, v)) - x0) / (x1 - x0) * (R - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 20; v <= 100; v += 10) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: 10, y2: 130, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: 148, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "text", { x: (L + R) / 2, y: 166, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "テストの点";
+    var rows = [{ v: s.a, m: s.ma, y: 40, c: "#0072B2", name: "使わなかった" }, { v: s.b, m: s.mb, y: 100, c: "#E69F00", name: "新しい勉強法" }];
+    var r = rng(seed * 7919 + 13);
+    var show = Math.min(n, 200);
+    rows.forEach(function (row) {
+      el(svg, "text", { x: 10, y: row.y + 4, "font-size": "13", fill: "#1f2328" }).textContent = row.name;
+      var op = n > 100 ? 0.35 : 0.75;
+      for (var i = 0; i < show; i++) {
+        el(svg, "circle", { cx: sx(row.v[i]), cy: row.y + (r() - 0.5) * 34, r: n > 100 ? 3 : 4.5, fill: row.c, "fill-opacity": op });
+      }
+      el(svg, "line", { x1: sx(row.m), x2: sx(row.m), y1: row.y - 24, y2: row.y + 24, stroke: "#1f2328", "stroke-width": 3 });
+    });
+    if (n > 200) el(svg, "text", { x: R, y: 12, "text-anchor": "end", "font-size": "11", fill: "#57606a" }).textContent = "点は各グループ200人分だけ表示";
+  }
+
+  function showOne(s) {
+    drawDots(s);
+    document.getElementById("rDiff").textContent = sgn(s.d, 1) + " 点";
+    document.getElementById("rCi").textContent = num(s.lo, 1) + " 〜 " + num(s.hi, 1) + " 点";
+    document.getElementById("rT").textContent = num(s.t, 2);
+    document.getElementById("rP").textContent = fmtP(s.p);
+    document.getElementById("rJ").textContent = s.p < 0.05 ? "有意" : "有意でない";
+  }
+
+  function drawForest(list) {
+    var svg = document.getElementById("forest"); clear(svg);
+    var W = 640, H = 430, L = 40, R = 620, T = 10, B = 390;
+    var lo = Math.min(0, eff), hi = Math.max(0, eff);
+    if (list) list.forEach(function (s) { lo = Math.min(lo, s.lo); hi = Math.max(hi, s.hi); });
+    else { lo -= 5; hi += 5; }
+    var pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
+    var sx = function (v) { return L + (v - lo) / (hi - lo) * (R - L); };
+    var span = hi - lo, st = span > 40 ? 10 : span > 16 ? 5 : span > 6 ? 2 : 1;
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: v === 0 ? "#57606a" : "#eef1f4", "stroke-width": v === 0 ? 1.5 : 1 }, g);
+      el(svg, "text", { x: sx(v), y: B + 18, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "平均の差（新しい勉強法 − 使わなかった、点）と95%信頼区間";
+    el(svg, "line", { x1: sx(eff), x2: sx(eff), y1: T, y2: B, stroke: "#009E73", "stroke-width": 2.5 });
+    el(svg, "text", { x: 6, y: T + 10, "font-size": "11", fill: "#57606a" }).textContent = "1回目";
+    el(svg, "text", { x: 6, y: B - 2, "font-size": "11", fill: "#57606a" }).textContent = "100回目";
+    if (!list) {
+      el(svg, "text", { x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", "font-size": "14", fill: "#57606a" }).textContent = "「同じ調査を100回くり返す」を押してください";
+      return;
+    }
+    var h = (B - T - 10) / list.length;
+    list.forEach(function (s, i) {
+      var y = T + 6 + i * h + h / 2, sig = s.p < 0.05, col = sig ? "#E69F00" : "#8c959f";
+      el(svg, "line", { x1: sx(s.lo), x2: sx(s.hi), y1: y, y2: y, stroke: col, "stroke-width": Math.max(1.2, h * 0.5) });
+      el(svg, "circle", { cx: sx(s.d), cy: y, r: Math.max(1.5, h * 0.45), fill: sig ? "#b06f00" : "#57606a" });
+    });
+  }
+
+  function runHundred() {
+    var r = rng(seed * 104729 + 7), list = [];
+    for (var k = 0; k < 100; k++) list.push(study(r));
+    drawForest(list);
+    var nsig = list.filter(function (s) { return s.p < 0.05; }).length;
+    var ncov = list.filter(function (s) { return s.lo <= eff && eff <= s.hi; }).length;
+    document.getElementById("rSig").textContent = nsig + " / 100 回";
+    document.getElementById("rCover").textContent = ncov + " / 100 回";
+    var msg;
+    if (eff === 0) {
+      msg = "本当の差は 0 です。それでも 100回のうち " + nsig + "回は、偶然だけで「有意」になりました。有意水準5%で検定すると、差がなくても平均して100回に5回はこうなります。";
+    } else if (nsig < 80) {
+      msg = "本当の差は " + eff + "点あるのに、有意になったのは 100回のうち " + nsig + "回だけでした。残りの " + (100 - nsig) +
+        "回の調査は「有意でない」と出ますが、差がないわけではありません。この人数では差を見分けきれないのです。人数を増やすと、有意になる割合は平均的に高くなります。";
+    } else {
+      msg = "本当の差は " + eff + "点で、100回のうち " + nsig + "回が有意になりました。" +
+        (eff <= 2 ? "これくらい小さな差でも、人数が多いと有意になりやすくなります。有意かどうかだけでは、差が実際に意味のある大きさかは分かりません。"
+                  : "この差の大きさと人数の組み合わせでは、今回は多くの調査で差を見分けられました。");
+    }
+    document.getElementById("explain").textContent = msg;
+    seed++;
+  }
+
+  function runOne() { var s = study(rng(seed * 31 + 3)); seed++; showOne(s); }
+
+  function sync() {
+    document.getElementById("effVal").textContent = eff + " 点";
+    document.getElementById("nVal").textContent = n + " 人";
+  }
+  document.getElementById("eff").addEventListener("input", function (e) { eff = Number(e.target.value); sync(); runOne(); drawForest(null); document.getElementById("rSig").textContent = "—"; document.getElementById("rCover").textContent = "—"; document.getElementById("explain").textContent = "「同じ調査を100回くり返す」を押すと、結果がここに出ます。"; });
+  document.getElementById("nn").addEventListener("input", function (e) { n = NLIST[Number(e.target.value)]; sync(); runOne(); drawForest(null); document.getElementById("rSig").textContent = "—"; document.getElementById("rCover").textContent = "—"; document.getElementById("explain").textContent = "「同じ調査を100回くり返す」を押すと、結果がここに出ます。"; });
+  document.getElementById("one").addEventListener("click", runOne);
+  document.getElementById("hund").addEventListener("click", function () { runOne(); runHundred(); });
+  sync(); runOne(); drawForest(null);
+  document.getElementById("rSig").textContent = "—"; document.getElementById("rCover").textContent = "—";
+
+  // ---- 図2：4つの結果の信頼区間 ----
+  var RES = [
+    { name: "グループA", est: 2.0, se: 0.9, col: "#0072B2" },
+    { name: "グループB", est: 1.2, se: 0.9, col: "#E69F00" },
+    { name: "AとBの差", est: null, se: null, col: "#CC79A7" },
+    { name: "大きな調査", est: 0.1, se: 0.15, col: "#009E73" }
+  ];
+  RES[2].est = RES[0].est - RES[1].est;
+  RES[2].se = Math.sqrt(RES[0].se * RES[0].se + RES[1].se * RES[1].se);   // AとBが独立な標本のとき
+  var Z = 1.959964;
+  RES.forEach(function (o) { o.lo = o.est - Z * o.se; o.hi = o.est + Z * o.se; o.p = pZ2(o.est / o.se); });
+  (function () {
+    var svg = document.getElementById("ci4"), L = 120, R = 620, T = 16, B = 226;
+    var lo = -2, hi = 4.5;
+    var sx = function (v) { return L + (v - lo) / (hi - lo) * (R - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = -2; v <= 4; v += 1) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: v === 0 ? "#57606a" : "#eef1f4", "stroke-width": v === 0 ? 1.5 : 1 }, g);
+      el(svg, "text", { x: sx(v), y: B + 18, "text-anchor": "middle" }, g).textContent = v;
+    }
+    el(svg, "text", { x: (L + R) / 2, y: B + 38, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "効果の推定値（点）と95%信頼区間。縦の濃い線が 0";
+    RES.forEach(function (o, i) {
+      var y = T + 26 + i * 50;
+      el(svg, "text", { x: 8, y: y + 4, "font-size": "13", fill: "#1f2328" }).textContent = o.name;
+      el(svg, "line", { x1: sx(o.lo), x2: sx(o.hi), y1: y, y2: y, stroke: o.col, "stroke-width": 4 });
+      el(svg, "circle", { cx: sx(o.est), cy: y, r: 7, fill: o.col, stroke: "#fff", "stroke-width": 1.5 });
+      el(svg, "text", { x: sx(o.hi) + 8, y: y + 4, "font-size": "12", fill: "#57606a" }).textContent = o.p < 0.05 ? "有意" : "有意でない";
+    });
+    var tb = document.querySelector("#ci4tab tbody");
+    RES.forEach(function (o) {
+      var tr = document.createElement("tr");
+      [o.name, num(o.est, 1) + " 点", num(o.lo, 1) + " 〜 " + num(o.hi, 1) + " 点", fmtP(o.p), o.p < 0.05 ? "有意" : "有意でない"].forEach(function (c) {
+        var td = document.createElement("td"); td.textContent = c; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>標準化係数（β）：単位の違う説明変数の係数を比べる</title>
+<meta name="description" content="回帰分析の標準化係数（β）をゼミ生向けに説明する解説ページです。店の売上を気温とチラシの枚数で説明する仮のデータで、チラシの単位を変えると元の係数は100倍、1000倍と変わるのに標準化係数は変わらないこと、夏の日だけのデータにすると気温の影響が同じでも標準化係数が小さくなることを、ボタンで確かめられます。式、ダミー変数での注意、R と Python の書き方も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>標準化係数（β）：単位の違う説明変数の係数を比べる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>標準化係数（β）</b>は、目的変数と説明変数をすべて<a href="../標準化/index.html">標準化</a>（平均0・標準偏差1にそろえる）してから回帰したときの係数です。「ほかの説明変数を一定として、その説明変数が1標準偏差増えると、目的変数が何標準偏差変わるか」を表します。</p>
+  <p>元の係数は「1℃あたり」「1枚あたり」のように単位に左右されるので、単位の違う変数どうしでは大きさを比べられません。標準化係数は、どの変数も「その変数のふだんの散らばり1つ分」で測るので、比べやすくなります。</p>
+  <p>ただし、散らばりの大きさはデータの集め方で変わります。標準化係数が大きいことは、その変数の影響が本質的に強いことを意味しません。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：単位とデータの範囲を変える</h2>
+<p>ある店の1日の売上を、その日の最高気温と、前日に配ったチラシの枚数で説明する<b>作った仮のデータ</b>です（1年分、365日）。本当の関係は「売上（万円） ＝ 10 ＋ 0.5×気温（℃） ＋ 0.004×チラシ（枚） ＋ 誤差」で、誤差は標準偏差2万円の正規分布から乱数で作っています。</p>
+
+<div class="fig">
+  <div class="steps">
+    <span class="note" style="align-self:center">チラシの単位：</span>
+    <button type="button" class="unit" data-u="1" aria-pressed="true">1枚</button>
+    <button type="button" class="unit" data-u="100" aria-pressed="false">100枚</button>
+    <button type="button" class="unit" data-u="1000" aria-pressed="false">1000枚</button>
+  </div>
+  <div class="steps">
+    <span class="note" style="align-self:center">使うデータ：</span>
+    <button type="button" class="range" data-r="all" aria-pressed="true">すべての日（365日）</button>
+    <button type="button" class="range" data-r="summer" aria-pressed="false">気温25℃以上の日だけ</button>
+    <button type="button" id="redraw">データを取り直す</button>
+  </div>
+  <svg id="bars" viewBox="0 0 640 250" role="img" aria-label="元の係数と標準化係数の棒グラフ"></svg>
+  <div class="legend"><span style="--c:#0072B2">気温</span><span style="--c:#E69F00">チラシ</span></div>
+  <div class="tablewrap"><table id="coefTab"><thead><tr><th>説明変数</th><th>元の係数</th><th>説明変数の標準偏差</th><th>標準化係数 β</th><th>p値</th></tr></thead><tbody></tbody></table></div>
+  <div class="readout"><span>使った日数：<b id="rN"></b></span><span>売上の標準偏差：<b id="rSy"></b></span></div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<p>試してほしいのは次の2つです。</p>
+<ul>
+  <li><b>チラシの単位を変える</b>：チラシの元の係数は、1枚あたりから1000枚あたりにすると、ちょうど1000倍になります。元の係数の大小で「気温とチラシのどちらが効いているか」を言うと、単位の選び方で結論が変わってしまいます。標準化係数とp値は変わりません。</li>
+  <li><b>気温25℃以上の日だけにする</b>：本当の関係は同じ（1℃あたり0.5万円）なので、気温の元の係数はおおむね同じくらいに出ます。しかし夏の日だけでは気温の散らばりが小さいので、気温の標準化係数はずっと小さくなります。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<div class="eq">β<sub><i>j</i></sub> = <i>b</i><sub><i>j</i></sub> × （<i>x</i><sub><i>j</i></sub> の標準偏差） ÷ （<i>y</i> の標準偏差）</div>
+<p><i>b</i><sub><i>j</i></sub> は元の単位の係数（「気温が1℃上がると売上が何万円変わるか」）です。<i>x</i><sub><i>j</i></sub> の標準偏差を掛けると「気温が1標準偏差（この例ではおよそ8〜9℃）上がると、売上が何万円変わるか」になり、<i>y</i> の標準偏差で割ると、それを売上の標準偏差の何倍かで表したものになります。すべての変数を標準化してから回帰しても、同じ値になります。</p>
+<p>単位を変えても、係数と標準偏差が同じ倍率で逆向きに変わるので、標準化係数は変わりません。説明変数の係数（傾き）の t値とp値も、元の係数と標準化係数で同じです（切片は意味が変わるので同じになりません）。</p>
+<p>一方で式から分かるとおり、元の係数と <i>y</i> の標準偏差が同じなら、<b><i>x</i><sub><i>j</i></sub> の標準偏差が小さいデータでは、β も小さくなります</b>（実際には <i>y</i> の標準偏差も変わるので、図では両方が動きます）。気温の影響が1℃あたり同じでも、気温の差が小さい季節だけを調べれば、「気温の散らばり1つ分」の影響は小さいからです。</p>
+<details>
+  <summary>ダミー変数（0か1かの変数）の標準化係数</summary>
+  <p>「土日かどうか」のような0か1かの変数を標準化すると、「土日が1標準偏差増える」という意味の分かりにくい量になります。しかも、標準偏差は土日の割合で変わります（割合が50%のとき最大で、10%なら小さい）。ダミー変数は標準化せず、元の係数（「土日は平日より何万円多いか」）で読むのが分かりやすいです。交差項や2乗の項を入れたモデルでも、標準化係数は読みにくくなります。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>係数の種類</th><th>読み方</th><th>向いている使い方</th></tr></thead>
+  <tbody>
+    <tr><td>元の係数（非標準化係数）</td><td>説明変数が1単位増えると、目的変数が何単位変わるか</td><td>実際の判断（チラシを1000枚増やすと売上はいくら増えるか）</td></tr>
+    <tr><td>標準化係数 β</td><td>ほかの説明変数を一定として、説明変数が1標準偏差増えると、目的変数が何標準偏差変わるか</td><td>同じデータの中で、単位の違う変数の大きさを大まかに比べる</td></tr>
+    <tr><td>弾力性（両方を対数にした回帰の係数）</td><td>説明変数が1%増えると、目的変数が何%変わるか</td><td>価格や所得のように、比率で考えるのが自然な量（経済学でよく使う）</td></tr>
+    <tr><td><a href="../標準化/index.html">標準化（Zスコア）</a></td><td>1つの変数を平均0・標準偏差1にそろえる変換</td><td>標準化係数は、この変換を全部の変数にしてから回帰したもの</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>標準化係数の大きさを「重要さ」「因果の強さ」と書きません。</b>散らばりの大きさはデータの集め方で変わり、説明変数どうしが強く相関していれば（<a href="../多重共線性/index.html">多重共線性</a>）値も不安定です。</li>
+  <li><b>違うデータどうしで標準化係数を比べません。</b>「A市では気温の β が 0.7、B市では 0.3 なので A市の方が気温の影響が大きい」とは言えません。B市の気温の散らばりが小さいだけかもしれません。比べるなら元の係数です。</li>
+  <li><b>元の係数も一緒に示します。</b>読み手が実際の大きさ（1℃あたり何万円）を知りたいときに困らないようにします。</li>
+  <li><b>実際に起こりうる変化の大きさで比べる方法もあります。</b>「気温が10℃上がると売上は約5万円、チラシを500枚増やすと約2万円」のように、意味のある幅で比べると、読み手に伝わりやすくなります。</li>
+</ul>
+<div class="ng">気温の標準化係数（0.78）はチラシ（0.25）より大きいので、売上にとって気温はチラシの3倍重要である。</div>
+<div class="ok">このデータの範囲では、気温の1標準偏差（約9℃）の違いに伴う売上の差は、チラシの1標準偏差（約300枚）の違いに伴う差より大きかった（標準化係数 0.78 と 0.25）。元の係数では、気温1℃あたり 0.5万円、チラシ1000枚あたり 4.1万円である。</div>
+<p class="note">例の文の数値は説明のための仮のものです。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>m  &lt;- lm(売上 ~ 気温 + チラシ, data = d)                               # 元の係数
+mz &lt;- lm(scale(売上) ~ scale(気温) + scale(チラシ), data = d)          # 標準化係数
+summary(m); summary(mz)                                                # 説明変数の t値と p値は同じになる</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+cols = ["sales", "temp", "flyers"]
+z = (df[cols] - df[cols].mean()) / df[cols].std()                     # 標準化（標準偏差は n−1 で割る）
+print(smf.ols("sales ~ temp + flyers", data=df).fit().params)           # 元の係数
+print(smf.ols("sales ~ temp + flyers", data=z).fit().params)            # 標準化係数</code></pre>
+<p class="note">欠測値のある行は、標準化の前に取り除いておきます。回帰で使う行と、平均・標準偏差を計算した行がずれると、値が少し変わります。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../標準化/index.html">標準化</a>
+  <a href="../多重共線性/index.html">多重共線性</a>
+  <a href="../交差項/index.html">交差項</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：統計用語集の1語として作成。チラシの単位と、使うデータの範囲をボタンで変えて、元の係数と標準化係数を比べる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function corr(a, b) {
+    var ma = mean(a), mb = mean(b), sab = 0, saa = 0, sbb = 0;
+    for (var i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+    return sab / Math.sqrt(saa * sbb);
+  }
+  function inv(A) {                                                                // 小さな行列の逆行列（掃き出し法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      var tmp = M[c]; M[c] = M[p]; M[p] = tmp;
+      var d = M[c][c]; for (var j = 0; j < 2 * n; j++) M[c][j] /= d;
+      for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = M[r2][c]; for (var j2 = 0; j2 < 2 * n; j2++) M[r2][j2] -= f * M[c][j2]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  // 最小二乗法。X は行ごとの説明変数（先頭に定数項の 1 を入れる）。通常の標準誤差と HC1 のロバスト標準誤差を返す
+  function ols(X, y) {
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, l;
+    for (j = 0; j < k; j++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) { Xty[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) XtX[j][l] += X[i][j] * X[i][l]; }
+    var V = inv(XtX), b = V.map(function (row) { return row.reduce(function (s, v, q) { return s + v * Xty[q]; }, 0); });
+    var e = [], rss = 0, my = mean(y), tss = 0;
+    for (i = 0; i < n; i++) { var f = 0; for (j = 0; j < k; j++) f += X[i][j] * b[j]; e.push(y[i] - f); rss += e[i] * e[i]; tss += (y[i] - my) * (y[i] - my); }
+    var df = n - k, s2 = rss / df;
+    var meat = []; for (j = 0; j < k; j++) meat.push(new Array(k).fill(0));
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) for (l = 0; l < k; l++) meat[j][l] += e[i] * e[i] * X[i][j] * X[i][l];
+    var hc = [];
+    for (j = 0; j < k; j++) { var s = 0; for (var a = 0; a < k; a++) for (var c = 0; c < k; c++) s += V[j][a] * meat[a][c] * V[c][j]; hc.push(Math.sqrt(s * n / df)); }
+    var r2 = 1 - rss / tss;
+    return { b: b, se: V.map(function (row, q) { return Math.sqrt(s2 * row[q]); }), hc1: hc, e: e, rss: rss, tss: tss, df: df,
+      r2: r2, adj: 1 - (1 - r2) * (n - 1) / df, V: V, s2: s2, n: n, k: k };
+  }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function sig(v, d) {                                                             // 有効数字 d 桁で表す（小さな係数用）
+    if (v === 0) return "0"; var a = Math.abs(v), p = Math.floor(Math.log10(a)), dec = Math.max(0, d - 1 - p);
+    return (v < 0 ? "−" : "") + a.toFixed(Math.min(dec, 8));
+  }
+  // 作った仮のデータ：売上（万円）= 10 + 0.5×気温（℃）+ 0.004×チラシ（枚）+ 誤差（標準偏差2）
+  var NDAY = 365, seed = 1, unit = 1, range = "all", D;
+  function makeData(sd) {
+    var r = rng(sd * 7919 + 5), d = [];
+    for (var i = 0; i < NDAY; i++) {
+      var t = 5 + 30 * r(), f = Math.max(0, Math.round(1000 + 300 * randn(r)));
+      d.push({ t: t, f: f, y: 10 + 0.5 * t + 0.004 * f + 2 * randn(r) });
+    }
+    return d;
+  }
+  function fit() {
+    var d = range === "all" ? D : D.filter(function (o) { return o.t >= 25; });
+    var X = d.map(function (o) { return [1, o.t, o.f / unit]; }), y = d.map(function (o) { return o.y; });
+    var m = ols(X, y), sy = sdev(y), st = sdev(d.map(function (o) { return o.t; })), sf = sdev(d.map(function (o) { return o.f / unit; }));
+    return { n: d.length, m: m, sy: sy, sx: [null, st, sf], beta: [null, m.b[1] * st / sy, m.b[2] * sf / sy],
+      p: [null, pT2(m.b[1] / m.se[1], m.df), pT2(m.b[2] / m.se[2], m.df)] };
+  }
+  var full = null;
+  function draw(res) {
+    var svg = $("bars"); clear(svg);
+    var panels = [{ x0: 20, title: "元の係数（単位による）", vals: [res.m.b[1], res.m.b[2]], max: Math.max(4.5, Math.abs(res.m.b[1]), Math.abs(res.m.b[2])) },
+                  { x0: 340, title: "標準化係数 β", vals: [res.beta[1], res.beta[2]], max: 1 }];
+    var labs = ["気温（1℃あたり）", "チラシ（" + unit + "枚あたり）"], cols = ["#0072B2", "#E69F00"];
+    panels.forEach(function (p, k) {
+      var L = p.x0 + 10, W = 270, top = 40;
+      el(svg, "text", { x: p.x0 + 150, y: 18, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = p.title;
+      el(svg, "line", { x1: L, x2: L, y1: top - 6, y2: top + 170, stroke: "#57606a" });
+      p.vals.forEach(function (v, i) {
+        var y = top + 20 + i * 90, w = Math.max(1, Math.abs(v) / p.max * W);
+        el(svg, "rect", { x: L, y: y, width: Math.min(W, w), height: 34, fill: cols[i] });
+        el(svg, "text", { x: L + 4, y: y - 6, "font-size": "12", fill: "#57606a" }).textContent = k === 0 ? labs[i] : (i === 0 ? "気温" : "チラシ");
+        el(svg, "text", { x: Math.min(L + W, L + w) + (w > W - 60 ? -6 : 6), y: y + 22, "text-anchor": w > W - 60 ? "end" : "start", "font-size": "13", fill: w > W - 60 ? "#fff" : "#1f2328" }).textContent = k === 0 ? sig(v, 3) + " 万円" : v.toFixed(2);
+      });
+    });
+  }
+  function refresh() {
+    var res = fit(); draw(res);
+    var tb = document.querySelector("#coefTab tbody"); clear(tb);
+    [["気温", "℃", 1], ["チラシ", (unit === 1 ? "" : unit) + "枚", 2]].forEach(function (rw) {
+      var tr = document.createElement("tr"), j = rw[2];
+      [rw[0], sig(res.m.b[j], 3) + " 万円（" + rw[1] + "あたり）", j === 2 && unit > 1 ? Math.round(res.sx[j] * unit) + " 枚（" + unit + "枚単位で " + sig(res.sx[j], 3) + "）" : sig(res.sx[j], 3) + " " + rw[1], res.beta[j].toFixed(2), fmtP(res.p[j])].forEach(function (c) {
+        var td = document.createElement("td"); td.textContent = c; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    $("rN").textContent = res.n + " 日";
+    $("rSy").textContent = res.sy.toFixed(2) + " 万円";
+    var msg;
+    if (range === "all") {
+      full = res;
+      msg = "気温の元の係数は " + sig(res.m.b[1], 3) + " 万円、チラシは " + unit + "枚あたり " + sig(res.m.b[2], 3) + " 万円です。標準化係数は気温 " + res.beta[1].toFixed(2) + "、チラシ " + res.beta[2].toFixed(2) +
+        "で、この1年分の範囲では、" + (Math.abs(res.beta[1]) >= Math.abs(res.beta[2]) ? "気温の1標準偏差（" + res.sx[1].toFixed(1) + "℃）の違いの方が、チラシの1標準偏差（" + Math.round(res.sx[2] * unit) + "枚）の違いより" : "チラシの1標準偏差（" + Math.round(res.sx[2] * unit) + "枚）の違いの方が、気温の1標準偏差（" + res.sx[1].toFixed(1) + "℃）の違いより") + "、売上の違いと強く結びついています。";
+    } else {
+      msg = "25℃以上の " + res.n + " 日だけでは、気温の標準偏差が " + res.sx[1].toFixed(1) + "℃ に縮みます。気温の元の係数は " + sig(res.m.b[1], 3) + " 万円（データを作るときに設定した値は、どちらの範囲でも 0.5万円）" +
+        (full ? "、すべての日では " + sig(full.m.b[1], 3) + " 万円" : "") + "ですが、標準化係数は " + res.beta[1].toFixed(2) + (full ? "（すべての日では " + full.beta[1].toFixed(2) + "）" : "") +
+        "です。1℃あたりの影響は同じなのに、データの範囲を変えただけで標準化係数が変わります。売上の散らばりも小さくなるので、チラシの標準化係数も、チラシの影響は同じなのに " + res.beta[2].toFixed(2) + (full ? "（すべての日では " + full.beta[2].toFixed(2) + "）" : "") + " に変わりました。日数が減ったので、元の係数の推定はぶれやすくなっています。";
+    }
+    $("explain").textContent = msg;
+  }
+  function press(cls, btn) { Array.prototype.forEach.call(document.querySelectorAll("button." + cls), function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); }); }
+  Array.prototype.forEach.call(document.querySelectorAll("button.unit"), function (b) {
+    b.addEventListener("click", function () { unit = Number(b.getAttribute("data-u")); press("unit", b); refresh(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("button.range"), function (b) {
+    b.addEventListener("click", function () {
+      range = b.getAttribute("data-r"); press("range", b);
+      if (range === "summer") { var keep = range; range = "all"; full = fit(); range = keep; }
+      refresh();
+    });
+  });
+  $("redraw").addEventListener("click", function () { seed++; D = makeData(seed); full = null; if (range === "summer") { range = "all"; full = fit(); range = "summer"; } refresh(); });
+  D = makeData(seed); refresh();
+  window.__stat = { fit: fit, setUnit: function (u) { unit = u; }, setRange: function (r) { range = r; } };
+})();
+</script>
+</body>
+</html>

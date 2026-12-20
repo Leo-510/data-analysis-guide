@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>k-means 法：グループの数を決めて、重心への割り当てをくり返す（エルボー法・シルエット係数）</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、k-means 法（k平均法）を説明する解説ページです。スーパーの会員80人の来店回数と購入額の仮のデータで、重心を置く・一番近い重心に割り当てる・重心を平均の位置に動かす、のくり返しをボタンで1歩ずつ確かめ、最初の重心の置き方が悪いとよくない答え（局所解）で止まることも見られます。グループの数 k の決め方として、エルボー法（グループ内の平方和の減り方）とシルエット係数を、まとまりのはっきりしたデータ・重なったデータ・まとまりのないデータで比べます。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  #f1 { max-width: 520px; margin: 0 auto; }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 多変量・分類</nav>
+<h1>k-means 法：グループの数を決めて、重心への割り当てをくり返す</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。エルボー法とシルエット係数による、グループの数の決め方も扱います</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で見る：k-means を1歩ずつ動かす</a></li>
+  <li><a href="#s3">考え方</a></li>
+  <li><a href="#s4">グループの数 k の決め方：エルボー法とシルエット係数</a></li>
+  <li><a href="#s5">似た手法との違い</a></li>
+  <li><a href="#s6">注意点</a></li>
+  <li><a href="#s7">分析ソフトでの書き方</a></li>
+  <li><a href="#s8">よくある質問</a></li>
+</ol>
+
+<section id="s1">
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>k-means 法</b>（k平均法）は、正解のラベルがないデータを、あらかじめ決めた <i>k</i> 個のグループ（<b>クラスター</b>）に分ける<a href="../ウォード法/index.html">クラスタリング</a>の方法です。各グループの中心（<b>重心</b>。グループの平均の位置）を置き、「一番近い重心のグループに入れる」と「重心をグループの平均の位置に動かす」を、グループが変わらなくなるまでくり返します。</p>
+  <p>体育館で <i>k</i> 人の班長が立ち、全員が一番近い班長のところに集まり、班長が自分の班の真ん中に移動し、また全員が一番近い班長のところに集まり直す、という動きに似ています。</p>
+  <p>グループの数 <i>k</i> は分析する人が決めます。決める手がかりが<b>エルボー法</b>と<b>シルエット係数</b>です。</p>
+</div>
+</section>
+
+<section id="s2">
+<h2>2. 図で見る：k-means を1歩ずつ動かす</h2>
+<p>あるスーパーの会員80人の「1か月の来店回数」と「1回あたりの購入額」の、<b>作った仮のデータ</b>です。2つの変数は単位が違うので、<a href="../標準化/index.html">標準化</a>してから k-means にかけています（図の目盛りは元の単位）。「1歩進める」を押すたびに、「割り当てる」と「重心を動かす」を交互に1回ずつ行います。</p>
+
+<div class="fig">
+  <div class="steps"><span class="lab">グループの数 k：</span>
+    <button type="button" class="k" data-k1="2">2</button><button type="button" class="k" data-k1="3">3</button><button type="button" class="k" data-k1="4">4</button><button type="button" class="k" data-k1="5">5</button><button type="button" class="k" data-k1="6">6</button>
+  </div>
+  <div class="steps"><span class="lab">最初の重心の置き方：</span>
+    <button type="button" id="iRand">無作為に選ぶ</button>
+    <button type="button" id="iPP">k-means++</button>
+  </div>
+  <div class="steps">
+    <button type="button" id="f1step" class="primary">1歩進める</button>
+    <button type="button" id="f1run">止まるまで進める</button>
+    <button type="button" id="f1new">別の最初の重心で</button>
+    <button type="button" id="f1reset">最初から</button>
+  </div>
+  <svg id="f1" viewBox="0 0 340 290" role="img" aria-label="会員80人の散布図と、k-means の重心とグループ"></svg>
+  <div class="legend"><span>小さい印：会員（色と形がグループ）</span><span>番号つきの大きな四角：重心</span><span>矢印：重心が動いた向き</span></div>
+  <div class="readout">
+    <span>くり返した回数：<b id="r1it"></b></span>
+    <span>グループ内の平方和（WCSS）：<b id="r1w"></b></span>
+    <span>状態：<b id="r1st"></b></span>
+  </div>
+  <div class="explain" id="f1msg"></div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>k = 4、「無作為に選ぶ」のまま「止まるまで進める」</b>：最初は、わざとよくない置き方になる例にしてあります。1つの重心が2つのまとまりにまたがり、別の1つのまとまりを2つの重心が分け合ったまま止まります。グループ内の平方和は、一番よい答えより大きい値です。</li>
+  <li><b>「別の最初の重心で」を何回か押す</b>：置き方によって、止まる答えが変わります。実際の分析で、最初の置き方を何十回も変えてやり直し（回数は自分で指定します）、平方和が一番小さい答えを残すのはこのためです。</li>
+  <li><b>「k-means++」に切り替える</b>：重心どうしが離れるように置くので、よい答えにたどり着きやすくなります（必ずではありません）。</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3. 考え方</h2>
+<h3>手順</h3>
+<ol>
+  <li>グループの数 <i>k</i> を決め、<i>k</i> 個の重心を置きます。</li>
+  <li><b>割り当て</b>：各データを、一番近い重心のグループに入れます（距離はふつうユークリッド距離です）。</li>
+  <li><b>更新</b>：各グループの平均の位置に、重心を動かします。</li>
+  <li>割り当てが変わらなくなるまで、2と3をくり返します。</li>
+</ol>
+
+<h3>何を小さくしているか</h3>
+<p>k-means が小さくしようとしているのは、<b>グループ内の平方和</b>（WCSS：within-cluster sum of squares）です。各データと、そのデータが入っているグループの重心との距離の2乗を、全員分足したものです。</p>
+<div class="eq">WCSS = Σ<sub>グループ <i>j</i></sub> Σ<sub><i>i</i> ∈ グループ <i>j</i></sub> ‖ <i>x</i><sub><i>i</i></sub> − <i>μ</i><sub><i>j</i></sub> ‖<sup>2</sup></div>
+<p><i>x</i><sub><i>i</i></sub> は <i>i</i> 番目のデータの位置、<i>μ</i><sub><i>j</i></sub> はグループ <i>j</i> の重心、‖ ‖ は距離です。割り当ての段も更新の段も、WCSS を増やすことはありません。データの分け方は有限通りしかないので（距離が同じときにどちらへ入れるかを決めておけば）、やがて割り当てが変わらなくなり、止まります。ただし、止まった答えが一番よい答え（WCSS が全体で最小の分け方）とは限りません。割り当てと更新をくり返しても、それ以上よくならないところで止まった答えを<b>局所解</b>といいます。上の図の最初の例がそれです。</p>
+
+<h3>最初の重心の置き方</h3>
+<ul>
+  <li><b>無作為に選ぶ</b>：データの中から <i>k</i> 個を無作為に選び、その位置を重心にします。近いところに重心が2つ置かれると、局所解で止まりやすくなります。</li>
+  <li><b>k-means++</b>：1つ目は無作為に選び、2つ目からは「すでに置いた重心から遠いデータほど選ばれやすく」して置きます（選ばれる確率は、一番近い重心との距離の2乗に比例）。scikit-learn では、これを改良したもの（候補を何個か試して選ぶ版）が初期設定です。</li>
+</ul>
+<p>どちらの置き方でも、置き方を変えて何回もやり直し、WCSS が一番小さい答えを使うことを勧めます。R の <code>kmeans()</code> では <code>nstart</code>、scikit-learn では <code>n_init</code> で回数を指定します。R の初期設定は1回だけ（<code>nstart = 1</code>）で、scikit-learn も k-means++ のときは初期設定では1回なので、自分で回数を増やします。</p>
+</section>
+
+<section id="s4">
+<h2>4. グループの数 k の決め方：エルボー法とシルエット係数</h2>
+<p>k-means は、<i>k</i> を決めないと動きません。<i>k</i> を2〜8に変えて k-means をかけ（それぞれ k-means++ で50回やり直した中の一番よい答え）、2つの目安を見比べる図です。データは3種類から選べます。下の折れ線の点か、k のボタンを押すと、その <i>k</i> の分け方が上に出ます。</p>
+
+<div class="fig">
+  <div class="steps"><span class="lab">データ：</span>
+    <button type="button" id="dA">まとまりがはっきり</button>
+    <button type="button" id="dB">まとまりが重なっている</button>
+    <button type="button" id="dC">まとまりがない</button>
+  </div>
+  <div class="steps"><span class="lab">k：</span>
+    <button type="button" class="k" data-k2="2">2</button><button type="button" class="k" data-k2="3">3</button><button type="button" class="k" data-k2="4">4</button><button type="button" class="k" data-k2="5">5</button><button type="button" class="k" data-k2="6">6</button><button type="button" class="k" data-k2="7">7</button><button type="button" class="k" data-k2="8">8</button>
+  </div>
+  <div class="twofig">
+    <div><svg id="f2sc" viewBox="0 0 340 290" role="img" aria-label="選んだ k での分け方の散布図"></svg><div class="figcap">選んだ k での分け方</div></div>
+    <div><svg id="f2sil" viewBox="0 0 320 290" role="img" aria-label="シルエット図：1人ずつのシルエット係数をグループごとに並べた横棒"></svg><div class="figcap">シルエット図（1人1本の横棒。破線が平均）</div></div>
+  </div>
+  <div class="twofig">
+    <div><svg id="f2el" viewBox="0 0 320 210" role="img" aria-label="エルボー法：k ごとのグループ内の平方和"></svg><div class="figcap">エルボー法：k ごとのグループ内の平方和</div></div>
+    <div><svg id="f2ms" viewBox="0 0 320 210" role="img" aria-label="k ごとの平均シルエット係数"></svg><div class="figcap">k ごとの平均シルエット係数</div></div>
+  </div>
+  <div class="readout">
+    <span>k：<b id="r2k"></b></span>
+    <span>グループ内の平方和：<b id="r2w"></b></span>
+    <span>平均シルエット係数：<b id="r2s"></b></span>
+    <span>シルエット係数が負の人：<b id="r2neg"></b></span>
+  </div>
+  <div class="explain" id="f2msg"></div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>「まとまりがはっきり」</b>：グループ内の平方和は k = 4 まで大きく下がり、その先はゆるやかになります。折れ線の曲がり角（ひじ）が k = 4 です。平均シルエット係数も k = 4 で一番大きくなります。2つの目安が同じ答えを指す、分かりやすい場合です。</li>
+  <li><b>「まとまりが重なっている」</b>：本当は3つのグループから作ったデータです。ひじは k = 3 あたりにぼんやり見える程度で、平均シルエット係数は k = 3 で一番大きいものの 0.4 ほどと低く、ほかの k との差もわずかです。目安だけでは k を決めきれないので、グループの中身が解釈できるかをあわせて考えます。</li>
+  <li><b>「まとまりがない」</b>：本当はグループがない（一様にばらまいた）データです。それでも k-means はどの k でもきれいに分けます。平方和の折れ線はなめらかに曲がっているだけですが、曲がり角があるようにも見えてしまいます。平均シルエット係数は 0.35〜0.42 ほどで、「まとまりが重なっている」データとほとんど変わらず、最大の値はむしろこちらの方が少し大きくなります。<b>目安の数字だけでは、グループがあるかどうかは分かりません。</b></li>
+</ul>
+
+<h3>エルボー法</h3>
+<p><i>k</i> を1つずつ増やしながらグループ内の平方和（WCSS）を求め、折れ線にします。<i>k</i> を増やしても、WCSS は（一番よい答え同士で比べれば）増えることはなく、ふつうは減ります（実際の計算では、局所解のために増えることもあります）。<i>k</i> をデータの数まで増やせば0になるので、「WCSS が一番小さい <i>k</i>」を選ぶことはできません。そこで、<b>減り方が急にゆるやかになる曲がり角</b>（腕のひじ、elbow）の <i>k</i> を選びます。その先は、<i>k</i> を増やしても分け方があまりよくならないからです。</p>
+<p>ひじは目で見て決めるので、人によって読み方が変わります。はっきりしない場合が多いことも覚えておきます。</p>
+
+<h3>シルエット係数</h3>
+<p>1人ずつについて、「自分のグループにどれだけしっくり入っているか」を −1 から 1 の数で表したものです。データ <i>i</i> について、次の2つを求めます。</p>
+<ul>
+  <li><i>a</i>(<i>i</i>)：同じグループのほかのデータとの距離の平均（自分のグループの中での近さ）</li>
+  <li><i>b</i>(<i>i</i>)：ほかの各グループについて、そのグループのデータとの距離の平均を求め、その一番小さいもの（一番近い隣のグループとの近さ）</li>
+</ul>
+<div class="eq"><i>s</i>(<i>i</i>) = ( <i>b</i>(<i>i</i>) − <i>a</i>(<i>i</i>) ) ÷ max{ <i>a</i>(<i>i</i>), <i>b</i>(<i>i</i>) }</div>
+<ul>
+  <li><b>1 に近い</b>：自分のグループの仲間とは近く、隣のグループとは遠い。しっくり入っています。</li>
+  <li><b>0 に近い</b>：自分のグループと隣のグループまでの平均距離がほぼ同じで、2つのグループの境目あたりにいます。</li>
+  <li><b>負</b>：自分のグループより、隣のグループの方が近い。入るグループを間違えている可能性があります。</li>
+</ul>
+<p>全員の <i>s</i>(<i>i</i>) の平均が<b>平均シルエット係数</b>です。<i>k</i> を変えながら求め、平均シルエット係数が大きい <i>k</i> を候補にします。グループに1人しかいないときは、その人の <i>s</i>(<i>i</i>) を 0 とします。シルエット係数は、ふつう 2 ≤ <i>k</i> ≤ <i>n</i> − 1（<i>n</i> はデータの数）の範囲で計算します（<i>k</i> = 1 では比べる隣のグループがなく、全員が別々のグループでは自分のグループの中の距離がないため）。</p>
+<p>上の図の右上の<b>シルエット図</b>は、1人1本の横棒をグループごとに大きい順に並べたものです。棒が全体に長く、負の棒が少ないほど、グループがよく分かれていると読みます。グループごとの厚みは人数を表します。人数に大きな偏りがあっても、それだけで分け方が悪いとは言えませんが、その理由は確かめます。</p>
+<p class="note">平均シルエット係数の大きさの目安として、約 0.7 より上は強いまとまり、約 0.5〜0.7 はそれなりのまとまり、約 0.25〜0.5 は弱いまとまり、約 0.25 以下はまとまりがほとんどない、という読み方が紹介されることがあります（Kaufman と Rousseeuw の本に由来）。ただし、これは大まかな目安で、検定のような基準ではありません。上の図の「まとまりがない」データでも 0.4 ほどになるように、2つの変数を一様にばらまいただけでも「弱いまとまり」の範囲に入ることがあります。</p>
+
+<h3>2つの目安の使い分け</h3>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>目安</th><th>見るもの</th><th>よいところ</th><th>弱いところ</th></tr></thead>
+  <tbody>
+    <tr><td>エルボー法</td><td>k ごとのグループ内の平方和の減り方</td><td>計算が軽い。k-means が小さくしている量そのものを見る</td><td>ひじを目で決めるので主観が入る。ひじが見えないことが多い</td></tr>
+    <tr><td>シルエット係数</td><td>グループの中の近さと、隣のグループとの離れ具合</td><td>数で比べられる。1人ずつの当てはまりも見える</td><td>データが多いと計算が重い。丸くないまとまりや、大きさの違うまとまりでは当てにならないことがある</td></tr>
+  </tbody>
+</table>
+</div>
+<p>どちらも「目安」です。2つの目安と、<b>グループごとの平均を表にして中身が解釈できるか</b>、<b>分析の目的に合う数か</b>をあわせて決め、決め方を論文に書きます。</p>
+<details>
+  <summary>ほかの決め方（ギャップ統計量など）</summary>
+  <p><b>ギャップ統計量</b>（gap statistic）は、まとまりのない一様なデータを何回も作って同じように k-means をかけ、手元のデータの WCSS の対数がそれよりどれだけ小さいかを <i>k</i> ごとに比べる方法です。「まとまりのないデータと比べて、どれだけまとまっているか」を見るので、本当はグループがない場合（<i>k</i> = 1）も候補に入れられます。R では <code>cluster::clusGap()</code> で計算できます。ここで説明した平方和を使うには <code>d.power = 2</code> を指定します（初期設定は 1）。</p>
+  <p><b>Calinski–Harabasz 指数</b>（グループ間のばらつきとグループ内のばらつきを、それぞれ自由度で調整して比べた値。大きいほどよい）もよく使われ、scikit-learn の <code>calinski_harabasz_score</code> で計算できます。</p>
+  <p>どの指標も、指標ごとに違う <i>k</i> を指すことがあります。R の <code>NbClust</code> パッケージのように、多くの指標をまとめて出す道具もありますが、多数決で決めればよいわけではありません。</p>
+</details>
+</section>
+
+<section id="s5">
+<h2>5. 似た手法との違い</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>手法</th><th>分け方</th><th>特徴</th></tr></thead>
+  <tbody>
+    <tr><td>k-means 法</td><td>k を先に決め、重心への割り当てと重心の更新をくり返す</td><td>速く、大きなデータでも使える。丸くて大きさの近いまとまりを見つけるのが得意。最初の重心の置き方で結果が変わる</td></tr>
+    <tr><td><a href="../ウォード法/index.html">ウォード法</a></td><td>まとめたときにグループ内の平方和の増え方が一番小さい2つを、順にまとめる（階層型）</td><td>樹形図で、まとまる順番が見える。k は後から樹形図を切って決める。やり直しで結果が変わらない。データが多いと計算が重い</td></tr>
+    <tr><td>k-medoids 法（PAM）</td><td>重心の代わりに、実際のデータの1つ（代表点）を中心にする</td><td>外れ値に引っ張られにくい。ユークリッド距離以外の距離（カテゴリの変数が混ざったときの距離など）も使える</td></tr>
+    <tr><td>混合ガウスモデル</td><td>いくつかの正規分布が混ざったものとしてデータを表す</td><td>楕円形や大きさの違うまとまりも扱える。各データが各グループに入る確率が出る。k を情報量規準（<a href="../AICとBIC/index.html">BIC</a> など）で比べられる</td></tr>
+    <tr><td>DBSCAN</td><td>点が密に集まっているところをつなげてまとまりにする</td><td>k を決めなくてよい。三日月形など丸くないまとまりも見つけられ、どこにも入らない外れ値を残せる。密度の基準を決める必要がある</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">ウォード法と k-means は、どちらも「グループ内の平方和を小さくしたい」という同じ考えに立っています。ウォード法で分けたグループの重心を、k-means の最初の重心に使うこともあります。</p>
+</section>
+
+<section id="s6">
+<h2>6. 注意点</h2>
+<ul>
+  <li><b>単位の違う変数は、ふつう標準化します。</b>k-means は距離で分けるので、数字の幅が大きい変数（円で測った金額など）の影響を強く受け、ほとんどその変数だけでグループが決まることもあります。標準化したかどうかを論文に書きます（理由は<a href="../ウォード法/index.html">ウォード法</a>のページの図で確かめられます）。</li>
+  <li><b>k-means は、丸くて大きさの近いまとまりを見つけるのが得意です。</b>細長いまとまり、三日月形のまとまり、人数が大きく違うまとまりは、うまく分けられないことがあります。散布図や、グループごとの平均の表で確かめます。</li>
+  <li><b>外れ値に引っ張られます。</b>重心は平均なので、極端な値が1つあると重心がずれます。外れ値を先に確かめるか、k-medoids 法を検討します。</li>
+  <li><b>カテゴリの変数（性別、地域など）は、そのまま入れるのを避けます。</b>0/1 の数字にして使うこともできますが、ほかの変数との重みのつり合いや、距離の意味に注意が必要です。量の変数だけで分けるか、k-medoids 法（カテゴリも扱える距離と組み合わせる）などを検討します。</li>
+  <li><b>やり直しの回数と乱数の種を決めて書きます。</b>最初の重心は乱数で決まるので、同じデータでも結果が変わることがあります。<code>nstart</code>（<code>n_init</code>）を10〜50回ほどにし、<code>set.seed()</code>（<code>random_state</code>）を固定すると、同じ結果を再現できます。グループの番号（1、2、3…）は実行するたびに入れ替わることがあるので、番号ではなく中身で呼びます。</li>
+  <li><b>k-means は、どんなデータでも k 個のグループを作ります。</b>本当はグループがないデータでも分けてしまいます（上の図の「まとまりがない」）。グループがあることの証拠にはなりません。</li>
+  <li><b>分けた変数で検定しません。</b>作ったグループの間で、分け方に使った変数を検定して「有意な差があった」と書くのは循環論法です。違いが出るように分けたので差が出やすくなり、p値は当てになりません。分け方に使っていない変数でグループを比べるのは意味のある分析ですが、結果を見てから都合のよい変数を選ぶと、同じ問題が起きます。比べる変数は先に決めておきます。</li>
+  <li><b>何を報告するか</b>：使った変数、標準化の有無、<i>k</i> とその決め方（エルボー法の図、平均シルエット係数の値など）、やり直しの回数と乱数の種、各グループの人数と平均。</li>
+</ul>
+<div class="ng">k-means 法で会員を4つのクラスターに分けたところ、4つのクラスターの間で来店回数と購入額に有意な差があり（分散分析、p &lt; .001）、クラスターの妥当性が確かめられた。</div>
+<div class="ok">来店回数と1回あたりの購入額を標準化し、k-means 法（k-means++ で初期値を置き、50回やり直して最良の解を採用、乱数の種は 1）で会員を分けた。k = 2〜8 を比べ、グループ内平方和の減り方が k = 4 で大きくゆるやかになり、平均シルエット係数も k = 4 で最大（0.xx）だったため、4つのクラスターを採用した。各クラスターの人数と平均は表3のとおりで、「よく来て多く買う」「よく来て少し買う」「たまに来て多く買う」「たまに来て少し買う」と解釈した。</div>
+<p class="note">よい書き方の例の「0.xx」には、自分の分析で出た値を入れます。</p>
+</section>
+
+<section id="s7">
+<h2>7. 分析ソフトでの書き方</h2>
+<p class="note">データ d（Python では df）に、量の変数だけが入っているとします。</p>
+<h3>R</h3>
+<pre><code>z &lt;- scale(d)                                          # 標準化
+set.seed(1)                                            # 乱数の種を固定
+km &lt;- kmeans(z, centers = 4, nstart = 50)              # 50回やり直して一番よい答え
+km$tot.withinss                                        # グループ内の平方和（WCSS）
+km$size                                                # 各グループの人数
+aggregate(d, by = list(cl = km$cluster), FUN = mean)   # グループごとの平均（元の単位）
+
+# エルボー法
+wss &lt;- sapply(1:8, function(k) kmeans(z, centers = k, nstart = 50)$tot.withinss)
+plot(1:8, wss, type = "b", xlab = "k", ylab = "WCSS")
+
+# シルエット係数（cluster パッケージ）
+library(cluster)
+s &lt;- silhouette(km$cluster, dist(z))
+mean(s[, "sil_width"])                                 # 平均シルエット係数
+plot(s)                                                # シルエット図</code></pre>
+<p class="note">R の <code>kmeans()</code> は、初期設定では Hartigan–Wong という、この図とは少し違う更新のしかたを使います（同じく WCSS を小さくする方法です）。最初の重心は無作為に選びます。</p>
+<h3>Python（scikit-learn、pandas）</h3>
+<pre><code>from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score, silhouette_samples
+
+z = StandardScaler().fit_transform(df)                 # 標準化
+wss, sil = [], []
+for k in range(1, 9):
+    km = KMeans(n_clusters=k, n_init=50, random_state=1).fit(z)   # 初期設定は k-means++
+    wss.append(km.inertia_)                            # グループ内の平方和（WCSS）
+    if k &gt;= 2:
+        sil.append(silhouette_score(z, km.labels_))    # 平均シルエット係数
+
+km = KMeans(n_clusters=4, n_init=50, random_state=1).fit(z)
+out = df.assign(cl=km.labels_)                         # 元の df は変えずに番号を足す
+print(out.groupby("cl").agg(["count", "mean"]))        # グループごとの人数と平均
+s_each = silhouette_samples(z, km.labels_)             # 1人ずつのシルエット係数</code></pre>
+<p class="note">標準偏差を求めるとき、平均からのずれの2乗の合計を、Python の <code>StandardScaler</code> は <i>n</i> で、R の <code>scale()</code> は <i>n</i> − 1 で割ってから平方根をとります。どの変数も同じ割合で伸び縮みするだけなので、同じ分け方ならシルエット係数は変わりません。WCSS の値は <i>n</i> ÷ (<i>n</i> − 1) 倍になります（この図の80人なら、k = 1 の WCSS が R では 158、Python では 160）。R の <code>kmeans()</code> と scikit-learn では最初の重心の置き方や更新のしかたが違うので、結果そのものが少し違うこともあります。</p>
+</section>
+
+<section id="s8">
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../マーケティング分析の手法/index.html">マーケティング分析の手法</a>
+  <a href="../ウォード法/index.html">階層型クラスタリング（ウォード法）</a>
+  <a href="../標準化/index.html">標準化</a>
+  <a href="../主成分分析/index.html">主成分分析</a>
+  <a href="../相関行列/index.html">相関行列</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-18：作成。統計用語集の1語として、会員80人の仮のデータで k-means を1歩ずつ動かす図（最初の重心の置き方と局所解）と、エルボー法・シルエット係数で k を決める図（3種類のデータ）を作った。数値は scikit-learn と照合した。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 乱数（種つき） ----
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  // ---- 仮のデータ：会員の（1か月の来店回数、1回あたりの購入額 円） ----
+  function clip(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function blobs(seed, groups) {
+    var r = rng(seed), P = [];
+    groups.forEach(function (g) {
+      for (var i = 0; i < g.n; i++) P.push([clip(g.mx + g.sx * randn(r), 0.5, 22), clip(g.my + g.sy * randn(r), 300, 6500)]);
+    });
+    return P;
+  }
+  var DATA = {
+    A: blobs(11, [
+      { n: 20, mx: 4.5, my: 4600, sx: 1.2, sy: 420 },
+      { n: 20, mx: 15, my: 1500, sx: 1.6, sy: 330 },
+      { n: 20, mx: 15.5, my: 4300, sx: 1.6, sy: 420 },
+      { n: 20, mx: 4.5, my: 1400, sx: 1.2, sy: 330 }
+    ]),
+    B: blobs(23, [
+      { n: 27, mx: 6, my: 3600, sx: 2.6, sy: 750 },
+      { n: 27, mx: 12, my: 2000, sx: 2.6, sy: 700 },
+      { n: 26, mx: 13, my: 3900, sx: 2.6, sy: 750 }
+    ]),
+    C: (function () { var r = rng(37), P = []; for (var i = 0; i < 80; i++) P.push([1 + 19 * r(), 500 + 5000 * r()]); return P; })()
+  };
+  function standardize(P) {
+    var K = P[0].length, ms = [], sds = [];
+    for (var k = 0; k < K; k++) {
+      var col = P.map(function (p) { return p[k]; }), m = col.reduce(function (a, b) { return a + b; }, 0) / col.length;
+      var sd = Math.sqrt(col.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / (col.length - 1));
+      ms.push(m); sds.push(sd);
+    }
+    return { Z: P.map(function (p) { return p.map(function (v, k) { return (v - ms[k]) / sds[k]; }); }), m: ms, sd: sds };
+  }
+  var STD = { A: standardize(DATA.A), B: standardize(DATA.B), C: standardize(DATA.C) };
+
+  // ---- k-means ----
+  function d2(a, b) { var s = 0; for (var k = 0; k < a.length; k++) s += (a[k] - b[k]) * (a[k] - b[k]); return s; }
+  function assign(Z, C) {
+    return Z.map(function (p) { var best = 0, bd = Infinity; C.forEach(function (c, j) { var d = d2(p, c); if (d < bd - 1e-12) { bd = d; best = j; } }); return best; });
+  }
+  function update(Z, L, C) {
+    return C.map(function (c, j) {
+      var s = c.map(function () { return 0; }), n = 0;
+      Z.forEach(function (p, i) { if (L[i] === j) { n++; p.forEach(function (v, k) { s[k] += v; }); } });
+      return n ? s.map(function (v) { return v / n; }) : c.slice();          // 空のグループは重心をそのまま
+    });
+  }
+  function wcss(Z, L, C) { var s = 0; Z.forEach(function (p, i) { s += d2(p, C[L[i]]); }); return s; }
+  function initRand(Z, k, r) {
+    var idx = [], C = [];
+    while (idx.length < k) { var i = Math.floor(r() * Z.length); if (idx.indexOf(i) < 0) idx.push(i); }
+    idx.forEach(function (i) { C.push(Z[i].slice()); });
+    return C;
+  }
+  function initPP(Z, k, r) {
+    var C = [Z[Math.floor(r() * Z.length)].slice()];
+    while (C.length < k) {
+      var D = Z.map(function (p) { return Math.min.apply(null, C.map(function (c) { return d2(p, c); })); });
+      var tot = D.reduce(function (a, b) { return a + b; }, 0), u = r() * tot, acc = 0, pick = Z.length - 1;
+      for (var i = 0; i < Z.length; i++) { acc += D[i]; if (u < acc) { pick = i; break; } }
+      C.push(Z[pick].slice());
+    }
+    return C;
+  }
+  function runKM(Z, C) {
+    var L = null, it = 0;
+    for (;;) {
+      var L2 = assign(Z, C);
+      if (L && L2.every(function (v, i) { return v === L[i]; })) break;
+      L = L2; C = update(Z, L, C); it++;
+      if (it > 200) break;
+    }
+    return { L: L, C: C, w: wcss(Z, L, C), it: it };
+  }
+  function bestKM(Z, k, starts, seed) {
+    var r = rng(seed), best = null;
+    for (var s = 0; s < starts; s++) { var res = runKM(Z, initPP(Z, k, r)); if (!best || res.w < best.w - 1e-12) best = res; }
+    return best;
+  }
+  function silhouette(Z, L, k) {
+    var n = Z.length, S = [];
+    for (var i = 0; i < n; i++) {
+      var sum = [], cnt = [];
+      for (var j = 0; j < k; j++) { sum.push(0); cnt.push(0); }
+      for (var h = 0; h < n; h++) { if (h === i) continue; sum[L[h]] += Math.sqrt(d2(Z[i], Z[h])); cnt[L[h]]++; }
+      if (cnt[L[i]] === 0) { S.push(0); continue; }                           // 1人だけのグループ
+      var a = sum[L[i]] / cnt[L[i]], b = Infinity;
+      for (j = 0; j < k; j++) if (j !== L[i] && cnt[j] > 0) b = Math.min(b, sum[j] / cnt[j]);
+      S.push((b - a) / Math.max(a, b));
+    }
+    return S;
+  }
+  function mean(a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; }
+  window.__km = { DATA: DATA, STD: STD, runKM: runKM, bestKM: bestKM, silhouette: silhouette, initRand: initRand, initPP: initPP, rng: rng };
+
+  // ---- 描画の道具 ----
+  var NS = "http://www.w3.org/2000/svg";
+  var COLS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#8c6d1f", "#57606a"];
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var key in attrs) e.setAttribute(key, attrs[key]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function marker(svg, x, y, j, col, sz) {              // グループごとに形も変える
+    var s = sz || 4.2, sh = j % 6;
+    if (j < 0) return el(svg, "circle", { cx: x, cy: y, r: s * 0.9, fill: "#afb8c1" });
+    if (sh === 0) return el(svg, "circle", { cx: x, cy: y, r: s, fill: col, stroke: "#fff", "stroke-width": 0.8 });
+    if (sh === 1) return el(svg, "rect", { x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8, fill: col, stroke: "#fff", "stroke-width": 0.8 });
+    if (sh === 2) return el(svg, "path", { d: "M" + x + " " + (y - s * 1.15) + "L" + (x + s * 1.1) + " " + (y + s * 0.85) + "L" + (x - s * 1.1) + " " + (y + s * 0.85) + "Z", fill: col, stroke: "#fff", "stroke-width": 0.8 });
+    if (sh === 3) return el(svg, "path", { d: "M" + x + " " + (y - s * 1.2) + "L" + (x + s * 1.2) + " " + y + "L" + x + " " + (y + s * 1.2) + "L" + (x - s * 1.2) + " " + y + "Z", fill: col, stroke: "#fff", "stroke-width": 0.8 });
+    if (sh === 4) return el(svg, "path", { d: "M" + x + " " + (y + s * 1.15) + "L" + (x + s * 1.1) + " " + (y - s * 0.85) + "L" + (x - s * 1.1) + " " + (y - s * 0.85) + "Z", fill: col, stroke: "#fff", "stroke-width": 0.8 });
+    return el(svg, "path", { d: "M" + (x - s) + " " + (y - s) + "L" + (x + s) + " " + (y + s) + "M" + (x + s) + " " + (y - s) + "L" + (x - s) + " " + (y + s), stroke: col, "stroke-width": 2.6 });
+  }
+  // 散布図の枠（元の単位の目盛り）。重心は標準化した値なので元の単位に戻して描く
+  function frame(svg) {
+    var L = 54, R = 330, T = 12, B = 246;
+    var ax = [0, 22], ay = [0, 7000];
+    var sx = function (v) { return L + (v - ax[0]) / (ax[1] - ax[0]) * (R - L); };
+    var sy = function (v) { return B - (v - ay[0]) / (ay[1] - ay[0]) * (B - T); };
+    var g = el(svg, "g", { "font-size": "10", fill: "#57606a" });
+    [0, 5, 10, 15, 20].forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }, g); el(svg, "text", { x: sx(v), y: B + 13, "text-anchor": "middle" }, g).textContent = v; });
+    [0, 2000, 4000, 6000].forEach(function (v) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g); el(svg, "text", { x: L - 4, y: sy(v) + 3, "text-anchor": "end" }, g).textContent = v.toLocaleString("ja-JP"); });
+    el(svg, "rect", { x: L, y: T, width: R - L, height: B - T, fill: "none", stroke: "#d0d7de" });
+    el(svg, "text", { x: (L + R) / 2, y: B + 32, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = "1か月の来店回数（回）";
+    el(svg, "text", { x: 11, y: (T + B) / 2, "text-anchor": "middle", "font-size": "12", fill: "#1f2328", transform: "rotate(-90 11 " + ((T + B) / 2) + ")" }).textContent = "1回あたりの購入額（円）";
+    return { sx: sx, sy: sy };
+  }
+  function back(st, c) { return [c[0] * st.sd[0] + st.m[0], c[1] * st.sd[1] + st.m[1]]; }
+  function centroidMark(svg, f, st, c, j, ghost) {
+    var p = back(st, c), x = f.sx(p[0]), y = f.sy(p[1]);
+    el(svg, "rect", { x: x - 9, y: y - 9, width: 18, height: 18, rx: 3, fill: ghost ? "#fff" : COLS[j], stroke: ghost ? COLS[j] : "#1f2328", "stroke-width": ghost ? 1.5 : 1.5, "stroke-dasharray": ghost ? "3 2" : "none", "fill-opacity": ghost ? 0.8 : 1 });
+    if (!ghost) el(svg, "text", { x: x, y: y + 4, "text-anchor": "middle", "font-size": "11", "font-weight": "700", fill: "#fff" }).textContent = j + 1;
+  }
+  function fmt(v, d) { return v.toFixed(d); }
+
+  // ================= 図1：1歩ずつ =================
+  var Z1 = STD.A.Z, st1 = STD.A;
+  var f1 = { k: 4, pp: false, seed: 0, C: null, prevC: null, L: null, prevL: null, phase: 0, it: 0, done: false, best: {} };
+  // 無作為の置き方で、最初の例が局所解になる種を探す（k ごと）
+  var trapSeed = {};
+  function bestW(k) { if (!f1.best[k]) f1.best[k] = bestKM(Z1, k, 50, 500 + k).w; return f1.best[k]; }
+  function findTrap(k) {
+    if (trapSeed[k] != null) return trapSeed[k];
+    for (var s = 1; s < 400; s++) { var res = runKM(Z1, initRand(Z1, k, rng(1000 + s))); if (res.w > bestW(k) * 1.05) { trapSeed[k] = s; return s; } }
+    trapSeed[k] = 1; return 1;
+  }
+  function f1init() {
+    var r = rng((f1.pp ? 5000 : 1000) + f1.seed);
+    f1.C = f1.pp ? initPP(Z1, f1.k, r) : initRand(Z1, f1.k, r);
+    f1.prevC = null; f1.L = null; f1.prevL = null; f1.phase = 1; f1.it = 0; f1.done = false;
+  }
+  function f1reset(newSeed) {
+    if (newSeed) f1.seed++;
+    f1.C = null; f1.prevC = null; f1.L = null; f1.prevL = null; f1.phase = 0; f1.it = 0; f1.done = false;
+  }
+  function f1stepOnce() {
+    if (f1.done) return;
+    if (f1.phase === 0) { f1init(); return; }
+    if (f1.phase === 1 || f1.phase === 3) {                                  // 割り当て
+      var L2 = assign(Z1, f1.C);
+      f1.prevL = f1.L; f1.prevC = null;
+      if (f1.L && L2.every(function (v, i) { return v === f1.L[i]; })) { f1.done = true; f1.phase = 2; return; }
+      f1.L = L2; f1.phase = 2; return;
+    }
+    if (f1.phase === 2) {                                                    // 重心を動かす
+      f1.prevC = f1.C; f1.C = update(Z1, f1.L, f1.C); f1.it++; f1.phase = 3;
+    }
+  }
+  function f1draw() {
+    var svg = document.getElementById("f1"); clear(svg);
+    var f = frame(svg), P = DATA.A;
+    if (f1.L && f1.C) {
+      P.forEach(function (p, i) { var c = back(st1, f1.C[f1.L[i]]); el(svg, "line", { x1: f.sx(p[0]), y1: f.sy(p[1]), x2: f.sx(c[0]), y2: f.sy(c[1]), stroke: COLS[f1.L[i]], "stroke-opacity": 0.22 }); });
+    }
+    P.forEach(function (p, i) { var j = f1.L ? f1.L[i] : -1; marker(svg, f.sx(p[0]), f.sy(p[1]), j, j >= 0 ? COLS[j] : null, 3.6); });
+    if (f1.prevC) {
+      var defs = el(svg, "defs", {}), mk = el(svg, "marker", { id: "ar", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs);
+      el(svg, "path", { d: "M0 0L10 5L0 10Z", fill: "#1f2328" }, mk);
+      f1.prevC.forEach(function (c, j) {
+        centroidMark(svg, f, st1, c, j, true);
+        var a = back(st1, c), b = back(st1, f1.C[j]);
+        var x1 = f.sx(a[0]), y1 = f.sy(a[1]), x2 = f.sx(b[0]), y2 = f.sy(b[1]), len = Math.hypot(x2 - x1, y2 - y1);
+        if (len > 14) el(svg, "line", { x1: x1, y1: y1, x2: x2 - (x2 - x1) / len * 10, y2: y2 - (y2 - y1) / len * 10, stroke: "#1f2328", "stroke-width": 1.6, "marker-end": "url(#ar)" });
+      });
+    }
+    if (f1.C) f1.C.forEach(function (c, j) { centroidMark(svg, f, st1, c, j, false); });
+  }
+  function f1text() {
+    var method = f1.pp ? "k-means++" : "無作為に選ぶ方法", w = f1.L ? wcss(Z1, f1.L, f1.C) : null, bw = bestW(f1.k), msg;
+    document.getElementById("r1it").textContent = f1.it + " 回";
+    document.getElementById("r1w").textContent = w == null ? "—" : fmt(w, 2) + "（標準化した単位）";
+    document.getElementById("r1st").textContent = f1.phase === 0 ? "重心を置く前" : f1.done ? "止まった" : f1.phase === 1 ? "重心を置いた" : f1.phase === 2 ? "割り当てた" : "重心を動かした";
+    if (f1.phase === 0) {
+      msg = "まだ重心を置いていません。k = " + f1.k + " 個の重心を、" + method + "で置きます。「1歩進める」を押してください。";
+    } else if (f1.done) {
+      msg = "割り当て直しても、グループが変わる会員がいなかったので、ここで止まりました（重心の更新を " + f1.it + " 回くり返しました）。グループ内の平方和は " + fmt(w, 2) + " です。";
+      if (Math.abs(w - bw) < 1e-8) msg += "k-means++ で50回やり直した中で一番よい答え（" + fmt(bw, 2) + "）と同じです。";
+      else if (w > bw) msg += "ただし、k-means++ で50回やり直した中で一番よい答えは " + fmt(bw, 2) + " で、今回はそれより大きい値で止まっています。最初の重心の置き方が悪く、それ以上よくならない答え（局所解）で止まりました" + (w > bw * 1.05 ? "。" : "（差は小さいですが、分け方は違います）。") + "「別の最初の重心で」を押すか、k-means++ に切り替えてみてください。";
+      else msg += "50回やり直した中で一番よい答え（" + fmt(bw, 2) + "）よりも小さい値です。50回の一番よい答えも、全体で一番よい答えとは限りません。";
+    } else if (f1.phase === 1) {
+      msg = (f1.pp ? "1つ目の重心は無作為に、2つ目からは、すでに置いた重心から遠い会員ほど選ばれやすくして置きました（k-means++）。"
+                   : "会員の中から " + f1.k + " 人を無作為に選び、その位置を重心（番号つきの四角）にしました。") + "次は、各会員を一番近い重心のグループに割り当てます。";
+    } else if (f1.phase === 2) {
+      var ch = f1.prevL ? f1.L.filter(function (v, i) { return v !== f1.prevL[i]; }).length : null;
+      msg = "各会員を、一番近い重心のグループに割り当てました" + (ch == null ? "。" : "（" + ch + " 人のグループが変わりました）。") + "グループ内の平方和は " + fmt(w, 2) + " です。次は、各グループの平均の位置に重心を動かします。";
+    } else {
+      var wPrev = wcss(Z1, f1.L, f1.prevC);
+      msg = "各グループの平均の位置に重心を動かしました（点線の四角から矢印の先へ）。グループ内の平方和は " + fmt(wPrev, 2) + " から " + fmt(w, 2) + " に" + (w < wPrev - 1e-9 ? "下がりました。" : "なりました（変わりません）。") + "次は、動いた重心で割り当て直します。";
+    }
+    document.getElementById("f1msg").textContent = msg;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-k1]"), function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-k1") === f1.k ? "true" : "false"); });
+    document.getElementById("iRand").setAttribute("aria-pressed", f1.pp ? "false" : "true");
+    document.getElementById("iPP").setAttribute("aria-pressed", f1.pp ? "true" : "false");
+  }
+  function f1render() { f1draw(); f1text(); }
+  function f1setStart() { f1.seed = f1.pp ? 0 : findTrap(f1.k); f1reset(false); }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-k1]"), function (b) {
+    b.addEventListener("click", function () { f1.k = +b.getAttribute("data-k1"); f1setStart(); f1render(); });
+  });
+  document.getElementById("iRand").addEventListener("click", function () { f1.pp = false; f1setStart(); f1render(); });
+  document.getElementById("iPP").addEventListener("click", function () { f1.pp = true; f1setStart(); f1render(); });
+  document.getElementById("f1step").addEventListener("click", function () { f1stepOnce(); f1render(); });
+  document.getElementById("f1run").addEventListener("click", function () { var g = 0; while (!f1.done && g++ < 500) f1stepOnce(); f1render(); });
+  document.getElementById("f1new").addEventListener("click", function () { f1reset(true); f1init(); f1render(); });
+  document.getElementById("f1reset").addEventListener("click", function () { f1reset(false); f1render(); });
+  f1setStart(); f1render();
+
+  // ================= 図2：k の決め方 =================
+  var RES = {};
+  function results(ds) {
+    if (RES[ds]) return RES[ds];
+    var Z = STD[ds].Z, out = {};
+    for (var k = 1; k <= 8; k++) {
+      var b = bestKM(Z, k, 50, 900 + k);
+      b.S = k >= 2 ? silhouette(Z, b.L, k) : null;
+      b.ms = b.S ? mean(b.S) : null;
+      out[k] = b;
+    }
+    RES[ds] = out; return out;
+  }
+  window.__km.results = results;
+  var f2 = { ds: "A", k: 4 };
+  function f2scatter(R) {
+    var svg = document.getElementById("f2sc"); clear(svg);
+    var f = frame(svg), P = DATA[f2.ds], st = STD[f2.ds], r = R[f2.k];
+    P.forEach(function (p, i) { marker(svg, f.sx(p[0]), f.sy(p[1]), r.L[i], COLS[r.L[i]], 3.6); });
+    r.C.forEach(function (c, j) { centroidMark(svg, f, st, c, j, false); });
+  }
+  function f2sil(R) {
+    var svg = document.getElementById("f2sil"); clear(svg);
+    var r = R[f2.k], k = f2.k, L = 46, Rr = 308, T = 12, B = 250;
+    var lo = -0.4, hi = 1, sx = function (v) { return L + (v - lo) / (hi - lo) * (Rr - L); };
+    var g = el(svg, "g", { "font-size": "10", fill: "#57606a" });
+    [-0.25, 0, 0.25, 0.5, 0.75, 1].forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: v === 0 ? "#57606a" : "#eef1f4" }, g); el(svg, "text", { x: sx(v), y: B + 13, "text-anchor": "middle" }, g).textContent = v; });
+    el(svg, "text", { x: (L + Rr) / 2, y: B + 32, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = "シルエット係数";
+    var n = r.L.length, gap = 4, h = (B - T - gap * (k - 1)) / n, y = T;
+    for (var j = 0; j < k; j++) {
+      var idx = []; r.L.forEach(function (v, i) { if (v === j) idx.push(i); });
+      idx.sort(function (a, b) { return r.S[b] - r.S[a]; });
+      var y0 = y;
+      idx.forEach(function (i) {
+        var v = r.S[i], x0 = sx(Math.min(0, v)), x1 = sx(Math.max(0, v));
+        el(svg, "rect", { x: x0, y: y, width: Math.max(0.5, x1 - x0), height: Math.max(0.6, h - 0.3), fill: COLS[j] });
+        y += h;
+      });
+      if (idx.length) el(svg, "text", { x: L - 6, y: (y0 + y) / 2 + 4, "text-anchor": "end", "font-size": "11", "font-weight": "700", fill: COLS[j] }).textContent = (j + 1) + "（" + idx.length + "）";
+      y += gap;
+    }
+    el(svg, "line", { x1: sx(r.ms), x2: sx(r.ms), y1: T, y2: B, stroke: "#1f2328", "stroke-width": 1.5, "stroke-dasharray": "5 3" });
+    el(svg, "text", { x: L - 6, y: T - 2 + 0, "text-anchor": "end", "font-size": "9", fill: "#57606a" }).textContent = "";
+  }
+  function lineChart(id, xs, ys, kSel, opts) {
+    var svg = document.getElementById(id); clear(svg);
+    var L = 46, R = 308, T = 14, B = 170;
+    var ymin = opts.ymin, ymax = opts.ymax;
+    var sx = function (k) { return L + (k - 1) / 7 * (R - L); }, sy = function (v) { return B - (v - ymin) / (ymax - ymin) * (B - T); };
+    var g = el(svg, "g", { "font-size": "10", fill: "#57606a" });
+    opts.ticks.forEach(function (v) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g); el(svg, "text", { x: L - 4, y: sy(v) + 3, "text-anchor": "end" }, g).textContent = opts.tf(v); });
+    for (var k = 1; k <= 8; k++) el(svg, "text", { x: sx(k), y: B + 14, "text-anchor": "middle" }, g).textContent = k;
+    el(svg, "text", { x: (L + R) / 2, y: B + 32, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = "グループの数 k";
+    el(svg, "rect", { x: L, y: T, width: R - L, height: B - T, fill: "none", stroke: "#d0d7de" });
+    var d = ""; xs.forEach(function (k, i) { d += (i ? "L" : "M") + sx(k) + " " + sy(ys[i]); });
+    el(svg, "path", { d: d, fill: "none", stroke: opts.col, "stroke-width": 2 });
+    if (opts.mark != null) {
+      var mi = xs.indexOf(opts.mark);
+      el(svg, "text", { x: sx(opts.mark), y: sy(ys[mi]) - 10, "text-anchor": "middle", "font-size": "11", "font-weight": "700", fill: "#1f2328" }).textContent = "最大";
+    }
+    xs.forEach(function (k, i) {
+      var sel = k === kSel;
+      var c = el(svg, "circle", { cx: sx(k), cy: sy(ys[i]), r: sel ? 6.5 : 4.5, fill: sel ? "#1f2328" : "#fff", stroke: opts.col, "stroke-width": 2, style: "cursor:pointer" });
+      if (k >= 2) {
+        var hit = el(svg, "rect", { x: sx(k) - 14, y: T, width: 28, height: B - T, fill: "transparent", style: "cursor:pointer" });
+        hit.addEventListener("click", function () { f2.k = k; f2render(); });
+      }
+    });
+  }
+  function f2render() {
+    var R = results(f2.ds), ks = [1, 2, 3, 4, 5, 6, 7, 8], ks2 = ks.slice(1);
+    var W = ks.map(function (k) { return R[k].w; }), MS = ks2.map(function (k) { return R[k].ms; });
+    var kMax = ks2[MS.indexOf(Math.max.apply(null, MS))];
+    f2scatter(R); f2sil(R);
+    var wTop = Math.ceil(W[0] / 40) * 40;
+    lineChart("f2el", ks, W, f2.k, { ymin: 0, ymax: wTop, ticks: [0, wTop / 4, wTop / 2, wTop * 3 / 4, wTop], tf: function (v) { return Math.round(v); }, col: "#0072B2" });
+    lineChart("f2ms", ks2, MS, f2.k, { ymin: 0, ymax: 1, ticks: [0, 0.25, 0.5, 0.75, 1], tf: function (v) { return v; }, col: "#E69F00", mark: kMax });
+    var r = R[f2.k], neg = r.S.filter(function (v) { return v < 0; }).length;
+    document.getElementById("r2k").textContent = f2.k;
+    document.getElementById("r2w").textContent = fmt(r.w, 1) + "（k = 1 のとき " + fmt(W[0], 1) + "）";
+    document.getElementById("r2s").textContent = fmt(r.ms, 3);
+    document.getElementById("r2neg").textContent = neg + " 人";
+    var drop = (R[f2.k - 1].w - r.w) / W[0] * 100, dropNext = f2.k < 8 ? (r.w - R[f2.k + 1].w) / W[0] * 100 : null;
+    var msg = "k = " + (f2.k - 1) + " から " + f2.k + " に増やすと、グループ内の平方和は k = 1 のときの " + fmt(drop, 1) + "% 分減ります"
+      + (dropNext == null ? "。" : "。さらに " + (f2.k + 1) + " にすると " + fmt(dropNext, 1) + "% 分です。")
+      + "平均シルエット係数は " + fmt(r.ms, 3) + " で、k = 2〜8 の中で一番大きいのは k = " + kMax + "（" + fmt(R[kMax].ms, 3) + "）です。";
+    if (f2.ds === "A") msg += f2.k === 4 ? "減り方は k = 4 を境に急にゆるやかになり（ひじ）、平均シルエット係数も最大です。4つのまとまりをそのまま見つけています。"
+                                         : f2.k < 4 ? "本当は4つあるまとまりのいくつかが、1つのグループにまとめられています。" : "本当は1つのまとまりが、2つ以上のグループに割られています。";
+    else if (f2.ds === "B") msg += "本当は3つのグループから作ったデータですが、まとまりが重なっているので、ひじはぼんやりとしか見えず、平均シルエット係数も全体に低く、k による差もわずかです。目安だけでは k を決めきれません。";
+    else msg += "本当はグループのないデータですが、k-means はきれいに分けてしまいます。平均シルエット係数は「まとまりが重なっている」データと同じくらいで、目安の数字だけではグループがあるかどうかは分かりません。";
+    if (neg > 0) msg += "シルエット係数が負の人（隣のグループの方が近い人）が " + neg + " 人います。";
+    document.getElementById("f2msg").textContent = msg;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-k2]"), function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-k2") === f2.k ? "true" : "false"); });
+    ["A", "B", "C"].forEach(function (d) { document.getElementById("d" + d).setAttribute("aria-pressed", f2.ds === d ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-k2]"), function (b) {
+    b.addEventListener("click", function () { f2.k = +b.getAttribute("data-k2"); f2render(); });
+  });
+  ["A", "B", "C"].forEach(function (d) { document.getElementById("d" + d).addEventListener("click", function () { f2.ds = d; f2render(); }); });
+  f2render();
+})();
+</script>
+</body>
+</html>

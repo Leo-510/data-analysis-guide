@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>フィッシャーの正確確率検定：人数の少ない2×2表で、偏りが偶然かを正確に確かめる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、フィッシャーの正確確率検定を説明する解説ページです。学習アプリを使ったかと小テストの合否の仮の2×2表で、周辺度数（行と列の合計）を固定したときに起こりうるすべての表の確率を棒グラフで並べ、今回の表より起こりにくい表の確率を足すと p値になる様子を確かめられます。カイ二乗検定との違いや、オッズ比の報告の仕方も説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .cells { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 4px 8px; align-items: center; max-width: 520px; font-size: .92rem; }
+  .cells input { width: 4.2em; font: inherit; padding: 2px 4px; }
+  .cells .h { font-weight: 600; color: var(--sub); }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>フィッシャーの正確確率検定：人数の少ない2×2表で、偏りが偶然かを正確に確かめる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>フィッシャーの正確確率検定</b>は、2つのグループ × 2つの結果の表（<b>2×2表</b>）で、「グループと結果は関係ない」としたときに、今回の表と同じくらいかそれ以上に偏った表が偶然できる確率（p値）を、近似を使わずに数え上げて求める検定です。</p>
+  <p>たとえるなら、「合格」と書いたカード8枚と「不合格」と書いたカード7枚をよく混ぜ、8枚の山と7枚の山に配ったとき、8枚の山に「合格」が6枚以上入る確率を、配り方をすべて数えて計算するようなものです。人数が少なくても使えるのが長所です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：起こりうるすべての表を並べる</h2>
+<p>学習アプリを使った学生と使わなかった学生で、小テストの合否を比べた<b>作った仮の表</b>です。4つのマスの人数を変えると、下の図が計算し直されます。</p>
+
+<div class="fig">
+  <div class="cells" role="group" aria-label="2×2表の人数">
+    <span></span><span class="h">合格</span><span class="h">不合格</span><span class="h">合計</span>
+    <span class="h">アプリを使った</span><input type="number" id="ca" min="0" max="40" value="6" aria-label="使った・合格"><input type="number" id="cb" min="0" max="40" value="2" aria-label="使った・不合格"><b id="r1"></b>
+    <span class="h">使わなかった</span><input type="number" id="cc" min="0" max="40" value="2" aria-label="使わなかった・合格"><input type="number" id="cd" min="0" max="40" value="5" aria-label="使わなかった・不合格"><b id="r2"></b>
+    <span class="h">合計</span><b id="c1"></b><b id="c2"></b><b id="nn"></b>
+  </div>
+  <div class="steps" style="margin-top:10px">
+    <button type="button" id="preset1">最初の表に戻す</button>
+    <button type="button" id="preset2">最初の表の人数を2倍にする</button>
+    <button type="button" id="preset3">合格率が同じ表にする</button>
+  </div>
+
+  <h3 style="margin-top:6px">合計（周辺度数）を変えずに作れるすべての表と、その確率</h3>
+  <svg id="bars" viewBox="0 0 640 300" role="img" aria-label="周辺度数を固定したときに起こりうる表ごとの確率の棒グラフ"></svg>
+  <div class="legend"><span style="--c:#E69F00">今回の表</span><span style="--c:#0072B2">今回の表と同じかそれより起こりにくい表（p値に足す）</span><span style="--c:#8c959f">今回の表より起こりやすい表</span></div>
+  <p class="note" style="margin:4px 0 0">横軸は「アプリを使った・合格」のマスの人数です。合計を固定すると、このマスが決まれば残りの3マスも決まります。棒を押すと、その表の中身が下に出ます。</p>
+  <div class="explain" id="pick"></div>
+  <div class="readout">
+    <span>今回の表が出る確率：<b id="rPobs"></b></span>
+    <span>p値（両側）：<b id="rP"></b></span>
+    <span>p値（片側：使った方が合格が多い向き）：<b id="rP1"></b></span>
+    <span>標本オッズ比：<b id="rOR"></b></span>
+  </div>
+  <div class="readout">
+    <span>参考：カイ二乗検定の p値（連続修正なし）：<b id="rChi"></b></span>
+    <span>期待度数の最小値：<b id="rExp"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>最初の表のまま</b>：棒の高さを見ると、今回の表（左上が6人）はそれなりに珍しい表です。今回の表と同じか、それより起こりにくい表の確率をすべて足したものが p値です。</li>
+  <li><b>最初の表の人数を2倍にする</b>：合格率の差は同じでも、人数が増えると今回のような偏りは偶然では出にくくなり、p値が小さくなります。</li>
+  <li><b>「使った・合格」を1人ずつ増減する</b>：合計の人数が変わると、並ぶ表の数と棒の形も変わります。カイ二乗検定の p値（参考）とずれる様子も見てください。人数が少ないほど、ずれが大きくなりがちです。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>合計を固定すると、1つのマスで表が決まる</h3>
+<p>表の4つのマスを <i>a</i>, <i>b</i>（1行目）、<i>c</i>, <i>d</i>（2行目）とします。フィッシャーの検定では、行の合計（各グループの人数）と列の合計（合格者と不合格者の数）を<b>固定</b>して考えます。すると左上の <i>a</i> が決まれば、残りは <i>b</i> = 1行目の合計 − <i>a</i> のように自動で決まります。</p>
+<p>「グループと結果は関係ない」とすると、<i>a</i> がある値になる確率は次の式で計算できます（<b>超幾何分布</b>と呼ばれる分布です）。</p>
+<div class="eq">P(<i>a</i>) = <sub><i>r</i><sub>1</sub></sub>C<sub><i>a</i></sub> × <sub><i>r</i><sub>2</sub></sub>C<sub><i>c</i><sub>1</sub>−<i>a</i></sub> ÷ <sub><i>N</i></sub>C<sub><i>c</i><sub>1</sub></sub></div>
+<p><i>r</i><sub>1</sub>, <i>r</i><sub>2</sub> は各グループの人数、<i>c</i><sub>1</sub> は合格者の合計、<i>N</i> は全体の人数、<sub><i>n</i></sub>C<sub><i>k</i></sub> は「<i>n</i> 人から <i>k</i> 人を選ぶ選び方の数」です。1節のカードのたとえで言えば、合格カード <i>c</i><sub>1</sub> 枚を含む <i>N</i> 枚から <i>r</i><sub>1</sub> 枚を配ったとき、その中に合格カードが <i>a</i> 枚入る確率です。</p>
+<h3>p値の決め方</h3>
+<ul>
+  <li><b>両側</b>：今回の表と<b>同じか、それより確率の小さい</b>表の確率をすべて足します（R の <code>fisher.test</code> と同じ決め方です）。図の青とオレンジの棒の合計です。</li>
+  <li><b>片側</b>：決めておいた向き（ここでは「使った方が合格が多い」）に、今回と同じかそれ以上に偏った表の確率だけを足します。片側にするかは、データを見る前に決めます。</li>
+</ul>
+<details>
+  <summary>なぜ合計を固定してよいのか、少し詳しく</summary>
+  <p>実際の調査では、合格者の合計は前もって決まっていません。それでも合計を固定して考えるのは、「グループと結果が関係ない」という帰無仮説の下では、合計を固定すると、分からない「共通の合格率」を使わずに、表ごとの確率を正確に計算できるからです（条件付き検定と呼びます）。その代わり、とりうる表の数が限られるため、p値はとびとびの値しかとらず、有意水準5%の検定として見ると、誤って有意にする確率は5%より小さめになります（控えめな検定）。この控えめさを和らげる「mid-p値」という工夫もありますが、卒業論文では標準の p値をそのまま報告すれば十分です。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>手法</th><th>使う場面</th><th>p値の求め方</th></tr></thead>
+  <tbody>
+    <tr><td>フィッシャーの正確確率検定</td><td>2×2表（R ではより大きな表にも使える）。人数が少ないとき</td><td>起こりうる表をすべて数えて正確に計算</td></tr>
+    <tr><td><a href="../カイ二乗検定/index.html">カイ二乗検定</a></td><td>2×2表やより大きな表。人数が十分多いとき</td><td>カイ二乗分布で近似。期待度数が小さいと近似が粗くなる</td></tr>
+    <tr><td><a href="../CMH検定/index.html">CMH検定</a></td><td>学年や学部などの層ごとに2×2表があり、まとめて調べたいとき</td><td>層ごとのずれを足し合わせ、カイ二乗分布で近似</td></tr>
+    <tr><td>マクネマー検定</td><td>同じ人の前と後のように、対応のある2×2表</td><td>前後で答えが変わった人だけを使う</td></tr>
+    <tr><td><a href="../置換検定/index.html">置換検定</a></td><td>2×2表に限らない、より一般の比較</td><td>ラベルを並べ替えて分布を作る。フィッシャーの検定は、2×2表での置換検定の一種と見なせる</td></tr>
+  </tbody>
+</table>
+</div>
+<h3 id="yates">連続性の補正をしたカイ二乗検定との違い</h3>
+<p>2×2の表では、カイ二乗検定に<a href="../カイ二乗検定/index.html#yates">連続性の補正（イェーツの補正）</a>を加えることがあります。どちらも人数が少ないときの工夫ですが、していることが違います。</p>
+<div class="tablewrap">
+<table style="min-width:560px">
+  <thead><tr><th></th><th>補正をしたカイ二乗検定</th><th>フィッシャーの正確確率検定</th></tr></thead>
+  <tbody>
+    <tr><td>していること</td><td>なめらかな分布で近似したときのずれを、差を最大0.5小さくして調整する</td><td>近似を使わず、起こりうる表の確率を直接計算する</td></tr>
+    <tr><td>期待度数が<br>小さいとき</td><td>近似のままなので、ずれが残ることがある</td><td>合計を固定した条件の下で、正確な p値が出る</td></tr>
+    <tr><td>気をつけること</td><td>調整しすぎて、有意になりにくいことがある</td><td>こちらも有意になりにくい（3節の「少し詳しく」）</td></tr>
+  </tbody>
+</table>
+</div>
+<p>2×2の表での選び方は、<a href="../カイ二乗検定/index.html#which">使い分けの目安</a>にまとめています。同じ表を3通りの方法で計算する図も、そのページにあります。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>「期待度数が5未満のマスがあるときはフィッシャー」は目安です。</b>期待度数は「関係がないとしたら各マスに入るはずの人数」です。今は計算が簡単なので、2×2表なら人数にかかわらずフィッシャーの検定を使ってかまいません。期待度数がすべて5以上なら、カイ二乗検定でもかまいません（<a href="../カイ二乗検定/index.html#which">使い分けの目安</a>）。どちらにするかは、p値を見る前に決めます。</li>
+  <li><b>p値だけでなく、差の大きさも書きます。</b>合格率（何人中何人か）と<a href="../オッズ比/index.html">オッズ比</a>とその95%信頼区間をそえます。人数が少ないと、信頼区間はとても広くなります。</li>
+  <li><b>R の出すオッズ比は、表から直接計算したオッズ比（<i>ad</i>/<i>bc</i>）と少し違います。</b>R の <code>fisher.test</code> は「条件付き最尤推定値」という別の計算をするためです。どちらを書いたかを明記します。</li>
+  <li><b>同じ人の前後を比べる表には使いません。</b>1人が2回数えられて、グループが独立でなくなるからです。マクネマー検定を使います。</li>
+  <li><b>有意でも、因果とは限りません。</b>アプリを使う学生は、もともと勉強熱心かもしれません（<a href="../交絡/index.html">交絡</a>）。</li>
+</ul>
+<div class="ng">フィッシャーの正確確率検定の結果、p &lt; 0.05 だったので、アプリは合格率を大きく上げる。</div>
+<div class="ok">合格した学生は、アプリを使った8人中6人（75%）、使わなかった7人中2人（29%）だった。フィッシャーの正確確率検定（両側）の p値は 0.132 で、5%水準では有意ではなかった。人数が少なく、差の大きさについてはっきりしたことは言えない。</div>
+<p class="note">よい書き方の例の数値は、図の最初の表から計算した値です（ページを開いたときに下で確かめています：<span id="okCheck"></span>）。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>tab &lt;- matrix(c(6, 2,      # 1行目：アプリを使った（合格、不合格）
+                2, 5),     # 2行目：使わなかった（合格、不合格）
+              nrow = 2, byrow = TRUE)
+fisher.test(tab)                           # 両側の p値、オッズ比（条件付き最尤推定）と95%信頼区間
+fisher.test(tab, alternative = "greater")  # 片側（オッズ比が1より大きい向き）</code></pre>
+<h3>Python（scipy）</h3>
+<pre><code>from scipy import stats
+res = stats.fisher_exact([[6, 2], [2, 5]])   # 両側
+print(res.statistic, res.pvalue)             # statistic は表から計算したオッズ比（ad/bc）</code></pre>
+<p class="note">R と Python で p値は同じになりますが、出てくるオッズ比は計算の仕方が違うため一致しません。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<details open>
+  <summary>人数が少ないとき、カイ二乗検定に補正をすれば、フィッシャーの検定にしなくてもよいですか？</summary>
+  <p>いいえ。補正をしても、カイ二乗分布による<b>近似</b>であることは変わりません。補正した p値はフィッシャーの p値に近くなることが多いのですが、かえって遠ざかることもあります。たとえば2節の最初の表では、補正なしが <span id="q0"></span>、補正ありが <span id="q1"></span>、フィッシャーが <span id="q2"></span> で、補正ありのほうがフィッシャーから離れています。期待度数が5未満のマスがある2×2の表では、近似に頼らないフィッシャーの検定を使うほうが確実です。計算の手間も、分析ソフトなら変わりません。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../オッズ比/index.html">オッズ比</a>
+  <a href="../CMH検定/index.html">CMH 検定</a>
+  <a href="../置換検定/index.html">置換検定</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：連続性の補正（イェーツの補正）をしたカイ二乗検定との比較表と、「補正をすればフィッシャーにしなくてよいか」への答えを足した。</li>
+  <li>2026-12-15：作成（統計用語集の1語）。周辺度数を固定したときに起こりうる表をすべて並べ、確率を足して p値になる様子を見る図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+// ---- 2×2表のフィッシャーの検定 ----
+  function fisher(a, b, c, d) {
+    var r1 = a + b, r2 = c + d, c1 = a + c, N = r1 + r2;
+    var lo = Math.max(0, c1 - r2), hi = Math.min(r1, c1), list = [];
+    for (var x = lo; x <= hi; x++) list.push({ a: x, p: Math.exp(lchoose(r1, x) + lchoose(r2, c1 - x) - lchoose(N, c1)) });
+    var pobs = list[a - lo].p, p2 = 0, p1 = 0;
+    list.forEach(function (o) { o.tail = o.p <= pobs * (1 + 1e-7); if (o.tail) p2 += o.p; if (o.a >= a) p1 += o.p; });   // R と同じく、丸めの誤差を少し見込む
+    return { list: list, pobs: pobs, p2: Math.min(1, p2), p1: Math.min(1, p1), r1: r1, r2: r2, c1: c1, c2: N - c1, N: N };
+  }
+  function chisq(a, b, c, d) {   // 連続修正なしのカイ二乗検定（自由度1）
+    var N = a + b + c + d, den = (a + b) * (c + d) * (a + c) * (b + d);
+    if (den === 0) return null;
+    var x2 = N * Math.pow(a * d - b * c, 2) / den;
+    return { x2: x2, p: pZ2(Math.sqrt(x2)) };
+  }
+  window.__page = { fisher: fisher, chisq: chisq };
+
+  var cur = [6, 2, 2, 5], pickA = null;
+  function readCells() {   // 0〜40 の整数にそろえ、そろえた値を入力欄にも戻す
+    return ["ca", "cb", "cc", "cd"].map(function (id) {
+      var raw = $(id).value, v = Math.round(Number(raw)); v = isFinite(v) ? Math.max(0, Math.min(40, v)) : 0;
+      if (raw !== "" && String(v) !== String(raw)) $(id).value = v;
+      return v;
+    });
+  }
+  function fmtPr(p) { return p < 0.0001 ? "0.0001未満" : p.toFixed(4); }
+  function isSig(p) { return p < 0.05 * (1 - 1e-9); }   // 計算の丸めの誤差で、ちょうど 0.05 を有意と判定しないように
+  function setCells(v) { ["ca", "cb", "cc", "cd"].forEach(function (id, i) { $(id).value = v[i]; }); update(); }
+
+  function tableText(a, f) {
+    var b = f.r1 - a, c = f.c1 - a, d = f.r2 - c;
+    return "使った：合格 " + a + "人・不合格 " + b + "人／使わなかった：合格 " + c + "人・不合格 " + d + "人";
+  }
+
+  function draw(f, aObs) {
+    var svg = $("bars"); clear(svg);
+    var L = 56, R = 624, T = 14, B = 250;
+    var k = f.list.length, w = (R - L) / k;
+    var pmax = Math.max.apply(null, f.list.map(function (o) { return o.p; }));
+    var top = pmax <= 0.1 ? Math.ceil(pmax * 50) / 50 : Math.ceil(pmax * 10) / 10;
+    var sy = function (v) { return B - v / top * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    var step = top / 4;
+    for (var j = 0; j <= 4; j++) {
+      var v = step * j;
+      el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: j === 0 ? "#57606a" : "#eef1f4" }, g);
+      el(svg, "text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = v.toFixed(top < 0.1 ? 3 : 2);
+    }
+    el(svg, "text", { x: 12, y: (T + B) / 2, "text-anchor": "middle", "font-size": "12", fill: "#1f2328", transform: "rotate(-90 12 " + (T + B) / 2 + ")" }).textContent = "確率";
+    var every = k > 30 ? 5 : k > 15 ? 2 : 1;
+    f.list.forEach(function (o, i) {
+      var x = L + i * w, col = o.a === aObs ? "#E69F00" : o.tail ? "#0072B2" : "#8c959f";
+      var bar = el(svg, "rect", { x: x + w * 0.12, y: sy(o.p), width: w * 0.76, height: Math.max(0.5, B - sy(o.p)), fill: col, cursor: "pointer",
+        stroke: o.a === pickA ? "#1f2328" : "none", "stroke-width": 2 });
+      bar.addEventListener("click", function () { pickA = o.a; update(); });
+      if (o.a % every === 0 || o.a === aObs) el(svg, "text", { x: x + w / 2, y: B + 16, "text-anchor": "middle", "font-size": "12", fill: o.a === aObs ? "#1f2328" : "#57606a", "font-weight": o.a === aObs ? "700" : "400" }).textContent = o.a;
+    });
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "「アプリを使った・合格」の人数（合計は固定）";
+  }
+
+  function update() {
+    cur = readCells();
+    var a = cur[0], b = cur[1], c = cur[2], d = cur[3];
+    var f = fisher(a, b, c, d);
+    $("r1").textContent = f.r1; $("r2").textContent = f.r2; $("c1").textContent = f.c1; $("c2").textContent = f.c2; $("nn").textContent = f.N;
+    if (f.r1 === 0 || f.r2 === 0 || f.c1 === 0 || f.c2 === 0) {
+      clear($("bars")); $("explain").textContent = "行か列の合計に 0 があると、比べるものがないので検定できません。";
+      ["rPobs", "rP", "rP1", "rOR", "rChi", "rExp"].forEach(function (id) { $(id).textContent = "—"; }); $("pick").textContent = ""; return;
+    }
+    if (pickA === null || pickA < f.list[0].a || pickA > f.list[f.list.length - 1].a) pickA = a;
+    draw(f, a);
+    var po = f.list[pickA - f.list[0].a];
+    $("pick").textContent = "選んだ表（左上が " + pickA + "人）：" + tableText(pickA, f) + "。この表が出る確率は " + fmtPr(po.p) + "。" +
+      (pickA === a ? "これが今回の表です。" : po.tail ? "今回の表と同じか、それより起こりにくい表なので p値に足します。" : "今回の表より起こりやすい表なので p値には足しません。");
+    $("rPobs").textContent = fmtPr(f.pobs);
+    $("rP").textContent = fmtP(f.p2);
+    $("rP1").textContent = fmtP(f.p1);
+    $("rOR").textContent = (b * c === 0) ? (a * d === 0 ? "計算できない（0 のマスがある）" : "∞（0 のマスがある）") : (a * d / (b * c) < 0.01 ? (a * d / (b * c)).toPrecision(2) : num(a * d / (b * c), 2));
+    var ch = chisq(a, b, c, d);
+    $("rChi").textContent = ch ? fmtP(ch.p) : "—";
+    var ex = [f.r1 * f.c1, f.r1 * f.c2, f.r2 * f.c1, f.r2 * f.c2].map(function (v) { return v / f.N; });
+    var emin = Math.min.apply(null, ex);
+    $("rExp").textContent = emin.toFixed(1) + " 人" + (emin < 5 ? "（5未満）" : "");
+    var nTail = f.list.filter(function (o) { return o.tail; }).length;
+    $("explain").textContent = "合計を固定すると、作れる表は " + f.list.length + "通りです。そのうち今回の表と同じか、それより起こりにくい表は " + nTail +
+      "通りで、その確率の合計が p値 " + fmtP(f.p2) + " です。" + (isSig(f.p2) ? "5%より小さいので、有意水準5%で有意です。" : (f.p2 > 0.999 ? "今回の表は、関係がないときにいちばん起こりやすい表なので、偏りはまったく珍しくありません。" : "5%以上なので、有意水準5%では有意ではありません。偏りが偶然でも、この程度はめずらしくありません。")) +
+      (ch && emin < 5 ? "期待度数が5未満のマスがあるため、カイ二乗検定の p値は近似が粗い可能性があります。" : "");
+  }
+  ["ca", "cb", "cc", "cd"].forEach(function (id) { $(id).addEventListener("input", function () { pickA = null; update(); }); });
+  $("preset1").addEventListener("click", function () { pickA = null; setCells([6, 2, 2, 5]); });
+  $("preset2").addEventListener("click", function () { pickA = null; setCells([12, 4, 4, 10]); });
+  $("preset3").addEventListener("click", function () { pickA = null; setCells([4, 4, 4, 4]); });
+  update();
+  // よくある質問の3つの p値を、最初の表から計算する
+  (function () {
+    var a = 6, b = 2, c = 2, d = 5, N = a + b + c + d, e = (a + b) * (a + c) / N, inv = N * N * N / ((a + b) * (c + d) * (a + c) * (b + d));
+    var x = Math.pow(Math.max(0, Math.abs(a - e) - 0.5), 2) * inv;
+    $("q0").textContent = fmtP(chisq(a, b, c, d).p); $("q1").textContent = fmtP(pZ2(Math.sqrt(x))); $("q2").textContent = fmtP(fisher(a, b, c, d).p2);
+  })();
+  // 本文の「よい書き方」の数値を、最初の表から確かめる
+  (function () { var f0 = fisher(6, 2, 2, 5); $("okCheck").textContent = "p = " + fmtP(f0.p2) + "、合格率 " + Math.round(600 / 8) + "% と " + Math.round(200 / 7) + "%"; })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>順位相関（スピアマン）：値を順位に置き換えて、外れ値に振り回されにくくする</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、スピアマンの順位相関係数を説明する解説ページです。勉強時間とテストの点の仮のデータで、外れた1人の点をつまみで動かすと、ピアソンの相関係数は大きく変わり、スピアマンの順位相関係数は変わりにくいことを確かめられます。直線ではないが単調な関係ではスピアマンの方が関係の強さをよく表すこと、U字の関係はどちらでも捉えられないことも説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 相関</nav>
+<h1>順位相関（スピアマン）：値を順位に置き換えて、外れ値に振り回されにくくする</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>スピアマンの順位相関係数</b>（記号は <i>ρ</i>、ロー）は、2つの変数の値をそれぞれ<b>順位</b>に置き換えてから計算する相関係数です。「一方が大きい人ほど、もう一方も大きいか」という<b>並び順の一致</b>の度合いを、−1 から 1 の数で表します。</p>
+  <p>ふつうの相関係数（<b>ピアソンの相関係数</b> <i>r</i>）は、点がどれだけ<b>直線</b>に沿って並ぶかを測ります。スピアマンは、直線でなくても「増えれば増える」（<b>単調</b>）なら 1 に近くなり、極端な値が1つあっても大きくは動きません。</p>
+  <p>たとえるなら、ピアソンは「点数そのもの」を比べ、スピアマンは「クラスで何番目か」だけを比べます。1人がとびぬけた点を取っても、その人の順位は「1番」以上にはなりません。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：外れた1人を動かす</h2>
+<p>12人の学生の「1週間の勉強時間」と「テストの点」の、<b>作った仮のデータ</b>です。データの形をボタンで選び、「外れた1人を加える」を押してから、その人（勉強時間30時間）の点をつまみで動かしてください。左は元の値、右は順位に置き換えた図です。スピアマンの順位相関係数は、右の図で計算したピアソンの相関係数と同じものです。</p>
+
+<div class="fig">
+  <div class="steps" id="dataBtns">
+    <button type="button" data-k="lin" aria-pressed="true">ほぼ直線</button>
+    <button type="button" data-k="cur" aria-pressed="false">曲がっているが単調（頭打ち）</button>
+    <button type="button" data-k="none" aria-pressed="false">ほとんど関係なし</button>
+  </div>
+  <div class="steps">
+    <button type="button" id="outBtn" aria-pressed="false">外れた1人を加える</button>
+  </div>
+  <div class="slider">
+    <label for="oy">外れた1人（勉強時間30時間）の点：<b id="oyVal"></b></label><br>
+    <input type="range" id="oy" min="0" max="100" step="5" value="0" disabled>
+  </div>
+  <svg id="sc" viewBox="0 0 640 320" role="img" aria-label="元の値の散布図と、順位に置き換えた散布図"></svg>
+  <div class="legend"><span style="--c:#0072B2">12人の学生</span><span style="--c:#E69F00">外れた1人</span><span style="--c:#8c959f">灰色の線は、その図で引いた回帰直線</span></div>
+  <div class="readout">
+    <span>人数：<b id="rN"></b></span>
+    <span>ピアソンの相関係数 <i>r</i>：<b id="rP"></b></span>
+    <span>スピアマンの順位相関係数 <i>ρ</i>：<b id="rS"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>「ほぼ直線」で外れた1人を加え、点を0にする</b>：ピアソンの <i>r</i> は大きく下がり、マイナスにまでなります。スピアマンの <i>ρ</i> も下がりますが、下がり方はずっと小さくなります。</li>
+  <li><b>「ほとんど関係なし」で外れた1人を加え、点を100にする</b>：12人の間には関係がほとんどないのに、1人だけでピアソンの <i>r</i> が大きくなります。</li>
+  <li><b>外れた1人を取り除いてから「曲がっているが単調」を選ぶ</b>：勉強時間が増えるほど点は必ず上がっていますが、伸びは頭打ちです。スピアマンの <i>ρ</i> は 1 になり、ピアソンの <i>r</i> は 1 より小さくなります。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>ピアソンの相関係数</h3>
+<p>2つの変数 <i>x</i>（勉強時間）と <i>y</i>（点）が、平均からどちらに同時にずれているかを測ります。</p>
+<div class="eq"><i>r</i> = Σ（<i>x</i> − <i>x</i>の平均）（<i>y</i> − <i>y</i>の平均） ÷ √{ Σ（<i>x</i> − <i>x</i>の平均）<sup>2</sup> × Σ（<i>y</i> − <i>y</i>の平均）<sup>2</sup> }</div>
+<p>Σ は「全員分を足す」という意味です。平均から遠い値ほど、ずれを掛け合わせた値が大きくなるので、極端な値を持つ1人が結果を大きく動かします。</p>
+
+<h3>スピアマンの順位相関係数</h3>
+<ol>
+  <li><i>x</i> を小さい順に 1, 2, 3, … と順位に置き換えます。<i>y</i> も同じようにします。</li>
+  <li>同じ値（同順位）があるときは、順位の平均を付けます。3位と4位が同じ値なら、どちらも 3.5位にします。</li>
+  <li>順位どうしでピアソンの相関係数を計算します。これが <i>ρ</i> です。</li>
+</ol>
+<p>順位は 1 から人数までの範囲にしか動かないので、30時間勉強した人も「勉強時間が一番多い人」として扱われます。そのため外れ値の影響が小さくなります。また、順位だけを見るので、関係が直線でも曲線でも、<b>一方が増えると他方が必ず増える</b>（単調増加）で同じ値がなければ、2つの順位が完全にそろうので <i>ρ</i> = 1、必ず減るなら <i>ρ</i> = −1 になります。</p>
+<details>
+  <summary>同順位がないときの簡単な式</summary>
+  <p>同じ値がないときは、各人の順位の差 <i>d</i>（<i>x</i> の順位 − <i>y</i> の順位）を使って、次の式でも同じ値になります。<i>n</i> は人数です。</p>
+  <div class="eq"><i>ρ</i> = 1 − 6 Σ<i>d</i><sup>2</sup> ÷ { <i>n</i>（<i>n</i><sup>2</sup> − 1）}</div>
+  <p>同じ値があるときは、この式はそのままでは使えません（同じ値が多いと大きくずれます）。分析ソフトは、上の手順（順位の平均を付けてからピアソンの相関係数を計算する）で求めます。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>指標</th><th>何を測るか</th><th>外れ値</th><th>向いている場面</th></tr></thead>
+  <tbody>
+    <tr><td>ピアソンの <i>r</i></td><td>直線的な関係の強さ</td><td>影響を受けやすい</td><td>両方が量の変数（点数、金額、時間）で、散布図が直線に近いとき</td></tr>
+    <tr><td>スピアマンの <i>ρ</i></td><td>単調な関係（増えれば増える）の強さ。順位どうしの相関</td><td>受けにくい</td><td>曲がっているが単調なとき、外れ値があるとき、順位や5段階の回答のような順序の変数</td></tr>
+    <tr><td>ケンドールの <i>τ</i>（タウ）</td><td>2人ずつ組にして、並び順が一致する組の割合から作る</td><td>受けにくい</td><td>人数が少ないとき、同順位が多いとき。値はスピアマンより小さめに出るので、両者を直接比べない</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>まず散布図を描きます。</b>相関係数は1つの数に縮めた要約なので、形（直線か、曲がっているか、外れ値があるか）は図を見ないと分かりません。</li>
+  <li><b>U字や山形の関係は、スピアマンでも捉えられません。</b>気温と電気代（暖房と冷房）のように、途中で増減の向きが変わる関係では、左右がほぼ対称なら、どちらの係数も 0 に近くなることがあります（左右が非対称なら、大きめの値が出ることもあり、それでも形は表せません）。作った仮の12か月分のデータでは、ピアソンの <i>r</i> = <b id="uP"></b>、スピアマンの <i>ρ</i> = <b id="uS"></b> でした。「相関がない＝関係がない」ではありません。</li>
+  <li><b>外れ値は「スピアマンに変えれば済む」ものではありません。</b>入力ミスなのか、本当にそういう人がいるのかを先に確かめます。本当の値なら、両方の係数を示して違いを説明するのが丁寧です。</li>
+  <li><b>相関は因果ではありません。</b>勉強時間と点の相関が強くても、もともと得意な学生ほど長く勉強する、といった<a href="../交絡/index.html">交絡</a>の可能性があります。</li>
+  <li><b>どちらの係数を使うかは、結果を見る前に決めます。</b>両方計算して、有意になった方だけを報告するのは避けます。</li>
+</ul>
+<div class="ng">スピアマンの順位相関係数が <span class="uS2"></span> と小さかったので、気温と電気代には関係がない。</div>
+<div class="ok">気温と電気代のスピアマンの順位相関係数は <span class="uS2"></span> と小さかったが、散布図では低い気温と高い気温の両方で電気代が高いU字の形が見られた。順位相関は単調な関係しか測らないため、関係の有無はこの係数だけでは判断できない。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は、R の例では日本語（勉強時間、点）、Python の例では英語（hours, score）にしています。</p>
+<h3>R</h3>
+<pre><code>cor(d$勉強時間, d$点, method = "pearson")    # ピアソンの r
+cor(d$勉強時間, d$点, method = "spearman")   # スピアマンの ρ
+cor.test(d$勉強時間, d$点, method = "spearman", exact = FALSE)   # ρ の検定（近似の p値。人数が少ないときは置換検定も検討）
+plot(d$勉強時間, d$点)                        # 散布図を必ず見る</code></pre>
+<h3>Python（scipy、pandas）</h3>
+<pre><code>from scipy import stats
+print(stats.pearsonr(df["hours"], df["score"]))    # r と p値
+print(stats.spearmanr(df["hours"], df["score"]))   # ρ と p値
+print(df[["hours", "score"]].corr(method="spearman"))   # 相関行列の形で出す</code></pre>
+<h3 id="default">指定しないとどうなるか</h3>
+<p><b>検定</b>の p値の求め方が違います。R の <code>cor.test</code> は、同点がなければ、9人以下は正確法、1,290人以下はそれに近い計算をします。Python の <code>spearmanr</code> は、いつも t分布による近似です。上の R の例は <code>exact = FALSE</code> を書いて、近似にそろえています。また、<code>cor</code> は、何も指定しないとピアソンの相関係数になります。</p>
+<div class="ok"><b>スピアマン</b>の順位相関係数を求め、t分布による近似で検定した。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../相関分析の基本と種類/index.html">相関分析の基本と種類</a>
+  <a href="../相関行列/index.html">相関行列</a>
+  <a href="../リッカート尺度/index.html">リッカート尺度</a>
+  <a href="../Mann-Whitney検定/index.html">Mann-Whitney検定</a>
+  <a href="../Wilcoxon符号順位検定/index.html">Wilcoxon符号順位検定</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-15：作成。統計用語集の1語として、外れた1人の点を動かしてピアソンとスピアマンの違いを見る図と、元の値と順位の散布図を並べる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 計算（外部の部品を使わない） ----
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function pearson(x, y) {
+    var mx = mean(x), my = mean(y), sxy = 0, sxx = 0, syy = 0;
+    for (var i = 0; i < x.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); syy += (y[i] - my) * (y[i] - my); }
+    return sxy / Math.sqrt(sxx * syy);
+  }
+  function ranks(a) {                                       // 同順位は順位の平均
+    var idx = a.map(function (v, i) { return i; }).sort(function (i, j) { return a[i] - a[j]; });
+    var r = new Array(a.length);
+    for (var k = 0; k < idx.length;) {
+      var j = k; while (j + 1 < idx.length && a[idx[j + 1]] === a[idx[k]]) j++;
+      for (var t = k; t <= j; t++) r[idx[t]] = (k + j) / 2 + 1;
+      k = j + 1;
+    }
+    return r;
+  }
+  function spearman(x, y) { return pearson(ranks(x), ranks(y)); }
+  function num(v, d) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  window.__stat = { pearson: pearson, ranks: ranks, spearman: spearman };
+
+  // ---- 仮のデータ ----
+  var X = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  var DATA = {
+    lin: { y: [47, 44, 54, 54, 65, 61, 69, 67, 80, 79, 86, 88], name: "ほぼ直線" },
+    cur: { y: [38, 57, 69, 77, 82, 86, 89, 91, 93, 94, 95, 96], name: "曲がっているが単調" },
+    none: { y: [62, 75, 48, 70, 55, 81, 58, 66, 73, 50, 64, 60], name: "ほとんど関係なし" }
+  };
+  var OX = 30;
+  var key = "lin", outOn = false, oy = 0;
+
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function fitLine(x, y) { var mx = mean(x), my = mean(y), sxy = 0, sxx = 0; for (var i = 0; i < x.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); } var b = sxy / sxx; return { a: my - b * mx, b: b }; }
+
+  function panel(svg, x0, title, xs, ys, xlab, ylab, xr, yr, xt, yt, isOut) {
+    var L = x0 + 44, R = x0 + 300, T = 30, B = 260;
+    var sx = function (v) { return L + (v - xr[0]) / (xr[1] - xr[0]) * (R - L); };
+    var sy = function (v) { return B - (v - yr[0]) / (yr[1] - yr[0]) * (B - T); };
+    var g = el(svg, "g", { "font-size": "11", fill: "#57606a" });
+    xt.forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }, g); el(svg, "text", { x: sx(v), y: B + 14, "text-anchor": "middle" }, g).textContent = v; });
+    yt.forEach(function (v) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g); el(svg, "text", { x: L - 5, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = v; });
+    el(svg, "rect", { x: L, y: T, width: R - L, height: B - T, fill: "none", stroke: "#d0d7de" });
+    el(svg, "text", { x: (L + R) / 2, y: 18, "text-anchor": "middle", "font-size": "13", fill: "#1f2328", "font-weight": "600" }).textContent = title;
+    el(svg, "text", { x: (L + R) / 2, y: B + 32, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = xlab;
+    el(svg, "text", { x: x0 + 12, y: (T + B) / 2, "text-anchor": "middle", "font-size": "12", fill: "#1f2328", transform: "rotate(-90 " + (x0 + 12) + " " + ((T + B) / 2) + ")" }).textContent = ylab;
+    var f = fitLine(xs, ys);
+    var lx0 = xr[0], lx1 = xr[1];
+    var clipY = function (v) { return Math.max(yr[0], Math.min(yr[1], v)); };
+    // 回帰直線を枠の中に収める
+    var pts = [];
+    [lx0, lx1].forEach(function (xx) { pts.push([xx, f.a + f.b * xx]); });
+    if (Math.abs(f.b) > 1e-12) {
+      [yr[0], yr[1]].forEach(function (yy) { var xx = (yy - f.a) / f.b; if (xx > lx0 && xx < lx1) pts.push([xx, yy]); });
+    }
+    pts = pts.filter(function (p) { return p[1] >= yr[0] - 1e-9 && p[1] <= yr[1] + 1e-9; }).sort(function (a, b) { return a[0] - b[0]; });
+    if (pts.length >= 2) el(svg, "line", { x1: sx(pts[0][0]), y1: sy(clipY(pts[0][1])), x2: sx(pts[pts.length - 1][0]), y2: sy(clipY(pts[pts.length - 1][1])), stroke: "#8c959f", "stroke-width": 2, "stroke-dasharray": "5 4" });
+    xs.forEach(function (v, i) {
+      var out = isOut && i === xs.length - 1;
+      el(svg, "circle", { cx: sx(v), cy: sy(ys[i]), r: out ? 7 : 5, fill: out ? "#E69F00" : "#0072B2", "fill-opacity": 0.85, stroke: "#fff", "stroke-width": 1 });
+    });
+  }
+
+  function draw() {
+    var xs = X.slice(), ys = DATA[key].y.slice();
+    if (outOn) { xs.push(OX); ys.push(oy); }
+    var n = xs.length, rp = pearson(xs, ys), rs = spearman(xs, ys);
+    var svg = document.getElementById("sc"); clear(svg);
+    panel(svg, 0, "元の値", xs, ys, "1週間の勉強時間（時間）", "テストの点", [0, 32], [0, 100], [0, 10, 20, 30], [0, 25, 50, 75, 100], outOn);
+    var rx = ranks(xs), ry = ranks(ys);
+    var ticks = n === 13 ? [1, 4, 7, 10, 13] : [1, 4, 7, 10, 12];
+    panel(svg, 320, "順位に置き換えた値", rx, ry, "勉強時間の順位", "点の順位", [0, n + 1], [0, n + 1], ticks, ticks, outOn);
+    document.getElementById("rN").textContent = n + " 人";
+    document.getElementById("rP").textContent = num(rp, 3);
+    document.getElementById("rS").textContent = num(rs, 3);
+    var base = { p: pearson(X, DATA[key].y), s: spearman(X, DATA[key].y) };
+    var msg;
+    if (!outOn) {
+      msg = "「" + DATA[key].name + "」の12人では、ピアソンの r = " + num(base.p, 3) + "、スピアマンの ρ = " + num(base.s, 3) + " です。";
+      if (key === "cur") msg += "勉強時間が多い人ほど点が必ず高いので、順位は完全にそろい、ρ = 1 になります。伸びが頭打ちで直線からずれているため、r は 1 より小さくなります。";
+      else if (key === "lin") msg += "点がほぼ直線に並ぶときは、2つの係数はほとんど同じになります。";
+      else msg += "どちらも 0 に近く、勉強時間と点の間に目立った関係はありません。";
+      msg += "「外れた1人を加える」を押して、その人の点を動かしてみてください。";
+    } else {
+      var dp = rp - base.p, ds = rs - base.s;
+      msg = "外れた1人（30時間、" + oy + "点）を加えると、ピアソンの r は " + num(base.p, 3) + " から " + num(rp, 3) + " へ（" + (dp >= 0 ? "+" : "−") + Math.abs(dp).toFixed(3) + "）、スピアマンの ρ は " + num(base.s, 3) + " から " + num(rs, 3) + " へ（" + (ds >= 0 ? "+" : "−") + Math.abs(ds).toFixed(3) + "）変わりました。";
+      if (Math.abs(dp) > Math.abs(ds) + 0.05) msg += "1人だけでピアソンの r の方が大きく動いています。右の図では、この人の勉強時間は「一番多い」という順位にすぎないので、ρ の動きは小さくなります。";
+      else if (Math.abs(ds) > Math.abs(dp) + 0.05) msg += "この位置では、スピアマンの ρ の方が大きく動いています。順位相関が外れ値に必ず強いわけではありません。";
+      else msg += "この位置では、2つの係数の動きは同じくらいです。点を0や100に近づけると違いが大きくなります。";
+    }
+    document.getElementById("explain").textContent = msg;
+  }
+
+  var dataBtns = document.querySelectorAll("#dataBtns button");
+  Array.prototype.forEach.call(dataBtns, function (b) {
+    b.addEventListener("click", function () {
+      key = b.getAttribute("data-k");
+      Array.prototype.forEach.call(dataBtns, function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      draw();
+    });
+  });
+  document.getElementById("outBtn").addEventListener("click", function (e) {
+    outOn = !outOn;
+    var b = document.getElementById("outBtn");
+    b.setAttribute("aria-pressed", outOn ? "true" : "false");
+    b.textContent = outOn ? "外れた1人を取り除く" : "外れた1人を加える";
+    document.getElementById("oy").disabled = !outOn;
+    draw();
+  });
+  document.getElementById("oy").addEventListener("input", function (e) {
+    oy = Number(e.target.value); document.getElementById("oyVal").textContent = oy + " 点"; draw();
+  });
+  document.getElementById("oyVal").textContent = oy + " 点";
+  draw();
+
+  // ---- 注意点：U字のデータ ----
+  var UT = [2, 4, 7, 10, 13, 16, 18, 21, 24, 27, 30, 32];                   // 月の平均気温（℃、仮）
+  var UY = UT.map(function (t) { return Math.round(60 + 0.12 * (t - 16.5) * (t - 16.5)) / 10; });   // 電気代（千円、仮）
+  document.getElementById("uP").textContent = num(pearson(UT, UY), 2);
+  document.getElementById("uS").textContent = num(spearman(UT, UY), 2);
+  Array.prototype.forEach.call(document.querySelectorAll(".uS2"), function (e) { e.textContent = num(spearman(UT, UY), 2); });
+  window.__u = { t: UT, y: UY };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AUC・ROC：しきい値を決める前に、2つのグループをどれだけ見分けられるかを測る</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、ROC曲線と AUC を説明する解説ページです。迷惑メールと普通のメールに付けた「迷惑メールらしさ」の点数の仮のデータで、しきい値のつまみを動かすと、混同行列の4つの数とROC曲線上の点が動く様子を確かめられます。AUC は「迷惑メールと普通のメールを1通ずつ選んだとき、迷惑メールの方に高い点が付く確率」であること、陽性が少ないと正解率が当てにならないことも説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  #cm td, #cm th { text-align: center; font-variant-numeric: tabular-nums; }
+  #cm td:first-child { text-align: left; }
+  #cm td.hit { background: #e6f4ef; }
+  #cm td.miss { background: #fdf3e1; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 機械学習・予測</nav>
+<h1>AUC・ROC：しきい値を決める前に、2つのグループをどれだけ見分けられるかを測る</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>迷惑メールのフィルターのように、予測のモデルは「迷惑メールらしさ」のような<b>点数</b>を出し、点数が<b>しきい値</b>（境目）以上なら「迷惑メール」と判定します。しきい値を下げれば迷惑メールを多く捕まえられますが、普通のメールを誤って迷惑メールにすることも増えます。</p>
+  <p><b>ROC曲線</b>は、しきい値をいろいろに変えたときの「捕まえた割合」と「誤って捕まえた割合」の組を、1本の線にしたものです。<b>AUC</b>（ROC曲線の下の面積）は、しきい値をどこにするかと関係なく、点数が2つのグループをどれだけ見分けられているかを 0〜1 の数で表します。でたらめな点数なら 0.5 くらい、完全に見分けられれば 1 です（0.5 より小さいのは、点数の向きが逆になっているときです）。</p>
+  <p>AUC には分かりやすい意味があります。迷惑メールと普通のメールを1通ずつでたらめに選んだとき、<b>迷惑メールの方に高い点数が付いている確率</b>です（同じ点数になる確率の半分を足します）。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：しきい値を動かす</h2>
+<p>迷惑メールと普通のメールに、あるフィルターが付けた「迷惑メールらしさ」の点数（0〜100点）の、<b>作った仮のデータ</b>です。点数は、2つのグループで平均の違う正規分布から乱数で作っています。しきい値のつまみを動かすと、判定の結果（混同行列）と、ROC曲線の上の点が動きます。</p>
+
+<div class="fig">
+  <div class="slider">
+    <label for="th">しきい値（この点数以上を「迷惑メール」と判定）：<b id="thVal"></b></label><br>
+    <input type="range" id="th" min="0" max="101" step="1" value="50">
+  </div>
+  <div class="slider">
+    <label for="sep">フィルターの見分ける力（2つのグループの平均の差）：<b id="sepVal"></b></label><br>
+    <input type="range" id="sep" min="0" max="5" step="1" value="3">
+  </div>
+  <div class="steps" style="margin-top:12px">
+    <button type="button" id="bal" aria-pressed="true">迷惑メール 100通・普通 100通</button>
+    <button type="button" id="imb" aria-pressed="false">迷惑メール 20通・普通 180通</button>
+    <button type="button" id="redraw">取り直す</button>
+  </div>
+  <svg id="dist" viewBox="0 0 640 250" role="img" aria-label="2つのグループの点数の分布としきい値"></svg>
+  <div class="legend"><span style="--c:#E69F00">迷惑メール（上向きの棒）</span><span style="--c:#0072B2">普通のメール（下向きの棒）</span><span style="--c:#1f2328">縦の線：しきい値。右側が「迷惑メール」と判定</span></div>
+  <div class="twofig">
+    <div>
+      <div class="tablewrap">
+      <table id="cm">
+        <thead><tr><th></th><th>「迷惑」と判定</th><th>「普通」と判定</th></tr></thead>
+        <tbody>
+          <tr><td>本当は迷惑メール</td><td class="hit" id="tp"></td><td class="miss" id="fn"></td></tr>
+          <tr><td>本当は普通のメール</td><td class="miss" id="fp"></td><td class="hit" id="tn"></td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="readout" style="flex-direction:column; gap:2px">
+        <span>感度（迷惑メールのうち捕まえた割合）：<b id="rTpr"></b></span>
+        <span>偽陽性率（普通のメールのうち誤って捕まえた割合）：<b id="rFpr"></b></span>
+        <span>適合率（「迷惑」と判定したうち本当に迷惑メールの割合）：<b id="rPpv"></b></span>
+        <span>正解率（全体のうち正しく判定した割合）：<b id="rAcc"></b></span>
+      </div>
+    </div>
+    <div>
+      <svg id="roc" viewBox="0 0 300 300" role="img" aria-label="ROC曲線といまのしきい値の点"></svg>
+      <div class="readout"><span>AUC：<b id="rAuc"></b></span></div>
+    </div>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<p>試してほしいのは次の4つです。</p>
+<ul>
+  <li><b>しきい値を0から101まで動かす</b>：ROC曲線の上の点が、右上（全部を「迷惑」と判定）から左下（全部を「普通」と判定）まで線に沿って動きます。ROC曲線は、すべてのしきい値の結果をつないだものです。</li>
+  <li><b>見分ける力を0にする</b>：2つのグループの点数の分布が重なり、ROC曲線は斜めの点線に近づき、AUC は 0.5 くらいになります。でたらめに判定するのと同じです。</li>
+  <li><b>見分ける力を一番大きくする</b>：分布がほとんど重ならず、ROC曲線は左上の角に近づき、AUC は 1 に近づきます。</li>
+  <li><b>「迷惑メール 20通・普通 180通」にする</b>：しきい値を一番上（101点）まで上げて全部を「普通」と判定しても、正解率は 90% になります。正解率だけを見ると、迷惑メールを1通も捕まえないフィルターが良く見えてしまいます。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>混同行列と2つの割合</h3>
+<p>判定の結果は、本当の答えとの組み合わせで4つに分かれます（混同行列）。陽性（ここでは迷惑メール）を正しく捕まえた数を TP、見逃した数を FN、陰性（普通のメール）を誤って捕まえた数を FP、正しく通した数を TN と書きます。</p>
+<div class="eq">感度（真陽性率） = TP ÷ (TP + FN)　　偽陽性率 = FP ÷ (FP + TN)</div>
+<p>感度は「迷惑メールのうち、何割を捕まえたか」、偽陽性率は「普通のメールのうち、何割を誤って捕まえたか」です。<b>1 − 偽陽性率</b>を<b>特異度</b>（普通のメールを正しく通した割合）と言います。</p>
+
+<h3>ROC曲線と AUC</h3>
+<p>横軸に偽陽性率、縦軸に感度をとり、しきい値を一番高いところから一番低いところまで動かしたときの点をつないだ線が ROC曲線です。左上の角（偽陽性率 0、感度 1）に近いほど、よく見分けられています。斜めの点線は、でたらめに判定した場合の線です。</p>
+<p>AUC は ROC曲線の下の面積で、次のように言い換えられます。</p>
+<div class="eq">AUC ＝ 迷惑メールと普通のメールを1通ずつ選んだとき、迷惑メールの方の点数が高い確率（同じ点数なら半分と数える）</div>
+<p>図の AUC は、すべての組（100通 × 100通 = 10,000組など）を数えて計算しています。この値は、順位を使う <a href="../Mann-Whitney検定/index.html">Mann-Whitney検定</a>の統計量 <i>U</i>（迷惑メールの側から数えたもの）を、組の数（迷惑メールの数 × 普通のメールの数）で割ったものと同じです。</p>
+<details>
+  <summary>しきい値はどう決めるのか</summary>
+  <p>AUC はしきい値を決めずに見分ける力を測る指標なので、実際に使うしきい値は別に決めます。迷惑メールを見逃す損と、大事なメールを迷惑メールにしてしまう損のどちらが大きいかで決めるのが基本です。目安として、感度 + 特異度 − 1 が最大になる点（ROC曲線で、斜めの点線より上への縦の差が一番大きい点。ユーデン指数）を使うこともあります。しきい値を決めるデータと、性能を確かめるデータは分けます。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>指標</th><th>何を表すか</th><th>しきい値</th><th>陽性の割合が変わると</th></tr></thead>
+  <tbody>
+    <tr><td>正解率</td><td>全体のうち正しく判定した割合</td><td>決める必要がある</td><td>変わることがある。陽性が少ないと、全部を陰性と判定するだけで高くなる</td></tr>
+    <tr><td>感度・特異度</td><td>陽性・陰性それぞれのうち正しく判定した割合</td><td>決める必要がある</td><td>グループごとの割合なので、各グループの中の点数の分布が同じなら変わらない</td></tr>
+    <tr><td>適合率</td><td>陽性と判定したうち、本当に陽性の割合</td><td>決める必要がある</td><td>陽性が少ないと低くなる</td></tr>
+    <tr><td>AUC</td><td>陽性と陰性を1つずつ選んだとき、陽性の点数が高い確率（同点は半分）</td><td>決めなくてよい</td><td>各グループの中の点数の分布が同じなら変わらない。ただし陽性がとても少ないときは、PR曲線（適合率と感度）も見る</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>AUC は学習に使っていないデータで計算します。</b>モデルを作ったデータで計算すると、高く出すぎます（過学習。<a href="../勾配ブースティング/index.html">勾配ブースティング</a>のページを参照）。</li>
+  <li><b>AUC が高くても、実際のしきい値での性能は別に示します。</b>使うしきい値での感度・特異度・適合率を、混同行列と一緒に書きます。</li>
+  <li><b>陽性が少ないときは、正解率で評価しません。</b>図の「20通・180通」のように、何もしなくても正解率が高くなります。</li>
+  <li><b>AUC は「並び順」だけを見ます。</b>「迷惑メールである確率 30%」と出た中で本当に30%が迷惑メールか（予測の確率が当たっているか）は、AUC では分かりません。</li>
+  <li><b>AUC の目安（0.7 以上なら許容できる、など）は分野によって違います。</b>同じデータで、ほかのモデルや簡単な方法と比べて示すと説得力が増します。</li>
+</ul>
+<div class="ng">モデルの正解率は 90% で、高い精度で退会者を予測できた（退会者は全体の10%）。</div>
+<div class="ok">テストデータでの AUC は 0.81 だった。しきい値 0.3 では、退会者のうち 72% を捕まえ（感度）、退会しなかった人のうち 15% を誤って退会と判定した（偽陽性率）。退会者は全体の10%なので、全員を「退会しない」と判定するだけでも正解率は 90% になる点に注意が必要である。</div>
+<p class="note">上の例の数値は、書き方を示すための仮の数値です。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">y は本当の答え（1 = 迷惑メール、0 = 普通のメール）、score はモデルの点数（テストデータのもの）とします。</p>
+<h3>R（pROC パッケージ）</h3>
+<pre><code>library(pROC)
+r &lt;- roc(response = y, predictor = score, levels = c(0, 1), direction = "&lt;")   # 0 = 陰性、1 = 陽性、点数が高いほど陽性
+auc(r)                                               # AUC
+ci.auc(r)                                            # AUC の95%信頼区間
+plot(r)                                              # ROC曲線
+table(本当 = factor(y, levels = c(1, 0)),
+      判定 = factor(as.integer(score &gt;= 50), levels = c(1, 0)))   # しきい値 50 の混同行列（図と同じく陽性が先）</code></pre>
+<h3>Python（scikit-learn）</h3>
+<pre><code>from sklearn.metrics import roc_auc_score, roc_curve, confusion_matrix
+print(roc_auc_score(y, score))                       # AUC
+fpr, tpr, thr = roc_curve(y, score)                  # ROC曲線の点（偽陽性率、感度、しきい値）
+print(confusion_matrix(y, (score &gt;= 50).astype(int), labels=[1, 0]))  # しきい値 50 の混同行列（行：本当、列：判定。陽性が先）</code></pre>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>R の <code>pROC::roc</code> は、何も指定しないと、<b>点数が高いほど陽性か、低いほど陽性かを、データから自動で決めます</b>。予測が逆向きでも AUC が0.5を超えて見えることがあるので、<code>levels</code> と <code>direction</code> を指定します。Python の <code>roc_auc_score</code> は、0と1の2つに分けるとき、いつも「点数が高いほど1（陽性）」で計算します。</p>
+<div class="ok">点数が<b>高いほど陽性</b>として、ROC曲線を求めた。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../勾配ブースティング/index.html">勾配ブースティング</a>
+  <a href="../Mann-Whitney検定/index.html">Mann-Whitney検定</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+  <a href="../擬似決定係数/index.html">擬似決定係数</a>
+  <a href="../オッズ比/index.html">オッズ比</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-15：作成。統計用語集の1語として、迷惑メールの点数の仮のデータでしきい値と見分ける力を動かし、混同行列・ROC曲線・AUC が変わる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function aucMW(pos, neg) {                                                       // 全部の組を数える（同点は半分）
+    var s = 0;
+    for (var i = 0; i < pos.length; i++) for (var j = 0; j < neg.length; j++) s += pos[i] > neg[j] ? 1 : pos[i] === neg[j] ? 0.5 : 0;
+    return s / (pos.length * neg.length);
+  }
+  function rocPoints(pos, neg) {                                                   // しきい値を高い方から下げていく
+    var all = pos.concat(neg).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return b - a; });
+    var pts = [[0, 0]];
+    all.forEach(function (t) {
+      var tp = pos.filter(function (v) { return v >= t; }).length, fp = neg.filter(function (v) { return v >= t; }).length;
+      pts.push([fp / neg.length, tp / pos.length]);
+    });
+    return pts;                                                                      // 最後は (1, 1)
+  }
+  function trapz(pts) { var a = 0; for (var i = 1; i < pts.length; i++) a += (pts[i][0] - pts[i - 1][0]) * (pts[i][1] + pts[i - 1][1]) / 2; return a; }
+  window.__stat = { aucMW: aucMW, rocPoints: rocPoints, trapz: trapz };
+
+  var SEPS = [0, 6, 12, 20, 30, 45], SD = 13;
+  var th = 50, sepIdx = 3, imb = false, seed = 1, pos, neg, roc, auc;
+  function gen() {
+    var r = rng(seed * 7919 + (imb ? 5 : 0)), np = imb ? 20 : 100, nn = imb ? 180 : 100, d = SEPS[sepIdx];   // 見分ける力を変えても同じ乱数を使い、平均だけをずらす
+    var f = function (m) { return Math.max(0, Math.min(100, Math.round(m + SD * randn(r)))); };
+    pos = []; neg = [];
+    for (var i = 0; i < np; i++) pos.push(f(50 + d / 2));
+    for (i = 0; i < nn; i++) neg.push(f(50 - d / 2));
+    roc = rocPoints(pos, neg); auc = aucMW(pos, neg);
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function pct(v) { return (v * 100).toFixed(1) + "%"; }
+
+  function draw() {
+    // 分布
+    var svg = document.getElementById("dist"); clear(svg);
+    var L = 40, R = 625, M = 110, B = 210;
+    var sx = function (v) { return L + v / 100 * (R - L); };
+    var bins = function (a) { var c = []; for (var k = 0; k < 20; k++) c.push(0); a.forEach(function (v) { c[Math.min(19, Math.floor(v / 5))]++; }); return c; };
+    var cp = bins(pos), cn = bins(neg), mx = Math.max(8, Math.max.apply(null, cp.concat(cn)));
+    var hgt = function (c) { return c / mx * 90; };
+    var g = el(svg, "g", { "font-size": "11", fill: "#57606a" });
+    for (var v = 0; v <= 100; v += 10) el(svg, "text", { x: sx(v), y: B + 14, "text-anchor": "middle" }, g).textContent = v;
+    el(svg, "text", { x: (L + R) / 2, y: B + 34, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = "迷惑メールらしさの点数（5点ごとの通数）";
+    el(svg, "rect", { x: sx(th), y: 12, width: Math.max(0, R - sx(th)), height: 196, fill: "#f6f8fa" });
+    for (var k = 0; k < 20; k++) {
+      var x0 = sx(k * 5) + 1, w = sx(5) - sx(0) - 2;
+      if (cp[k]) el(svg, "rect", { x: x0, y: M - hgt(cp[k]), width: w, height: hgt(cp[k]), fill: "#E69F00", "fill-opacity": 0.85 });
+      if (cn[k]) el(svg, "rect", { x: x0, y: M, width: w, height: hgt(cn[k]), fill: "#0072B2", "fill-opacity": 0.85 });
+    }
+    el(svg, "line", { x1: L, x2: R, y1: M, y2: M, stroke: "#8c959f" });
+    el(svg, "line", { x1: sx(th), x2: sx(th), y1: 8, y2: B, stroke: "#1f2328", "stroke-width": 2.5 });
+    el(svg, "text", { x: L, y: 22, "font-size": "12", fill: "#b06f00" }).textContent = "迷惑メール " + pos.length + "通";
+    el(svg, "text", { x: L, y: B - 4, "font-size": "12", fill: "#0072B2" }).textContent = "普通のメール " + neg.length + "通";
+    el(svg, "text", { x: Math.min(R - 4, sx(th) + 6), y: 22, "font-size": "12", fill: "#1f2328", "text-anchor": sx(th) > R - 120 ? "end" : "start" }).textContent = "→「迷惑」と判定";
+
+    // 混同行列
+    var tp = pos.filter(function (v) { return v >= th; }).length, fn = pos.length - tp;
+    var fp = neg.filter(function (v) { return v >= th; }).length, tn = neg.length - fp;
+    document.getElementById("tp").textContent = tp + " 通（TP）";
+    document.getElementById("fn").textContent = fn + " 通（FN）";
+    document.getElementById("fp").textContent = fp + " 通（FP）";
+    document.getElementById("tn").textContent = tn + " 通（TN）";
+    var tpr = tp / pos.length, fpr = fp / neg.length, acc = (tp + tn) / (pos.length + neg.length);
+    document.getElementById("rTpr").textContent = pct(tpr) + "（" + tp + "/" + pos.length + "）";
+    document.getElementById("rFpr").textContent = pct(fpr) + "（" + fp + "/" + neg.length + "）";
+    document.getElementById("rPpv").textContent = (tp + fp) ? pct(tp / (tp + fp)) + "（" + tp + "/" + (tp + fp) + "）" : "—（「迷惑」と判定したメールがない）";
+    document.getElementById("rAcc").textContent = pct(acc) + "（" + (tp + tn) + "/" + (pos.length + neg.length) + "）";
+
+    // ROC曲線
+    var s2 = document.getElementById("roc"); clear(s2);
+    var l = 44, r = 290, t = 10, b = 256;
+    var px = function (v) { return l + v * (r - l); }, py = function (v) { return b - v * (b - t); };
+    var g2 = el(s2, "g", { "font-size": "10", fill: "#57606a" });
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+      el(s2, "line", { x1: px(v), x2: px(v), y1: t, y2: b, stroke: "#eef1f4" }, g2); el(s2, "line", { x1: l, x2: r, y1: py(v), y2: py(v), stroke: "#eef1f4" }, g2);
+      el(s2, "text", { x: px(v), y: b + 12, "text-anchor": "middle" }, g2).textContent = v;
+      el(s2, "text", { x: l - 4, y: py(v) + 3, "text-anchor": "end" }, g2).textContent = v;
+    });
+    el(s2, "rect", { x: l, y: t, width: r - l, height: b - t, fill: "none", stroke: "#d0d7de" });
+    el(s2, "line", { x1: px(0), y1: py(0), x2: px(1), y2: py(1), stroke: "#8c959f", "stroke-dasharray": "4 4" });
+    var dpts = roc.map(function (p) { return [p[0], p[1]]; });
+    var area = "M" + px(0) + " " + py(0) + " " + dpts.map(function (p) { return "L" + px(p[0]).toFixed(1) + " " + py(p[1]).toFixed(1); }).join(" ") + " L" + px(1) + " " + py(0) + " Z";
+    el(s2, "path", { d: area, fill: "#0072B2", "fill-opacity": 0.12 });
+    el(s2, "path", { d: "M" + dpts.map(function (p) { return px(p[0]).toFixed(1) + " " + py(p[1]).toFixed(1); }).join(" L"), fill: "none", stroke: "#0072B2", "stroke-width": 2.5 });
+    el(s2, "circle", { cx: px(fpr), cy: py(tpr), r: 7, fill: "#E69F00", stroke: "#1f2328", "stroke-width": 1.5 });
+    el(s2, "text", { x: (l + r) / 2, y: b + 28, "text-anchor": "middle", "font-size": "11", fill: "#1f2328" }).textContent = "偽陽性率";
+    el(s2, "text", { x: 10, y: (t + b) / 2, "text-anchor": "middle", "font-size": "11", fill: "#1f2328", transform: "rotate(-90 10 " + ((t + b) / 2) + ")" }).textContent = "感度";
+    el(s2, "text", { x: px(0.55), y: py(0.2), "font-size": "11", fill: "#0072B2" }).textContent = "AUC＝薄い青の面積";
+    document.getElementById("rAuc").textContent = auc.toFixed(3);
+
+    var msg = "しきい値 " + th + "点では、迷惑メールの " + pct(tpr) + " を捕まえ、普通のメールの " + pct(fpr) + " を誤って迷惑メールにしています（橙の点）。";
+    if (sepIdx === 0) msg += "見分ける力が 0 なので、2つの分布は同じ形で、ROC曲線は斜めの点線のあたりを通り、AUC は " + auc.toFixed(2) + " です。";
+    else msg += "AUC は " + auc.toFixed(2) + " で、迷惑メールと普通のメールを1通ずつ選ぶと、" + Math.round(auc * 100) + "% の組で迷惑メールの方が高い点数でした（同じ点数は半分と数える）。";
+    if (imb && tp + fp === 0) msg += "全部を「普通」と判定しても、正解率は " + pct(acc) + " です。陽性が少ないと、正解率は当てになりません。";
+    else msg += "しきい値を動かしても AUC は変わりません。AUC はしきい値を決める前の、点数そのものの見分ける力だからです。";
+    document.getElementById("explain").textContent = msg;
+  }
+  function sync() { document.getElementById("thVal").textContent = th + " 点"; document.getElementById("sepVal").textContent = SEPS[sepIdx] + " 点"; }
+  document.getElementById("th").addEventListener("input", function (e) { th = Number(e.target.value); sync(); draw(); });
+  document.getElementById("sep").addEventListener("input", function (e) { sepIdx = Number(e.target.value); sync(); gen(); draw(); });
+  function setImb(v) {
+    imb = v;
+    document.getElementById("imb").setAttribute("aria-pressed", v ? "true" : "false");
+    document.getElementById("bal").setAttribute("aria-pressed", v ? "false" : "true");
+    gen(); draw();
+  }
+  document.getElementById("bal").addEventListener("click", function () { setImb(false); });
+  document.getElementById("imb").addEventListener("click", function () { setImb(true); });
+  document.getElementById("redraw").addEventListener("click", function () { seed++; gen(); draw(); });
+  sync(); gen(); draw();
+})();
+</script>
+</body>
+</html>

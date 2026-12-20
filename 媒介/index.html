@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>媒介（間接効果）：効果が「何を通って」伝わったかを分ける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、媒介分析（原因の効果を、媒介変数を通る間接効果と、通らない直接効果に分けること）を説明する解説ページです。学習アプリをくじで配った仮の調査で、アプリが学習時間を通してテストの点を上げる強さをつまみで変え、学習時間を統制すると総効果が消えること、総効果が直接効果と間接効果の和になること、測っていない要因があると分解がずれることを確かめられます。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 因果推論・研究設計</nav>
+<h1>媒介（間接効果）：効果が「何を通って」伝わったかを分ける</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>媒介</b>とは、原因の効果が、別の変数（<b>媒介変数</b>）を通って結果に伝わることです。媒介分析では、原因の効果全体（<b>総効果</b>）を、媒介変数を通る<b>間接効果</b>と、通らない<b>直接効果</b>に分けます。</p>
+  <p>たとえば、学習アプリを使うとテストの点が上がるとき、「アプリで勉強する時間が増えたから」（間接効果）なのか、「同じ時間でもアプリの解説が分かりやすいから」（直接効果）なのかを分けたい、という問いです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：学習アプリ、学習時間、テストの点</h2>
+<p><b>作った仮の調査</b>です。400人の生徒のうち、<b>くじで選んだ半分</b>に学習アプリを配り、1週間の学習時間（時間）とテストの点を調べたとします。つまみで、データを作るときの本当の値を決めます。「やる気」のつまみは、測っていない要因が学習時間と点の両方に影響する強さです。</p>
+
+<div class="fig">
+  <div class="slider"><label for="sA">アプリで学習時間が何時間増えるか：<b id="vA"></b></label><br><input type="range" id="sA" min="0" max="3" step="1" value="2"></div>
+  <div class="slider"><label for="sB">学習時間1時間で点が何点上がるか：<b id="vB"></b></label><br><input type="range" id="sB" min="0" max="3" step="1" value="2"></div>
+  <div class="slider"><label for="sC">直接効果（学習時間が同じでも、アプリで点が何点上がるか）：<b id="vC"></b></label><br><input type="range" id="sC" min="0" max="3" step="1" value="0"></div>
+  <div class="slider"><label for="sK">やる気（測っていない要因）が学習時間と点の両方に影響する強さ：<b id="vK"></b></label><br><input type="range" id="sK" min="0" max="2" step="1" value="0"></div>
+  <div class="steps" role="group" aria-label="媒介の図の段階" style="margin-top:12px">
+    <button type="button" data-st="1" aria-pressed="true">1. 総効果を見る</button>
+    <button type="button" data-st="2" aria-pressed="false">2. 学習時間を統制する</button>
+    <button type="button" data-st="3" aria-pressed="false">3. 直接と間接に分ける</button>
+    <button type="button" id="redraw">データを取り直す</button>
+  </div>
+  <svg id="path" viewBox="0 0 640 210" role="img" aria-label="アプリ、学習時間、テストの点の関係を矢印で表した図"></svg>
+  <svg id="bars" viewBox="0 0 640 200" role="img" aria-label="総効果、直接効果、間接効果の推定値と95%信頼区間"></svg>
+  <div class="legend"><span style="--c:#0072B2">総効果</span><span style="--c:#E69F00">直接効果</span><span style="--c:#CC79A7">間接効果</span><span style="--c:#009E73">緑の縦線はデータを作るときに決めた本当の値</span></div>
+  <div class="readout">
+    <span>総効果：<b id="rT"></b></span>
+    <span>直接効果：<b id="rD"></b></span>
+    <span>間接効果：<b id="rI"></b></span>
+  </div>
+  <div class="explain" id="ex"></div>
+  <div class="note">横線は95%信頼区間です。総効果と直接効果は回帰の標準誤差から、間接効果はブートストラップ（データから生徒を選び直して計算を300回くり返す方法）で求めています。図では動きを軽くするため300回にしています。実際の分析では数千回以上を使います。表示の数値は丸めてあるので、足し算が最後の桁で合わないことがあります。</div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>最初の設定（直接効果 0）のまま、1から3を順に押す</b>：アプリは学習時間を通してだけ点を上げています。学習時間を統制すると、アプリの係数はほぼ 0 になります。</li>
+  <li><b>直接効果を大きくする</b>：統制した後もアプリの係数が残ります。総効果が、直接効果と間接効果の和になっていることを確かめてください。</li>
+  <li><b>やる気を「強い」にする</b>：本当の総効果は変わらず、総効果の推定値もそのまわりに出ますが、直接効果と間接効果の分け方が本当の値からずれます。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<p>回帰式を2本使います。</p>
+<div class="eq">学習時間 = <i>i</i><sub>1</sub> + <i>a</i> × アプリ + 誤差</div>
+<div class="eq" style="margin-top:6px">点 = <i>i</i><sub>2</sub> + <i>c</i>′ × アプリ + <i>b</i> × 学習時間 + 誤差</div>
+<p>「アプリ」は配られたら 1、配られなかったら 0 の変数です。<i>a</i> はアプリで学習時間が何時間増えるか、<i>b</i> はアプリを配られたかどうかが同じ生徒どうしで、学習時間が1時間長いと点が何点違うか、<i>c</i>′ は学習時間が同じ生徒どうしで比べたアプリの効果（直接効果）です。</p>
+<div class="eq">総効果 <i>c</i> ＝ 直接効果 <i>c</i>′ ＋ 間接効果 <i>a</i> × <i>b</i></div>
+<p>総効果 <i>c</i> は、学習時間を入れない回帰（点 ＝ <i>i</i> ＋ <i>c</i> × アプリ）の係数です。どれも直線の回帰で、同じデータを使ったとき、この足し算は推定値でもぴったり成り立ちます（図の数値で確かめられます）。</p>
+
+<h3>分解が正しいための仮定</h3>
+<p>直接効果と間接効果を「効果」として読むには、強い仮定が必要です。</p>
+<ol>
+  <li>原因（アプリ）と結果、原因と媒介変数の間に交絡がない。くじで配ればこれは満たされます。</li>
+  <li><b>媒介変数（学習時間）と結果の間に交絡がない。</b>くじで配ったのはアプリで、学習時間ではないので、<b>実験をしてもこの仮定は保証されません</b>。図の「やる気」のつまみは、この仮定が崩れた場合です。</li>
+  <li>原因の影響を受けて、媒介変数と結果の両方に影響する別の要因がない。</li>
+  <li>アプリの効果が学習時間の多い少ないで変わらない（交互作用がない）。交互作用がある場合も効果を分けることはできますが、ここで紹介した単純な <i>a</i> × <i>b</i> の計算は一般には使えません。</li>
+</ol>
+<details>
+  <summary>なぜ「やる気」があると分解がずれるのか</summary>
+  <p>やる気のある生徒は、学習時間も長く、学習時間とは別の道でも点が高くなります。学習時間の係数 <i>b</i> には、この「やる気の分」が混ざって大きく出ます。アプリが学習時間を増やす（<i>a</i> &gt; 0）場合、間接効果 <i>a</i> × <i>b</i> も大きく出て、総効果は変わらないので、その分、直接効果 <i>c</i>′ は小さく（ときにマイナスに）出ます（同じ調査をくり返したときの平均的な傾向です）。<a href="../交絡/index.html">交絡</a>が、媒介変数と結果の間で起きているのです。</p>
+</details>
+<details>
+  <summary>以前よく使われた手順（Baron と Kenny の方法）について</summary>
+  <p>「総効果が有意、<i>a</i> が有意、<i>b</i> が有意、統制後に <i>c</i>′ が小さくなる」を順に確かめる手順が長く使われてきました。今は、間接効果 <i>a</i> × <i>b</i> そのものを推定し、その信頼区間をブートストラップで求める方法が勧められています。<i>a</i> × <i>b</i> の分布は左右対称でないことが多く、正規分布で近似する方法（ソーベル検定）は少ない標本で不正確になりやすいためです。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>関係の形</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><td>媒介変数</td><td>原因の<b>結果</b>で、結果の原因（原因 → 媒介変数 → 結果）</td><td>アプリ → 学習時間 → 点</td></tr>
+    <tr><td>交絡因子</td><td>原因と結果の<b>両方の原因</b></td><td>やる気 → 学習時間、やる気 → 点（<a href="../交絡/index.html">交絡</a>）</td></tr>
+    <tr><td>調整変数（モデレーター）</td><td>原因の効果の<b>大きさを変える</b>変数</td><td>アプリの効果が学年によって違う（<a href="../交差項/index.html">交差項</a>で分析する）</td></tr>
+  </tbody>
+</table>
+</div>
+<p>交絡因子は統制すべき変数、媒介変数は総効果を知りたいなら統制してはいけない変数です。同じ変数がどちらに当たるかは、<b>原因より前に決まるか、後に決まるか</b>を確かめたうえで、何が何に影響するかを矢印で描いて判断します。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>原因の効果を知りたいときに、媒介変数を統制変数に入れません。</b>効果の一部（または全部）が消えて、「効果がない」と読み違えます。</li>
+  <li><b>媒介変数は、原因より後に起き、結果より前に起きている必要があります。</b>同じ時点で一度に測ったアンケートでは、順番が分からず、媒介の主張は弱くなります。</li>
+  <li><b>原因を実験で割り当てても、間接効果は因果と言い切れません。</b>媒介変数と結果の間の交絡は、実験でも残ります。</li>
+  <li><b>「完全媒介」「部分媒介」の言葉に頼りすぎません。</b>直接効果が有意でないのは、標本が小さいだけかもしれません。推定値と信頼区間で書きます。</li>
+</ul>
+<div class="ng">学習時間を統制するとアプリの係数が有意でなくなったので、アプリには点を上げる効果がない。</div>
+<div class="ok">アプリの総効果は 4.1点（95%信頼区間 2.4〜5.8点）だった。学習時間を統制するとアプリの係数は 0.2点に小さくなり、効果の多くが学習時間の増加を通じたものである可能性が示された。ただし、学習時間と点の両方に影響する要因（意欲など）が残っている可能性がある。</div>
+<p class="note">「よい書き方」の数値は書き方の例です。</p>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">
+  Baron, R. M., &amp; Kenny, D. A. (1986). The moderator–mediator variable distinction in social psychological research: Conceptual, strategic, and statistical considerations. <i>Journal of Personality and Social Psychology</i>, 51(6), 1173–1182.<br>
+  Imai, K., Keele, L., &amp; Tingley, D. (2010). A general approach to causal mediation analysis. <i>Psychological Methods</i>, 15(4), 309–334.</p>
+</details>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は、R の例では日本語（点、アプリ、学習時間）、Python の例では英語（score, app, hours）にしています。アプリは 0 と 1 の変数です。</p>
+<h3>R（mediation パッケージ）</h3>
+<pre><code>library(mediation)
+m_med &lt;- lm(学習時間 ~ アプリ, data = d)          # a を推定
+m_out &lt;- lm(点 ~ アプリ + 学習時間, data = d)     # c′ と b を推定
+res &lt;- mediate(m_med, m_out, treat = "アプリ", mediator = "学習時間",
+               boot = TRUE, sims = 1000)
+summary(res)   # ACME が間接効果、ADE が直接効果、Total Effect が総効果</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.api as sm
+from statsmodels.stats.mediation import Mediation
+outcome_model = sm.OLS.from_formula("score ~ app + hours", data=df)
+mediator_model = sm.OLS.from_formula("hours ~ app", data=df)
+res = Mediation(outcome_model, mediator_model, "app", "hours").fit(
+    method="bootstrap", n_rep=1000)
+print(res.summary())   # ACME が間接効果、ADE が直接効果</code></pre>
+<p class="note">R の mediate も Python の Mediation も、図のように「a × b をブートストラップする」計算とは細部が違います（モデルから結果を作り直して効果を求めます）。直線の回帰で交互作用がなければ、推定値はほぼ同じになります。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../操作変数法/index.html">操作変数法</a>
+  <a href="../交絡/index.html">交絡</a>
+  <a href="../交差項/index.html">交差項</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+  <a href="../内生性と逆因果/index.html">内生性・逆因果</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成。学習アプリをくじで配った仮の調査で、学習時間を統制すると総効果が消えること、総効果＝直接効果＋間接効果、測っていない要因で分解がずれることを確かめる動く図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function pEq(p) { return p < 0.001 ? "p < 0.001" : "p = " + fmtP(p); }
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+  function invert(A) {                                                             // 逆行列（ガウス・ジョルダン法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var piv = c;
+      for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
+      var d = M[c][c]; if (Math.abs(d) < 1e-12) return null;
+      for (var k = 0; k < 2 * n; k++) M[c][k] /= d;
+      for (r = 0; r < n; r++) if (r !== c) { var f = M[r][c]; if (f !== 0) for (k = 0; k < 2 * n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  function ols(X, y) {                                                             // 最小二乗法（X の各行の先頭に 1 を入れる）
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, r;
+    for (i = 0; i < k; i++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (r = 0; r < n; r++) { var x = X[r]; for (i = 0; i < k; i++) { Xty[i] += x[i] * y[r]; for (j = 0; j < k; j++) XtX[i][j] += x[i] * x[j]; } }
+    var inv = invert(XtX), b = [];
+    if (!inv) return null;                                                         // 推定できないとき
+    for (i = 0; i < k; i++) { var s = 0; for (j = 0; j < k; j++) s += inv[i][j] * Xty[j]; b.push(s); }
+    var resid = [], ss = 0;
+    for (r = 0; r < n; r++) { var f = 0; for (i = 0; i < k; i++) f += X[r][i] * b[i]; resid.push(y[r] - f); ss += (y[r] - f) * (y[r] - f); }
+    var df = n - k, s2 = ss / df, se = [], t = [], p = [];
+    for (i = 0; i < k; i++) { se.push(Math.sqrt(s2 * inv[i][i])); t.push(b[i] / se[i]); p.push(pT2(b[i] / se[i], df)); }
+    return { b: b, se: se, t: t, p: p, df: df, resid: resid, inv: inv, s2: s2 };
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function niceStep(span) { var raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+  function axes(svg, o) {                                                          // 目盛りと軸の名前を描く
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    var sx = o.sx, sy = o.sy, v;
+    var stx = o.stx || niceStep(o.x1 - o.x0), sty = o.sty || niceStep(o.y1 - o.y0);
+    if (!o.noX) for (v = Math.ceil(o.x0 / stx) * stx; v <= o.x1 + 1e-9; v += stx) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: o.T, y2: o.B, stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: sx(v), y: o.B + 16, "text-anchor": "middle" }, g).textContent = o.fx ? o.fx(v) : +v.toFixed(6);
+    }
+    for (v = Math.ceil(o.y0 / sty) * sty; v <= o.y1 + 1e-9; v += sty) {
+      el(svg, "line", { x1: o.L, x2: o.R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, g);
+      el(svg, "text", { x: o.L - 6, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = o.fy ? o.fy(v) : +v.toFixed(6);
+    }
+    el(svg, "line", { x1: o.L, x2: o.R, y1: o.B, y2: o.B, stroke: "#8c959f" });
+    el(svg, "line", { x1: o.L, x2: o.L, y1: o.T, y2: o.B, stroke: "#8c959f" });
+    if (o.xlab) el(svg, "text", { x: (o.L + o.R) / 2, y: o.B + 34, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = o.xlab;
+    if (o.ylab) el(svg, "text", { x: o.L, y: o.T - 8, "text-anchor": "start", "font-size": "13", fill: "#1f2328" }).textContent = o.ylab;
+  }
+
+  // ---- 図：アプリ → 学習時間 → 点 ----
+  var N = 400, NB = 300, aT = 2, bT = 2, cT = 0, kT = 0, step = 1, seed = 2, R = null;
+  var KN = ["なし", "中くらい", "強い"];
+  function fit(X, M, Y) {
+    var mm = ols(X.map(function (x) { return [1, x]; }), M);
+    var my = ols(X.map(function (x, i) { return [1, x, M[i]]; }), Y);
+    var mt = ols(X.map(function (x) { return [1, x]; }), Y);
+    return { a: mm.b[1], b: my.b[2], c1: my.b[1], c: mt.b[1], seC1: my.se[1], seC: mt.se[1], df1: my.df, df: mt.df };
+  }
+  function make() {
+    var r = rng(seed * 7919 + 17), X = [], M = [], Y = [], i;
+    var idx = []; for (i = 0; i < N; i++) idx.push(i);
+    for (i = N - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = idx[i]; idx[i] = idx[j]; idx[j] = t; }   // くじで半分に配る
+    var treat = new Array(N).fill(0); for (i = 0; i < N / 2; i++) treat[idx[i]] = 1;
+    for (i = 0; i < N; i++) {
+      var U = randn(r), x = treat[i];
+      var m = 5 + aT * x + kT * U + 1.5 * randn(r);
+      var y = 50 + cT * x + bT * m + 3 * kT * U + 5 * randn(r);
+      X.push(x); M.push(m); Y.push(y);
+    }
+    var f = fit(X, M, Y), boot = [], rb = rng(seed * 131 + 5);
+    for (var k = 0; k < NB; k++) {
+      var Xb = [], Mb = [], Yb = [];
+      for (i = 0; i < N; i++) { var q = Math.floor(rb() * N); Xb.push(X[q]); Mb.push(M[q]); Yb.push(Y[q]); }
+      var fb = fit(Xb, Mb, Yb); boot.push(fb.a * fb.b);
+    }
+    boot.sort(function (u, v) { return u - v; });
+    var tc = tCrit(f.df), tc1 = tCrit(f.df1);
+    R = { f: f, ind: f.a * f.b, indLo: boot[Math.floor(0.025 * NB)], indHi: boot[Math.ceil(0.975 * NB) - 1],
+      tLo: f.c - tc * f.seC, tHi: f.c + tc * f.seC, dLo: f.c1 - tc1 * f.seC1, dHi: f.c1 + tc1 * f.seC1 };
+  }
+  function box(svg, x, y, w, h, txt, col, fill, dash) {
+    el(svg, "rect", { x: x, y: y, width: w, height: h, rx: 8, fill: fill, stroke: col, "stroke-width": 1.5, "stroke-dasharray": dash || "" });
+    el(svg, "text", { x: x + w / 2, y: y + h / 2 + 5, "text-anchor": "middle", "font-size": "14", fill: "#1f2328" }).textContent = txt;
+  }
+  function arrow(svg, x1, y1, x2, y2, col, w, dash) {
+    el(svg, "line", { x1: x1, y1: y1, x2: x2, y2: y2, stroke: col, "stroke-width": w, "marker-end": "url(#ah" + col.slice(1) + ")", "stroke-dasharray": dash || "" });
+  }
+  function drawPath() {
+    var svg = $("path"); clear(svg);
+    var defs = el(svg, "defs", {});
+    ["#1f2328", "#8c959f", "#0072B2", "#E69F00", "#CC79A7"].forEach(function (c) {
+      var mk = el(svg, "marker", { id: "ah" + c.slice(1), viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+      el(svg, "path", { d: "M0,0 L10,5 L0,10 z", fill: c }, mk);
+    });
+    var f = R.f;
+    box(svg, 20, 140, 130, 40, "アプリ（くじ）", "#0072B2", "#e8f1f8");
+    box(svg, 490, 140, 130, 40, "テストの点", "#E69F00", "#fdf3e1");
+    var lab = function (x, y, t, c) { el(svg, "text", { x: x, y: y, "text-anchor": "middle", "font-size": "13", fill: c || "#1f2328" }).textContent = t; };
+    if (step === 1) {
+      arrow(svg, 152, 160, 486, 160, "#0072B2", 3);
+      lab(320, 152, "総効果 ĉ = " + num(f.c, 2) + " 点", "#0072B2");
+      box(svg, 255, 30, 130, 40, "学習時間", "#8c959f", "#f6f8fa", "5 4");
+      lab(320, 92, "（この段階では学習時間を使わない）", "#57606a");
+    } else {
+      box(svg, 255, 30, 130, 40, "学習時間", "#CC79A7", "#f7eaf2");
+      arrow(svg, 110, 138, 262, 73, "#CC79A7", 2.5);
+      arrow(svg, 378, 73, 530, 138, "#CC79A7", 2.5);
+      lab(150, 96, "â = " + num(f.a, 2) + " 時間", "#1f2328");
+      lab(492, 96, "b̂ = " + num(f.b, 2) + " 点/時間", "#1f2328");
+      arrow(svg, 152, 160, 486, 160, "#E69F00", 3);
+      lab(320, 152, "直接効果 ĉ′ = " + num(f.c1, 2) + " 点", "#b06f00");
+    }
+    if (kT > 0) {
+      box(svg, 470, 30, 150, 40, "やる気（測っていない）", "#8c959f", "#fff", "5 4");
+      arrow(svg, 468, 50, 389, 50, "#8c959f", 1.8, "5 4");
+      arrow(svg, 580, 72, 570, 136, "#8c959f", 1.8, "5 4");
+    }
+    lab(320, 202, step === 1 ? "学習時間を入れない回帰：点 ＝ i ＋ c × アプリ" : "学習時間を入れた回帰：点 ＝ i ＋ c′ × アプリ ＋ b × 学習時間", "#57606a");
+  }
+  function drawBars() {
+    var svg = $("bars"); clear(svg);
+    var L = 110, Rr = 620, T = 10, B = 160;
+    var rows = [
+      { name: "総効果", est: R.f.c, lo: R.tLo, hi: R.tHi, tru: cT + aT * bT, col: "#0072B2", show: true },
+      { name: "直接効果", est: R.f.c1, lo: R.dLo, hi: R.dHi, tru: cT, col: "#E69F00", show: step >= 2 },
+      { name: "間接効果", est: R.ind, lo: R.indLo, hi: R.indHi, tru: aT * bT, col: "#CC79A7", show: step >= 3 }
+    ];
+    var lo = -4, hi = 16;
+    rows.forEach(function (o) { if (o.show) { lo = Math.min(lo, o.lo - 1); hi = Math.max(hi, o.hi + 1); } });
+    var sx = function (v) { return L + (v - lo) / (hi - lo) * (Rr - L); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" }), st = niceStep(hi - lo);
+    for (var v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+      el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: Math.abs(v) < 1e-9 ? "#57606a" : "#eef1f4", "stroke-width": Math.abs(v) < 1e-9 ? 1.5 : 1 }, g);
+      el(svg, "text", { x: sx(v), y: B + 16, "text-anchor": "middle" }, g).textContent = +v.toFixed(6);
+    }
+    el(svg, "text", { x: (L + Rr) / 2, y: B + 34, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "テストの点への効果（点）と95%信頼区間";
+    rows.forEach(function (o, i) {
+      var y = T + 25 + i * 50;
+      el(svg, "text", { x: 8, y: y + 5, "font-size": "13", fill: o.show ? "#1f2328" : "#8c959f" }).textContent = o.name;
+      if (!o.show) { el(svg, "text", { x: sx(lo) + 6, y: y + 5, "font-size": "12", fill: "#8c959f" }).textContent = "（次の段階で表示）"; return; }
+      el(svg, "line", { x1: sx(o.lo), x2: sx(o.hi), y1: y, y2: y, stroke: o.col, "stroke-width": 4 });
+      el(svg, "circle", { cx: sx(o.est), cy: y, r: 7, fill: o.col, stroke: "#fff", "stroke-width": 1.5 });
+      el(svg, "line", { x1: sx(o.tru), x2: sx(o.tru), y1: y - 14, y2: y + 14, stroke: "#009E73", "stroke-width": 3 });
+    });
+  }
+  function ci(e, l, h) { return num(e, 2) + " 点（" + num(l, 2) + "〜" + num(h, 2) + "）"; }
+  function draw() {
+    drawPath(); drawBars();
+    var f = R.f;
+    $("rT").textContent = ci(f.c, R.tLo, R.tHi);
+    $("rD").textContent = step >= 2 ? ci(f.c1, R.dLo, R.dHi) : "—";
+    $("rI").textContent = step >= 3 ? ci(R.ind, R.indLo, R.indHi) : "—";
+    var tot = cT + aT * bT, msg;
+    if (step === 1) {
+      msg = "アプリを配られた生徒と配られなかった生徒の平均点の差（配られた − 配られなかった）は " + num(f.c, 2) + " 点でした。これが総効果の推定値です（データを作るときに決めた本当の総効果は " + tot + " 点）。アプリはくじで配ったので、やる気の強さを変えても、この比較は公平です。";
+    } else if (step === 2) {
+      msg = "学習時間を回帰式に入れると、アプリの係数は " + num(f.c1, 2) + " 点になりました（総効果は " + num(f.c, 2) + " 点）。";
+      if (cT === 0 && aT * bT > 0 && kT === 0) msg += "この設定では、アプリは学習時間を通してだけ点を上げているので、学習時間を統制すると、アプリの係数は" + (Math.abs(f.c1) < 0.5 * Math.abs(f.c) ? "ほとんど消えます" : "本当は 0 になるはずです（今回は偶然のずれが大きく出ました）") + "。これは「アプリに効果がない」という意味ではありません。効果の通り道を統制で塞いだのです。";
+      else if (aT * bT === 0 && kT === 0) msg += "この設定では学習時間を通る効果がないので、統制しても係数はあまり変わりません。";
+      else if (kT > 0) msg += "統制の前後の係数の差は、計算の上では â × b̂ に等しくなります。ただし、今の設定ではやる気の影響が混ざるので、この差をそのまま学習時間を通る効果とは読めません。";
+      else msg += "統制で消えた分が、学習時間を通る効果の推定です。";
+    } else {
+      msg = "総効果 " + num(f.c, 2) + " 点 ＝ 直接効果 " + num(f.c1, 2) + " 点 ＋ 間接効果 " + num(R.ind, 2) + " 点（â × b̂ ＝ " + num(f.a, 2) + " × " + num(f.b, 2) + "）。本当の値は、直接効果 " + cT + " 点、間接効果 " + (aT * bT) + " 点です。";
+      if (kT > 0 && aT > 0) msg += "やる気が学習時間と点の両方に影響しているため、b̂ は本当の値（" + bT + " 点/時間）より大きく出やすく、同じ調査をくり返すと、間接効果を大きめに、直接効果を小さめ（ときにマイナス）に推定する傾向があります。アプリはくじで配ったので総効果は正しく測れますが、学習時間はくじで決まっていないので、分け方は正しくありません。";
+      else if (kT > 0) msg += "やる気の影響で b̂ は本当の値（" + bT + " 点/時間）より大きく出やすくなりますが、この設定ではアプリが学習時間を増やさない（本当の間接効果は 0）ので、間接効果と直接効果の推定には平均的なずれは出ません。"; 
+      else msg += "測っていない要因がない設定なので、推定は偶然のずれの範囲で本当の値のまわりに出ます。";
+    }
+    $("ex").textContent = msg;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-st]"), function (b) { b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-st")) === step)); });
+  }
+  function sync() {
+    aT = +$("sA").value; bT = +$("sB").value; cT = 2 * +$("sC").value; kT = +$("sK").value;
+    $("vA").textContent = aT + " 時間"; $("vB").textContent = bT + " 点"; $("vC").textContent = cT + " 点"; $("vK").textContent = KN[kT];
+  }
+  ["sA", "sB", "sC", "sK"].forEach(function (id) { $(id).addEventListener("input", function () { sync(); make(); draw(); }); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-st]"), function (b) {
+    b.addEventListener("click", function () { step = Number(b.getAttribute("data-st")); draw(); });
+  });
+  $("redraw").addEventListener("click", function () { seed++; make(); draw(); });
+  $("sA").value = "2"; $("sB").value = "2"; $("sC").value = "0"; $("sK").value = "0";
+  sync(); make(); draw();
+  window.__page = { run: function (o) { $("sA").value = String(o.a); $("sB").value = String(o.b); $("sC").value = String(o.c); $("sK").value = String(o.k); seed = o.seed || 1; step = o.step || 3; sync(); make(); draw(); return { R: R, msg: $("ex").textContent }; } };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>順序ロジットと多項ロジット：3つ以上に分かれる結果を、いくつかの要因で説明する</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、順序ロジット（比例オッズモデル）と多項ロジットを説明する解説ページです。5段階の賛否の仮のデータで、見えない賛成の強さと境目の考え方を図で確かめ、オッズ比と予測割合の読み方、比例オッズの仮定の確かめ方を学べます。通学の手段の仮のデータで多項ロジットの予測割合も示します。論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>順序ロジットと多項ロジット：3つ以上に分かれる結果を、いくつかの要因で説明する</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。<a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>の続きです</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>結果が「はい・いいえ」の2つならロジスティック回帰ですが、3つ以上に分かれるときは、<b>順番があるか</b>で方法を選びます。</p>
+  <p><b>順序ロジット</b>：「反対・やや反対・どちらでもない・やや賛成・賛成」のように<b>順番のある</b>段階の答えに使います。アンケートの5段階評価を、年齢や意識で説明するときの基本です。</p>
+  <p><b>多項ロジット</b>：「徒歩・電車・車」のように<b>順番のない</b>区分に使います。</p>
+</div>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>結果の形</th><th>例</th><th>方法</th></tr></thead>
+  <tbody>
+    <tr><td>2つに1つ</td><td>買った・買わなかった</td><td><a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a></td></tr>
+    <tr><td>3つ以上、順番あり</td><td>賛成の度合い、満足度の1項目、頻度</td><td><b>順序ロジット</b></td></tr>
+    <tr><td>3つ以上、順番なし</td><td>通学の手段、支持する政策</td><td><b>多項ロジット</b></td></tr>
+    <tr><td>案から1つを選び、<b>案の特徴</b>で説明する</td><td>価格や再エネの割合が違う電気のプラン</td><td><a href="../選択型実験/index.html">条件付きロジット</a></td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>2. 順序ロジットを図で見る：見えない「賛成の強さ」と境目</h2>
+<p>「再エネを増やすために電気代が上がること」への賛否を、400人に5段階でたずねた、という<b>作った仮のデータ</b>です。順序ロジットは、答えの裏に<b>連続した「賛成の強さ」</b>があり、それが<b>境目</b>を超えるごとに、1段階上の答えになると考えます。</p>
+<div class="fig">
+  <div class="slider"><label for="q1">環境への関心：<b id="q1v"></b></label><br><input type="range" id="q1" min="1" max="5" step="1" value="3"></div>
+  <div class="slider"><label for="q2">年齢：<b id="q2v"></b></label><br><input type="range" id="q2" min="20" max="70" step="10" value="40"></div>
+  <svg id="f1" viewBox="0 0 460 220" role="img" aria-label="賛成の強さの分布と4つの境目"></svg>
+  <svg id="f1b" viewBox="0 0 460 66" role="img" aria-label="5つの答えの予測割合の帯グラフ"></svg>
+  <div class="legend" id="lg"></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>関心のつまみを動かすと、<b>山が左右に動き、境目は動きません</b>。山が右に動くと、「賛成」の面積が増え、「反対」の面積が減ります。順序ロジットの係数は、この<b>山をどれだけ動かすか</b>を表します。</p>
+</section>
+
+<section>
+<h2>3. 順序ロジットの結果の読み方</h2>
+<div class="fig">
+  <div class="tablewrap"><table class="num tight w7">
+    <thead><tr><th>変数</th><th>係数</th><th>標準誤差</th><th>オッズ比</th><th>95%信頼区間</th><th>p値</th></tr></thead>
+    <tbody id="t1"></tbody>
+  </table></div>
+  <div class="explain" id="e2"></div>
+</div>
+<ul>
+  <li><b>係数がプラス</b>なら、その変数が大きい人ほど、<b>高い段階の答え</b>（この例では賛成の側）になりやすい、と読みます。</li>
+  <li><b>オッズ比</b>は、「ある段階<b>より上</b>の答えになるオッズ」が何倍になるかです。「やや賛成以上」でも「賛成」でも、同じ倍率（<b>累積オッズ比</b>）だと考えます。</li>
+  <li><b>境目</b>の値は、ふつう解釈しません。論文では表の下の方か注に書きます。</li>
+  <li><b>読み手には、予測割合で伝えます。</b>「関心が2点の人では賛成の側が○%、4点の人では○%」のように書くと、係数よりずっと伝わります。真ん中の段階（「どちらでもない」）は、係数がプラスでも増えるとは限りません。</li>
+</ul>
+<h3>大切な前提：どの境目でもオッズ比が同じ（平行性の仮定）</h3>
+<p>順序ロジットは、「反対か、それより上か」でも「賛成か、それより下か」でも、<b>係数は同じ</b>だと考えます（<b>比例オッズの仮定</b>、平行性の仮定）。下の表は、4つの境目で結果を2つに分け、それぞれで普通のロジスティック回帰をしたときの係数です。</p>
+<div class="fig">
+  <div class="tablewrap"><table class="num tight">
+    <thead><tr><th>上側にする答え</th><th>関心の係数</th><th>年齢の係数</th><th>負担感の係数</th></tr></thead>
+    <tbody id="t2"></tbody>
+  </table></div>
+  <div class="explain" id="e3"></div>
+</div>
+<p>どの行も似た値なら、仮定は大きく外れていません。正式には<b>ブラントの検定</b>で調べますが、人数が多いとわずかな違いでも有意になるので、この表のように係数の違いの大きさも見ます。大きく違う変数があるときは、その変数だけ境目ごとに係数を変えるモデル（<b>部分比例オッズモデル</b>）や、多項ロジットを使います。</p>
+<h3>5段階評価に、普通の重回帰を使ってはいけないのか</h3>
+<p>1〜5の点をそのまま使う<a href="../回帰分析の基本/index.html">重回帰分析</a>もよく使われます。段階の間隔が等しいとみなすことになりますが、答えが端にかたよっていなければ、向きと有意かどうかの結論は順序ロジットと近くなることが多いのですが、保証はありません。<b>1つの項目をそのまま使うなら順序ロジットを基本にし、重回帰の結果も並べて同じ結論かを確かめる</b>と安心です。いくつかの項目の平均点（<a href="../リッカート尺度/index.html">尺度得点</a>）なら、まとめてよいことを<a href="../因子分析/index.html">因子分析と α</a>で確かめたうえで、重回帰を使うのがふつうです。</p>
+</section>
+
+<section>
+<h2>4. 多項ロジットを図で見る：順番のない区分</h2>
+<p>大学生400人の通学の手段と、大学までの距離、運転免許の有無をたずねた、という<b>作った仮のデータ</b>です。「車」には、家族に送ってもらう場合も含みます。</p>
+<div class="fig">
+  <div class="steps"><label><input type="checkbox" id="lic"> 免許を持っている</label></div>
+  <svg id="f2" viewBox="0 0 460 260" role="img" aria-label="大学までの距離ごとの、通学の手段の予測割合"></svg>
+  <div class="legend"><span style="--c:#009E73">徒歩・自転車</span><span style="--c:#0072B2">電車・バス</span><span style="--c:#E69F00">車</span></div>
+  <div class="tablewrap"><table class="num tight w7">
+    <thead><tr><th>「徒歩・自転車」と比べて</th><th>変数</th><th>係数</th><th>標準誤差</th><th>exp(係数)</th><th>p値</th></tr></thead>
+    <tbody id="t3"></tbody>
+  </table></div>
+  <div class="explain" id="e4" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>1つの区分を基準に決めます。</b>この例では「徒歩・自転車」です。係数は<b>「基準と比べて」</b>その区分になりやすいかを表します。exp(係数) は「その区分の確率 ÷ 基準の区分の確率」が何倍になるかで、<b>相対リスク比</b>とも呼ばれます。係数の組は、基準以外の区分の数だけ出ます。</li>
+  <li><b>係数がプラスでも、その区分の割合が増えるとは限りません。</b>基準と比べて増えても、ほかの区分がもっと増えれば、全体の中の割合は減ることがあります。<b>図のような予測割合で確かめます。</b></li>
+  <li><b>基準を変えると係数の表は変わりますが、予測割合は変わりません。</b>知りたい比較が読みやすい基準を選びます。</li>
+  <li><b>似た区分に気をつけます。</b>多項ロジットは、2つの区分の比が、ほかの区分があってもなくても変わらないと考えます（IIA）。「電車」と「バス」のように代わりになりやすい区分を分けると、この仮定が外れやすくなります。</li>
+</ul>
+</section>
+
+<section>
+<h2>5. 考え方（式）</h2>
+<h3>順序ロジット</h3>
+<div class="eq">log{ P(答えが <i>j</i> 以下) ÷ P(答えが <i>j</i> より上) } = <i>τ<sub>j</sub></i> − (<i>b</i><sub>1</sub><i>x</i><sub>1</sub> + <i>b</i><sub>2</sub><i>x</i><sub>2</sub> + …)</div>
+<p><i>τ<sub>j</sub></i> は <i>j</i> 番目の境目です。5段階なら境目は4つで、係数 <i>b</i> は1組だけです。<b>引き算の形</b>なので、<i>b</i> がプラスなら高い段階になりやすくなります。ソフトによっては足し算の形で出し、<b>符号が逆になる</b>ことがあるので、説明書で式を確かめ、ほかの変数を固定して予測割合を出し、向きが合っているかを見ます。</p>
+<h3>多項ロジット</h3>
+<div class="eq">log{ P(区分 <i>k</i>) ÷ P(基準の区分) } = <i>a<sub>k</sub></i> + <i>b</i><sub><i>k</i>1</sub><i>x</i><sub>1</sub> + <i>b</i><sub><i>k</i>2</sub><i>x</i><sub>2</sub> + …</div>
+<p>係数が区分ごとにあるので、推定する数が多くなります。区分が4つ、説明変数が5つなら、係数は切片を含めて18個です。人数の少ない区分があると推定が不安定になるので、意味の近い区分をまとめることも考えます。</p>
+</section>
+
+<section>
+<h2>6. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>何が「高い」かを書く。</b>「5 = 賛成」なのか「1 = 賛成」なのかで、係数の符号の意味が逆になります。</li>
+  <li><b>ほとんど選ばれていない段階を確かめる。</b>「反対」が3人しかいなければ、その境目の推定はとても不安定になります。隣の段階とまとめるときは、理由と、まとめる前の人数を書きます。</li>
+  <li><b>オッズ比を「確率が○倍」と書かない</b>のは、ロジスティック回帰と同じです。</li>
+  <li><b>「どちらでもない」と「分からない」は別のものです。</b>「分からない」を真ん中の段階に入れません。</li>
+  <li><b>標準化した係数やオッズ比の大小だけで、重要さを決めない。</b>変数の単位を確かめ、予測割合の変わり方で比べます。</li>
+</ul>
+<div class="ng">関心のオッズ比は<span id="ngo"></span>だったので、関心が1点高い人は賛成する確率が<span id="ngo2"></span>倍である。</div>
+<div class="ok">再エネのための電気代の上昇への賛否（1 = 反対〜5 = 賛成）を目的変数とする順序ロジットで分析した（<i>N</i> = 400）。<span id="oko"></span></div>
+<p class="note">例の数値は、このページの仮のデータから計算しています。論文では、比例オッズの仮定を確かめた方法と結果も書きます。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>library(MASS)                                      # 順序ロジット
+d$answer &lt;- factor(d$answer, levels = 1:5, ordered = TRUE)
+fit &lt;- polr(answer ~ interest + age10 + burden, data = d, Hess = TRUE)
+ct &lt;- coef(summary(fit))
+cbind(ct, p = 2 * pnorm(-abs(ct[, "t value"])))    # p値は自動で出ないので計算する
+exp(cbind(OR = coef(fit), confint.default(fit)))   # オッズ比と95%信頼区間
+predict(fit, data.frame(interest = c(2, 4), age10 = 4, burden = 3), type = "probs")
+# brant::brant(fit)                                # 比例オッズの仮定の検定（brant パッケージ）
+
+library(nnet)                                      # 多項ロジット
+e$mode &lt;- relevel(factor(e$mode), ref = "walk")    # 基準の区分
+m &lt;- multinom(mode ~ km + license, data = e)
+summary(m); exp(coef(m))
+predict(m, data.frame(km = 10, license = 1), type = "probs")</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import numpy as np, pandas as pd, statsmodels.api as sm
+from statsmodels.miscmodels.ordinal_model import OrderedModel
+
+y = pd.Categorical(d["answer"], categories=[1, 2, 3, 4, 5], ordered=True)
+X = d[["interest", "age10", "burden"]]
+fit = OrderedModel(pd.Series(y, index=d.index), X, distr="logit").fit(method="bfgs", maxiter=1000)   # 定数項は入れない
+print(fit.summary())
+print(np.exp(fit.params[X.columns]))               # オッズ比
+new = pd.DataFrame({"interest": [2, 4], "age10": [4, 4], "burden": [3, 3]})
+print(fit.predict(new))                            # 予測割合
+
+mode = pd.Categorical(e["mode"], categories=["walk", "train", "car"])   # 先頭が基準の区分
+assert (mode.codes &gt;= 0).all()                    # 欠損や書きまちがいは −1 になるので、先に除く
+m = sm.MNLogit(mode.codes, sm.add_constant(e[["km", "license"]])).fit()
+print(m.summary())</code></pre>
+<p class="note"><code>age10</code> は年齢を10歳単位にしたもの（40歳なら4）、<code>burden</code> は電気代の負担感（1〜5）です。statsmodels の <code>summary()</code> に出る境目は、2つ目からは「前の境目との差の対数」なので、そのままの値ではありません。</p>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>Python の <code>OrderedModel</code> は、<b>何も指定しないとプロビット</b>になります。係数はロジットより小さめの値になり、指数にしても<b>オッズ比にはなりません</b>。<code>distr="logit"</code> を必ず書きます。R の <code>polr</code> は、初期設定でロジットです。多項ロジットでは、基準の区分も、指定しなければ並べたときの先頭の区分になります。</p>
+<div class="ok">順序<b>ロジット</b>モデルで分析した。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+  <summary>2つのグループの5段階評価を比べるだけでも、順序ロジットが要りますか？</summary>
+  <p>ほかの要因をそろえる必要がなければ、<a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a>で足ります。グループだけを説明変数にした順序ロジットとは、考え方が近い検定です。年齢などをそろえて比べたいときや、違いの大きさをオッズ比で示したいときに、順序ロジットを使います。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語と参考文献</h2>
+<p class="related">
+  <a href="../AICとBIC/index.html">AIC と BIC</a>
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../選択型実験/index.html">選択型実験</a>
+  <a href="../オッズ比/index.html">オッズ・オッズ比</a>
+  <a href="../リッカート尺度/index.html">リッカート尺度</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a>
+</p>
+<ul class="note">
+  <li>McCullagh, P. (1980). Regression models for ordinal data. <i>Journal of the Royal Statistical Society: Series B</i>, 42(2), 109–127.</li>
+  <li>Brant, R. (1990). Assessing proportionality in the proportional odds model for ordinal logistic regression. <i>Biometrics</i>, 46(4), 1171–1178.</li>
+  <li>Agresti, A. (2010). <i>Analysis of Ordinal Categorical Data</i> (2nd ed.). Wiley.</li>
+</ul>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-19：作成。賛成の強さと境目の図、境目ごとの係数の表、通学の手段の予測割合の図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  var LB = ["反対", "やや反対", "どちらでもない", "やや賛成", "賛成"], CO = ["#B35900", "#E8A860", "#c5ccd3", "#7DB7DC", "#0072B2"];
+  // ---- 仮の400人：x = [関心, 年齢÷10, 負担感] ----
+  var D = (function () {
+    var r = rng(1980), A = [], c5 = function (v) { return Math.max(1, Math.min(5, Math.round(v))); };
+    for (var i = 0; i < 400; i++) {
+      var ag = 2 + Math.floor(r() * 56) / 10, q = c5(2.3 + 0.17 * ag + 1.05 * randn(r)), b = c5(3.2 + 1.05 * randn(r)), u = r(), z = 0.7 * q + 0.1 * ag - 0.5 * b + Math.log(u / (1 - u));
+      A.push({ x: [q, ag, b], y: [-1.2, 0.3, 1.5, 3.0].filter(function (t) { return z > t; }).length });
+    }
+    return A;
+  })();
+  function F(v) { return v === Infinity ? 1 : v === -Infinity ? 0 : ex(v); }
+  function olGrad(th) {                                  // 順序ロジットの対数尤度と傾き。th = [係数3つ, 境目4つ]
+    var g = th.map(function () { return 0; }), ll = 0, T = [-Infinity].concat(th.slice(3), [Infinity]);
+    D.forEach(function (d) {
+      var e = dot(d.x, th), u = F(T[d.y + 1] - e), l = F(T[d.y] - e), p = u - l, fu = u * (1 - u), fl = l * (1 - l); ll += Math.log(p);
+      for (var k = 0; k < 3; k++) g[k] -= (fu - fl) / p * d.x[k];
+      if (d.y < 4) g[3 + d.y] += fu / p; if (d.y > 0) g[2 + d.y] -= fl / p;
+    });
+    return { ll: ll, g: g };
+  }
+  var OL = (function () {                                // ニュートン法（2階の微分は、傾きの差分で計算）
+    var n = [0, 1, 2, 3].map(function (j) { return D.filter(function (d) { return d.y <= j; }).length / 400; }), th = [0, 0, 0].concat(n.map(function (p) { return Math.log(p / (1 - p)); })), V;
+    for (var it = 0; it < 60; it++) {
+      var H = th.map(function (_, i) { var h = 1e-4, a = th.slice(), b = th.slice(); a[i] += h; b[i] -= h; var p = olGrad(a).g, q = olGrad(b).g; return p.map(function (v, j) { return -(v - q[j]) / (2 * h); }); });
+      V = inv(H); var c = olGrad(th), d = mv(V, c.g), s = 1; while (s > 1e-6) { var t = th.map(function (v, i) { return v + s * d[i]; }); if (t[3] < t[4] && t[4] < t[5] && t[5] < t[6] && olGrad(t).ll >= c.ll - 1e-10) break; s /= 2; }
+      th = t; if (Math.max.apply(null, d.map(Math.abs)) < 1e-9) break;
+    }
+    return { b: th, se: V.map(function (r, i) { return Math.sqrt(r[i]); }), ll: olGrad(th).ll };
+  })();
+  function probs(x) { var e = dot(x, OL.b), T = [-Infinity].concat(OL.b.slice(3), [Infinity]); return LB.map(function (_, j) { return F(T[j + 1] - e) - F(T[j] - e); }); }
+  LB.forEach(function (n, k) { var s = document.createElement("span"); s.setAttribute("style", "--c:" + CO[k]); s.textContent = n; $("lg").appendChild(s); });
+  function draw1() {
+    var q = +$("q1").value, a = +$("q2").value, x = [q, a / 10, 3], e = dot(x, OL.b), T = OL.b.slice(3), P = probs(x), svg = $("f1"), lo = T[0] - 4.2, hi = T[3] + 4.6; clear(svg);
+    $("q1v").textContent = q + "点"; $("q2v").textContent = a + "歳（負担感は3点に固定）";
+    var sx = function (v) { return 8 + (v - lo) / (hi - lo) * 444; }, sy = function (v) { return 180 - v / 0.25 * 140; }, f = function (v) { var p = ex(v - e); return p * (1 - p); }, B = [lo].concat(T, [hi]);
+    for (var j = 0; j < 5; j++) { var d = "M" + sx(B[j]) + " 180"; for (var k = 0; k <= 40; k++) { var v = B[j] + (B[j + 1] - B[j]) * k / 40; d += "L" + sx(v).toFixed(1) + " " + sy(f(v)).toFixed(1); } el(svg, "path", { d: d + "L" + sx(B[j + 1]) + " 180z", fill: CO[j] }); }
+    T.forEach(function (t, j) { el(svg, "line", { x1: sx(t), x2: sx(t), y1: 24, y2: 184, stroke: "#1f2328", "stroke-width": 1.5, "stroke-dasharray": "4 3" }); el(svg, "text", { x: sx(t), y: 18, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "境目" + (j + 1)); });
+    el(svg, "line", { x1: 8, x2: 452, y1: 180, y2: 180, stroke: "#57606a" }); el(svg, "text", { x: 230, y: 208, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "← 反対　　見えない「賛成の強さ」　　賛成 →");
+    var g = $("f1b"), X = 8; clear(g);
+    P.forEach(function (p, j) { var w = 444 * p; el(g, "rect", { x: X, y: 4, width: w, height: 34, fill: CO[j], stroke: "#fff" }); if (p > 0.08) el(g, "text", { x: X + w / 2, y: 26, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: j === 0 || j === 4 ? "#fff" : "#1f2328" }, pct(p, 0)); X += w; });
+    el(g, "text", { x: 230, y: 58, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "5つの答えの予測割合");
+    $("e1").textContent = "関心が" + q + "点、" + a + "歳の人の予測では、「賛成」と「やや賛成」を合わせて " + pct(P[3] + P[4], 0) + "、「反対」と「やや反対」を合わせて " + pct(P[0] + P[1], 0) + " です。";
+  }
+  ["q1", "q2"].forEach(function (i) { $(i).addEventListener("input", draw1); }); draw1();
+
+  var VN = ["環境への関心（1点）", "年齢（10歳）", "電気代の負担感（1点）"];
+  function binFit(X, y) {                                // 普通のロジスティック回帰（平行性を確かめる表に使う）
+    var b = X[0].map(function () { return 0; }); for (var it = 0; it < 50; it++) { var g = b.map(function () { return 0; }), H = b.map(function () { return b.map(function () { return 0; }); }); X.forEach(function (x, i) { var p = ex(dot(x, b)); x.forEach(function (v, k) { g[k] += (y[i] - p) * v; x.forEach(function (w, l) { H[k][l] += p * (1 - p) * v * w; }); }); }); var d = mv(inv(H), g); b = b.map(function (v, k) { return v + d[k]; }); if (Math.max.apply(null, d.map(Math.abs)) < 1e-10) break; } return b;
+  }
+  var CUT = [1, 2, 3, 4].map(function (c) { return binFit(D.map(function (d) { return [1].concat(d.x); }), D.map(function (d) { return d.y >= c ? 1 : 0; })); });
+  (function () {
+    VN.forEach(function (n, k) { var b = OL.b[k], s = OL.se[k]; row($("t1"), [n, mi(b, 3), s.toFixed(3), Math.exp(b).toFixed(2), Math.exp(b - 1.959964 * s).toFixed(2) + "〜" + Math.exp(b + 1.959964 * s).toFixed(2), fmtP(pz(b / s))]); });
+    var o = Math.exp(OL.b[0]), p2 = probs([2, 4, 3]), p4 = probs([4, 4, 3]), up = function (p) { return pct(p[3] + p[4], 0); };
+    $("e2").textContent = "ほかの変数が同じなら、関心が1点高い人は、ある段階より上の答えになるオッズが " + o.toFixed(2) + "倍です。負担感が1点高い人では " + Math.exp(OL.b[2]).toFixed(2) + "倍で、1より小さいので、低い段階の答えになりやすいと読みます。境目は順に " + OL.b.slice(3).map(function (v) { return mi(v, 2); }).join("、") + " です。";
+    ["「やや反対」以上", "「どちらでもない」以上", "「やや賛成」以上", "「賛成」"].forEach(function (n, j) { row($("t2"), [n, mi(CUT[j][1], 2), mi(CUT[j][2], 2), mi(CUT[j][3], 2)]); });
+    row($("t2"), ["順序ロジット（共通の係数）", mi(OL.b[0], 2), mi(OL.b[1], 2), mi(OL.b[2], 2)]).style.background = "#f6f8fa";
+    var mm = CUT.map(function (c) { return c[1]; });
+    $("e3").textContent = "関心の係数は、境目によって " + mi(Math.min.apply(null, mm), 2) + "〜" + mi(Math.max.apply(null, mm), 2) + " です。向きはどの境目でも同じです。このデータは、どの境目でも効果が同じになるように作ってあるので、行ごとの違いは偶然のぶれです。";
+    $("ngo").textContent = $("ngo2").textContent = o.toFixed(2);
+    $("oko").textContent = "年齢と電気代の負担感をそろえると、環境への関心が1点高い人は、より賛成側の段階を答えるオッズが " + o.toFixed(2) + "倍だった（95%信頼区間 " + Math.exp(OL.b[0] - 1.959964 * OL.se[0]).toFixed(2) + "〜" + Math.exp(OL.b[0] + 1.959964 * OL.se[0]).toFixed(2) + "、p " + (pz(OL.b[0] / OL.se[0]) < 0.001 ? "< 0.001" : "= " + fmtP(pz(OL.b[0] / OL.se[0]))) + "）。40歳で負担感が3点の人の場合、「賛成」と「やや賛成」の予測割合は、関心が2点なら " + up(p2) + "、4点なら " + up(p4) + " である。";
+  })();
+
+  // ---- 多項ロジット：x = [1, 距離(km), 免許]、区分 0 = 徒歩・自転車, 1 = 電車・バス, 2 = 車 ----
+  var E = (function () {
+    var r = rng(2468), A = [];
+    for (var i = 0; i < 400; i++) { var km = Math.round(10 * Math.min(40, 0.5 - 9 * Math.log(1 - r()))) / 10, li = r() < 0.55 ? 1 : 0, e1 = Math.exp(-1.6 + 0.42 * km), e2 = Math.exp(-3.6 + 0.4 * km + 1.9 * li), u = r() * (1 + e1 + e2); A.push({ x: [1, km, li], y: u < 1 ? 0 : u < 1 + e1 ? 1 : 2 }); }
+    return A;
+  })();
+  function mp(x, b) { var a = Math.exp(dot(x, b.slice(0, 3))), c = Math.exp(dot(x, b.slice(3))), s = 1 + a + c; return [1 / s, a / s, c / s]; }
+  var MN = (function () {
+    var b = [0, 0, 0, 0, 0, 0], V;
+    for (var it = 0; it < 100; it++) {
+      var g = b.map(function () { return 0; }), H = b.map(function () { return [0, 0, 0, 0, 0, 0]; });
+      E.forEach(function (d) { var p = mp(d.x, b); for (var j = 0; j < 2; j++) for (var k = 0; k < 3; k++) { g[3 * j + k] += ((d.y === j + 1 ? 1 : 0) - p[j + 1]) * d.x[k]; for (var l = 0; l < 2; l++) for (var m = 0; m < 3; m++) H[3 * j + k][3 * l + m] += p[j + 1] * ((j === l ? 1 : 0) - p[l + 1]) * d.x[k] * d.x[m]; } });
+      V = inv(H); var s = mv(V, g); b = b.map(function (v, i) { return v + s[i]; }); if (Math.max.apply(null, s.map(Math.abs)) < 1e-10) break;
+    }
+    return { b: b, se: V.map(function (r, i) { return Math.sqrt(r[i]); }) };
+  })();
+  ["電車・バス", "車"].forEach(function (n, j) { ["距離（1km）", "免許あり"].forEach(function (v, k) { var i = 3 * j + k + 1; row($("t3"), [n, v, mi(MN.b[i], 3), MN.se[i].toFixed(3), Math.exp(MN.b[i]).toFixed(2), fmtP(pz(MN.b[i] / MN.se[i]))]); }); });
+  function draw2() {
+    var li = $("lic").checked ? 1 : 0, svg = $("f2"), L = 44, R = 446, mx = 20, sx = function (v) { return L + v / mx * (R - L); }, sy = function (v) { return 205 - v * 190; }, C = ["#009E73", "#0072B2", "#E69F00"]; clear(svg);
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }); el(svg, "text", { x: L - 4, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, pct(v, 0)); });
+    [0, 5, 10, 15, 20].forEach(function (v) { el(svg, "text", { x: sx(v), y: 224, "text-anchor": v === 20 ? "end" : "middle", "font-size": 13, fill: "#57606a" }, v); });
+    el(svg, "text", { x: (L + R) / 2, y: 248, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "大学までの距離（km）　縦は予測割合");
+    C.forEach(function (c, k) { var d = ""; for (var v = 0.5; v <= mx; v += 0.25) d += (d ? "L" : "M") + sx(v).toFixed(1) + " " + sy(mp([1, v, li], MN.b)[k]).toFixed(1); el(svg, "path", { d: d, fill: "none", stroke: c, "stroke-width": 3, "stroke-dasharray": ["none", "8 4", "2 4"][k] }); });
+    var a = mp([1, 10, 0], MN.b), b = mp([1, 10, 1], MN.b);
+    $("e4").textContent = "距離が10kmのとき、免許のない人の予測は 徒歩・自転車 " + pct(a[0], 0) + "、電車・バス " + pct(a[1], 0) + "、車 " + pct(a[2], 0) + "、免許のある人は 徒歩・自転車 " + pct(b[0], 0) + "、電車・バス " + pct(b[1], 0) + "、車 " + pct(b[2], 0) + " です。（実線：徒歩・自転車、破線：電車・バス、点線：車）";
+  }
+  $("lic").addEventListener("change", draw2); draw2();
+  window.__o = { D: D, OL: OL, CUT: CUT, E: E, MN: MN, probs: probs };
+})();
+</script>
+</body>
+</html>

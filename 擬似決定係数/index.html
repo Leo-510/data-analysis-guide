@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>擬似決定係数（McFadden）：ロジスティック回帰の当てはまりは R² と同じ目安で読まない</title>
+<meta name="description" content="ロジスティック回帰の当てはまりの目安である擬似決定係数（McFadden の R²）を、ゼミ生向けに説明する解説ページです。資格試験の合否と勉強時間の仮のデータで、つまみで関係の強さを変えると、対数尤度と McFadden の値がどう変わるかを確かめられます。はっきりした関係があっても値は普通の決定係数より小さく出やすいこと、Cox-Snell・Nagelkerke との違い、R と Python での計算方法も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>擬似決定係数（McFadden）：ロジスティック回帰の当てはまりは R² と同じ目安で読まない</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>擬似決定係数</b>は、ロジスティック回帰のように、普通の決定係数（<i>R</i><sup>2</sup>）が使えないモデルで、当てはまりの良さを表すために作られた目安です。いくつか種類があり、よく使われるのが <b>McFadden の擬似決定係数</b>です。</p>
+  <p>McFadden の値は、「説明変数を入れたモデル」の<a href="../尤度と最尤法/index.html">対数尤度</a>が、「説明変数なしのモデル」（全員に同じ確率を当てはめるモデル）と比べてどれだけ改善したかを表します。0 から 1 の間の値をとります。</p>
+  <p>名前は決定係数に似ていますが、「ばらつきの何%を説明したか」ではありません。値も普通の決定係数より小さく出やすいので、同じ目安で「低い」「高い」と読まないようにします。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：関係の強さと McFadden の値</h2>
+<p>200人の学生の、資格試験の合否と勉強時間（0〜40時間）の<b>作った仮のデータ</b>です。合格の確率は勉強時間とともにS字形に上がり、つまみでその上がり方の急さ（関係の強さ）を決めます。合否は、その確率で乱数を使って決めています。</p>
+
+<div class="fig">
+  <div class="slider">
+    <label for="str">勉強時間と合格の結びつきの強さ：<b id="strVal"></b></label><br>
+    <input type="range" id="str" min="0" max="5" step="1" value="3">
+  </div>
+  <div class="steps" style="margin-top:12px">
+    <button type="button" id="redraw" class="primary">データを取り直す</button>
+  </div>
+  <svg id="sc" viewBox="0 0 640 300" role="img" aria-label="勉強時間と合否の散布図と、ロジスティック回帰で推定した合格の確率の曲線"></svg>
+  <div class="legend"><span style="--c:#0072B2">合格（上）・不合格（下）の1人分</span><span style="--c:#E69F00">推定した合格の確率（説明変数あり）</span><span style="--c:#8c959f">説明変数なしのモデル（全員に同じ確率）</span></div>
+  <div class="tablewrap"><table id="llTab"><thead><tr><th>モデル</th><th>対数尤度</th></tr></thead><tbody></tbody></table></div>
+  <div class="readout">
+    <span>McFadden：<b id="rMc"></b></span>
+    <span>Cox-Snell：<b id="rCs"></b></span>
+    <span>Nagelkerke：<b id="rNk"></b></span>
+    <span>勉強時間の係数の尤度比検定の p値：<b id="rP"></b></span>
+  </div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<p>試してほしいのは次の2つです。</p>
+<ul>
+  <li><b>強さを「中くらい」にする</b>：曲線ははっきり右上がりで、勉強時間の効果は高度に有意です。それでも McFadden の値は、データを取り直すと 0.2〜0.3 くらいになることが多く、0.4 を超えることはあまりありません。</li>
+  <li><b>強さを0にする</b>：勉強時間と合否は関係ありません。対数尤度はほとんど改善せず、McFadden の値は 0 に近くなります（マイナスにはなりません）。</li>
+  <li><b>強さを「とても強い」にして何回か取り直す</b>：ある勉強時間を境に合否がきれいに分かれると（完全分離）、係数が決まらなくなります。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<div class="eq">McFadden の <i>R</i><sup>2</sup> = 1 − ln <i>L</i><sub>モデル</sub> ÷ ln <i>L</i><sub>なし</sub></div>
+<p>ln <i>L</i><sub>モデル</sub> は説明変数を入れたモデルの対数尤度、ln <i>L</i><sub>なし</sub> は説明変数なし（定数項だけ）のモデルの対数尤度です。対数尤度は「推定した確率で、実際の合否がどれくらい起こりやすいか」の対数で、確率は1以下なので、どちらもマイナスの値になります。0 に近いほど当てはまりが良いことを表します。</p>
+<p>説明変数がまったく役に立たなければ、2つの対数尤度は同じで、値は 0 です。すべての人の合否を確率1で言い当てられれば ln <i>L</i><sub>モデル</sub> が 0 になり、値は 1 です。実際のデータで1人1人の合否を確実に言い当てることはまずないので、関係がはっきりしていても、値は 1 よりずっと小さくなります。</p>
+<details>
+  <summary>なぜ普通の決定係数より小さく出やすいのか</summary>
+  <p>McFadden の値と普通の決定係数は、当てはまりの改善を違う尺度（対数尤度と残差の2乗和）で測っているので、数値の大きさをそのまま比べられません。合否のような0か1かのデータでは、合格の確率が 0.7 と正しく分かっていても、その人が合格するか不合格になるかは運で決まり、どんなに良いモデルでも対数尤度は 0 から遠く残ります。そのため、関係がはっきりしていても値は小さめに出やすくなります。McFadden 自身は、0.2〜0.4 の値は非常に良い当てはまりを表すと述べています（McFadden, 1979）。これは交通手段の選び方のような離散選択モデルについての目安で、分野やデータによって変わります。</p>
+  <p class="note">McFadden, D. (1979). Quantitative methods for analysing travel behaviour of individuals: Some recent developments. In D. A. Hensher &amp; P. R. Stopher (Eds.), <i>Behavioural travel modelling</i> (pp. 279–318). London: Croom Helm.</p>
+</details>
+<details>
+  <summary>自由度調整済みの McFadden</summary>
+  <p>説明変数を足すと対数尤度は下がらないので、McFadden の値も下がりません（普通の決定係数と同じ問題です。<a href="../自由度調整済み決定係数/index.html">自由度調整済み決定係数</a>も参照）。推定する係数の数を <i>K</i> として、1 − （ln <i>L</i><sub>モデル</sub> − <i>K</i>） ÷ ln <i>L</i><sub>なし</sub> とする調整版もあります。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た指標との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>指標</th><th>何を表すか</th><th>注意</th></tr></thead>
+  <tbody>
+    <tr><td>決定係数 R²（普通の回帰）</td><td>目的変数のばらつきのうち、説明できた割合</td><td>0か1かのデータには向かない</td></tr>
+    <tr><td>McFadden</td><td>対数尤度が、説明変数なしのモデルからどれだけ改善したか</td><td>R² より小さく出やすい。経済学・交通の分野でよく使う</td></tr>
+    <tr><td>Cox-Snell</td><td>尤度の比から作った、R² に似た量</td><td>最大値が1にならない（合格の割合で上限が決まる）</td></tr>
+    <tr><td>Nagelkerke</td><td>Cox-Snell を、最大値が1になるように割り直したもの</td><td>SPSS などが出す。3つの中では大きく出やすい</td></tr>
+    <tr><td><a href="../AUCとROC/index.html">AUC</a></td><td>合格者と不合格者を、予測確率でどれだけ正しく並べ分けられるか</td><td>当てはまりではなく、見分ける力の指標</td></tr>
+  </tbody>
+</table>
+</div>
+<p>種類によって値がかなり違うので、論文には<b>どの擬似決定係数かを必ず書きます</b>。図の3つの値も、同じデータから計算しているのにそろっていません。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>普通の決定係数の感覚で「低い」と読みません。</b>McFadden で 0.15 なら、普通の回帰で 0.15 と同じ意味ではありません。</li>
+  <li><b>「ばらつきの何%を説明した」とは書きません。</b>擬似決定係数は、そういう割合ではありません。</li>
+  <li><b>違うデータ（合格の割合が違うデータなど）どうしでは比べません。</b>同じデータで、説明変数の入れ方を変えたモデルどうしの比較に使います。</li>
+  <li><b>当てはまりの目安と、係数の検定は別のものです。</b>値が小さくても、関心のある係数がはっきり推定できていれば、分析の目的は果たせます。同じ行（同じ人）で推定した入れ子のモデル（一方が他方に変数を足したもの）を比べる検定には、尤度比検定を使います。</li>
+</ul>
+<div class="ng">擬似決定係数は 0.21 であり、モデルは合否のばらつきの21%しか説明できていない。</div>
+<div class="ok">McFadden の擬似決定係数は 0.21 で、勉強時間を入れたモデルの対数尤度は、説明変数なしのモデルから大きく改善した（尤度比検定 p &lt; 0.001）。</div>
+<p class="note">例の文の数値は説明のための仮のものです。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>m  &lt;- glm(合格 ~ 勉強時間, family = binomial, data = d)
+m0 &lt;- glm(合格 ~ 1,        family = binomial, data = d)   # 説明変数なしのモデル
+1 - as.numeric(logLik(m)) / as.numeric(logLik(m0))      # McFadden の擬似決定係数
+anova(m0, m, test = "Chisq")                              # 尤度比検定</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+res = smf.logit("passed ~ hours", data=df).fit()
+print(res.prsquared)                 # McFadden の擬似決定係数
+print(res.llf, res.llnull)           # 対数尤度（モデル、説明変数なし）
+print(res.llr_pvalue)                # 尤度比検定の p値</code></pre>
+<p class="note">欠測値があると、説明変数なしのモデルを別に推定したときに使う行がずれることがあります。2つのモデルは同じ行で推定します（Python の <code>llnull</code> は同じ行で計算されます）。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../AICとBIC/index.html">AIC と BIC</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../尤度と最尤法/index.html">尤度と最尤法</a>
+  <a href="../オッズ比/index.html">オッズ比</a>
+  <a href="../自由度調整済み決定係数/index.html">自由度調整済み決定係数</a>
+  <a href="../AUCとROC/index.html">AUCとROC</a>
+  <a href="../Wald検定/index.html">Wald検定</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：統計用語集の1語として作成。関係の強さのつまみで、ロジスティック回帰の曲線、対数尤度、3種類の擬似決定係数が変わる図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function pF(f, d1, d2) { return f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2); }   // F分布の上側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }         // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function corr(a, b) {
+    var ma = mean(a), mb = mean(b), sab = 0, saa = 0, sbb = 0;
+    for (var i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+    return sab / Math.sqrt(saa * sbb);
+  }
+  function inv(A) {                                                                // 小さな行列の逆行列（掃き出し法）
+    var n = A.length, M = A.map(function (row, i) { var e = row.slice(); for (var j = 0; j < n; j++) e.push(i === j ? 1 : 0); return e; });
+    for (var c = 0; c < n; c++) {
+      var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      var tmp = M[c]; M[c] = M[p]; M[p] = tmp;
+      var d = M[c][c]; for (var j = 0; j < 2 * n; j++) M[c][j] /= d;
+      for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = M[r2][c]; for (var j2 = 0; j2 < 2 * n; j2++) M[r2][j2] -= f * M[c][j2]; }
+    }
+    return M.map(function (row) { return row.slice(n); });
+  }
+  // 最小二乗法。X は行ごとの説明変数（先頭に定数項の 1 を入れる）。通常の標準誤差と HC1 のロバスト標準誤差を返す
+  function ols(X, y) {
+    var n = X.length, k = X[0].length, XtX = [], Xty = [], i, j, l;
+    for (j = 0; j < k; j++) { XtX.push(new Array(k).fill(0)); Xty.push(0); }
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) { Xty[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) XtX[j][l] += X[i][j] * X[i][l]; }
+    var V = inv(XtX), b = V.map(function (row) { return row.reduce(function (s, v, q) { return s + v * Xty[q]; }, 0); });
+    var e = [], rss = 0, my = mean(y), tss = 0;
+    for (i = 0; i < n; i++) { var f = 0; for (j = 0; j < k; j++) f += X[i][j] * b[j]; e.push(y[i] - f); rss += e[i] * e[i]; tss += (y[i] - my) * (y[i] - my); }
+    var df = n - k, s2 = rss / df;
+    var meat = []; for (j = 0; j < k; j++) meat.push(new Array(k).fill(0));
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) for (l = 0; l < k; l++) meat[j][l] += e[i] * e[i] * X[i][j] * X[i][l];
+    var hc = [];
+    for (j = 0; j < k; j++) { var s = 0; for (var a = 0; a < k; a++) for (var c = 0; c < k; c++) s += V[j][a] * meat[a][c] * V[c][j]; hc.push(Math.sqrt(s * n / df)); }
+    var r2 = 1 - rss / tss;
+    return { b: b, se: V.map(function (row, q) { return Math.sqrt(s2 * row[q]); }), hc1: hc, e: e, rss: rss, tss: tss, df: df,
+      r2: r2, adj: 1 - (1 - r2) * (n - 1) / df, V: V, s2: s2, n: n, k: k };
+  }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function sig(v, d) {                                                             // 有効数字 d 桁で表す（小さな係数用）
+    if (v === 0) return "0"; var a = Math.abs(v), p = Math.floor(Math.log10(a)), dec = Math.max(0, d - 1 - p);
+    return (v < 0 ? "−" : "") + a.toFixed(Math.min(dec, 8));
+  }
+  // 作った仮のデータ：合格の確率 = 1 ÷ （1 + exp（−強さ×（勉強時間 − 20）））
+  var N = 200, seed = 1, STR = [0, 0.03, 0.07, 0.13, 0.25, 1.0], SLAB = ["0（関係なし）", "1（弱い）", "2", "3（中くらい）", "4（強い）", "5（とても強い）"], k = 3;
+  function makeData() {
+    var r = rng(seed * 7919 + 23), d = [];
+    for (var i = 0; i < N; i++) d.push({ h: 40 * r(), u: r(), j: r() });
+    return d;
+  }
+  var D = null;
+  function ys() { var b = STR[k]; return D.map(function (o) { return o.u < 1 / (1 + Math.exp(-b * (o.h - 20))) ? 1 : 0; }); }
+  function logit(x, y) {                                                           // ロジスティック回帰（ニュートン法）
+    var a = 0, b = 0, conv = false;
+    for (var it = 0; it < 100; it++) {
+      var g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0;
+      for (var i = 0; i < x.length; i++) {
+        var p = 1 / (1 + Math.exp(-(a + b * x[i]))), w = p * (1 - p);
+        g0 += y[i] - p; g1 += (y[i] - p) * x[i]; h00 += w; h01 += w * x[i]; h11 += w * x[i] * x[i];
+      }
+      var det = h00 * h11 - h01 * h01; if (det <= 0) break;
+      var da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det;
+      a += da; b += db; if (Math.abs(da) + Math.abs(db) < 1e-10) { conv = true; break; }
+    }
+    var ll = 0;
+    for (var j = 0; j < x.length; j++) { var q = 1 / (1 + Math.exp(-(a + b * x[j]))); q = Math.min(1 - 1e-15, Math.max(1e-15, q)); ll += y[j] ? Math.log(q) : Math.log(1 - q); }
+    return { a: a, b: b, ll: ll, conv: conv };
+  }
+  function measures(x, y) {
+    var n = y.length, pbar = mean(y), ll0 = n * (pbar * Math.log(pbar) + (1 - pbar) * Math.log(1 - pbar));
+    var f = logit(x, y), G = 2 * (f.ll - ll0);
+    var mx0 = -Infinity, mn0 = Infinity, mx1 = -Infinity, mn1 = Infinity;            // 完全分離（勉強時間のある値を境に合否がきれいに分かれる）か
+    for (var i = 0; i < n; i++) { if (y[i]) { mx1 = Math.max(mx1, x[i]); mn1 = Math.min(mn1, x[i]); } else { mx0 = Math.max(mx0, x[i]); mn0 = Math.min(mn0, x[i]); } }
+    var sep = pbar === 0 || pbar === 1 || mx0 < mn1 || mx1 < mn0 || !f.conv;
+    var cs = 1 - Math.exp(2 * (ll0 - f.ll) / n), nk = cs / (1 - Math.exp(2 * ll0 / n));
+    return { f: f, sep: sep, ll0: ll0, pbar: pbar, mc: 1 - f.ll / ll0, cs: cs, nk: nk, G: G, p: pZ2(Math.sqrt(Math.max(0, G))) };   // 自由度1のカイ二乗の p値 ＝ 正規分布の両側 p値（√G）
+  }
+  function draw(y, M) {
+    var svg = $("sc"); clear(svg);
+    var L = 56, R = 620, T = 16, B = 236;
+    var sx = function (v) { return L + v / 40 * (R - L); }, sy = function (p) { return B - p * (B - T); };
+    var g = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    for (var v = 0; v <= 40; v += 5) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }, g); el(svg, "text", { x: sx(v), y: B + 16, "text-anchor": "middle" }, g).textContent = v; }
+    for (var w = 0; w <= 1.0001; w += 0.25) { el(svg, "line", { x1: L, x2: R, y1: sy(w), y2: sy(w), stroke: "#eef1f4" }, g); el(svg, "text", { x: L - 6, y: sy(w) + 4, "text-anchor": "end" }, g).textContent = w.toFixed(2); }
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent = "勉強時間（時間）";
+    el(svg, "text", { x: 14, y: (T + B) / 2, "text-anchor": "middle", "font-size": "13", fill: "#1f2328", transform: "rotate(-90 14 " + (T + B) / 2 + ")" }).textContent = "合格の確率";
+    D.forEach(function (o, i) { el(svg, "circle", { cx: sx(o.h), cy: sy(y[i]) + (y[i] ? 1 : -1) * (4 + 10 * o.j), r: 3.5, fill: "#0072B2", "fill-opacity": 0.5 }); });
+    el(svg, "line", { x1: sx(0), x2: sx(40), y1: sy(M.pbar), y2: sy(M.pbar), stroke: "#8c959f", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
+    if (M.sep) return;
+    var pts = [];
+    for (var h = 0; h <= 40; h += 0.5) pts.push(sx(h) + "," + sy(1 / (1 + Math.exp(-(M.f.a + M.f.b * h)))));
+    el(svg, "polyline", { points: pts.join(" "), fill: "none", stroke: "#E69F00", "stroke-width": 3 });
+  }
+  function refresh() {
+    var y = ys(), x = D.map(function (o) { return o.h; }), M = measures(x, y);
+    draw(y, M);
+    var tb = document.querySelector("#llTab tbody"); clear(tb);
+    [["説明変数なし（全員に合格の確率 " + M.pbar.toFixed(2) + "）", M.ll0], ["勉強時間を入れたモデル", M.f.ll]].forEach(function (rw, i) {
+      var tr = document.createElement("tr"); [rw[0], i === 1 && M.sep ? "推定できない" : num(rw[1], 1)].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr);
+    });
+    if (M.sep) {
+      ["rMc", "rCs", "rNk", "rP"].forEach(function (id) { $(id).textContent = "—"; });
+      $("explain").textContent = "このデータでは、ある勉強時間を境に合格と不合格がきれいに分かれています（完全分離）。尤度はいくらでも 1 に近づけられるので、係数は有限の値に決まらず、擬似決定係数や検定の値も意味を持ちません。実際の分析でこうなったら、ソフトの警告を確かめ、結果をそのまま使いません。「データを取り直す」を押してください。";
+      return;
+    }
+    $("rMc").textContent = M.mc.toFixed(3); $("rCs").textContent = M.cs.toFixed(3); $("rNk").textContent = M.nk.toFixed(3); $("rP").textContent = fmtP(M.p);
+    var msg = "McFadden の値は 1 − （" + num(M.f.ll, 1) + "）÷（" + num(M.ll0, 1) + "） ＝ " + M.mc.toFixed(3) + " です。";
+    var dir = M.f.b > 0 ? "右上がり" : "右下がり";
+    if (STR[k] === 0) msg += "勉強時間と合否は本当は関係ありません。対数尤度の改善はわずかで、値は 0 に近くなります（推定した曲線はデータに合わせて少し傾くので、マイナスにはなりません）。" +
+      (M.p < 0.05 ? "ただし今回は、偶然で尤度比検定の p値が " + fmtP(M.p) + " と5%を下回りました。本当は関係がなくても、このようなことが約20回に1回起こります。" : "");
+    else if (M.p < 0.05 && M.mc < 0.4) msg += "勉強時間の効果は有意（p値 " + fmtP(M.p) + "）で、推定した曲線は" + dir + "ですが、McFadden の値は " + M.mc.toFixed(2) + " にとどまります。同じデータの Nagelkerke は " + M.nk.toFixed(2) + " で、種類によって値が違います。";
+    else if (M.mc >= 0.4) msg += "説明変数なしのモデルと比べて、対数尤度が大きく改善しています。現実のデータでここまで高い値が出ることは、あまりありません。";
+    else msg += "関係が弱いので、この人数では勉強時間の効果ははっきりしません（p値 " + fmtP(M.p) + "）。";
+    $("explain").textContent = msg;
+  }
+  $("str").addEventListener("input", function (e) { k = Number(e.target.value); $("strVal").textContent = SLAB[k]; refresh(); });
+  $("redraw").addEventListener("click", function () { seed++; D = makeData(); refresh(); });
+  D = makeData(); $("strVal").textContent = SLAB[k]; refresh();
+  window.__stat = { measures: measures, logit: logit, set: function (kk, s) { k = kk; seed = s; D = makeData(); refresh(); return $("explain").textContent; } };
+})();
+</script>
+</body>
+</html>

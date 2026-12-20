@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>必要なサンプル数の考え方：何件あれば、何が言えるか</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、分析に必要なサンプル数（サンプルサイズ）の考え方を説明する解説ページです。計算の前提が成り立つ数、差を見つけられる数（検出力）、推定の幅を狭くする数の3つを分けて考え、カイ二乗検定の期待度数の目安と検出力の違いを図で確かめられます。カイ二乗検定、t検定、分散分析、相関、重回帰で必要な数の計算と、手元の件数で見つけられる効果の大きさの逆算、手法ごとの早見表、アンケートの人数、まとまりのあるデータの有効な件数、論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .answer { font-size: 1.15rem; font-weight: 700; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0 8px; }
+  #f1, #f2, #f3 { max-width: 620px; margin: 8px auto 0; }
+  table.wide2 { min-width: 680px; }
+  #quick td:first-child { white-space: normal; }
+  details ul { padding-left: 1.2em; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 推定・検定の基本</nav>
+<h1>必要なサンプル数の考え方：何件あれば、何が言えるか</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。カイ二乗検定、t検定、分散分析、相関、回帰分析などで必要な件数の決め方</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">「必要な数」には3つの意味がある</a></li>
+  <li><a href="#s3">図1：カイ二乗検定で、前提を満たす数と差を見つけられる数</a></li>
+  <li><a href="#s4">図2：手法ごとに必要な数を計算する</a></li>
+  <li><a href="#s5">手法ごとの早見表</a></li>
+  <li><a href="#s6">割合や平均を「どれくらいの幅で」知りたいか</a></li>
+  <li><a href="#s7">図3：件数が多くても、情報が少ないことがある</a></li>
+  <li><a href="#s8">決め方の手順</a></li>
+  <li><a href="#s9">データの数が先に決まっているとき</a></li>
+  <li><a href="#s10">注意点と論文での書き方</a></li>
+  <li><a href="#s11">分析ソフトでの書き方</a></li>
+  <li><a href="#s12">よくある質問</a></li>
+</ol>
+
+<section id="s1">
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>「何件あれば十分か」に、どの分析にも通じる1つの答えはありません。必要な数は、<b>何を知りたいか</b>、<b>どれくらい小さな差まで見つけたいか</b>、<b>どの手法を使うか</b>で決まります。</p>
+  <p>小さな差を見つけるには、たくさんのデータが要ります。暗い星を見るのに大きな望遠鏡が要るのと似ています。見つけたい差が半分になると、必要な数はおよそ<b>4倍</b>になります。</p>
+  <p>「期待度数が5以上」「30件以上」のような目安は、計算が大きく狂わないための条件です。満たしても、差を見つけられるとは限りません。</p>
+</div>
+<p class="note">このページでは、分析に使うデータの件数（人数、店舗数など）を「サンプル数」と呼びます。統計学では、1回の調査で集めたひとまとまりを1つの標本と数えるので、件数は「サンプルサイズ」「標本の大きさ」と呼ぶのが正確です。論文では「サンプルサイズは120」「120人を分析した」のように書くと誤解がありません。</p>
+</section>
+
+<section id="s2">
+<h2>2. 「必要な数」には3つの意味がある</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>意味</th><th>答える問い</th><th>決め方</th><th>足りないと</th></tr></thead>
+  <tbody>
+    <tr><td>① 計算や近似が<br>安定する数</td><td>p値や標準誤差を、そのまま信じてよいか</td><td>手法ごとの目安（期待度数5以上など）を確かめる</td><td>p値が本来の値からずれる。計算できないこともある</td></tr>
+    <tr><td>② 差を見つけ<br>られる数</td><td>本当に差や関係があるとき、有意と判定できるか</td><td>見つけたい差の大きさから計算する（<b>検出力分析</b>）</td><td>差があっても「有意でない」になりやすい</td></tr>
+    <tr><td>③ 幅を狭く<br>する数</td><td>割合や平均を、どれくらいの誤差で言えるか</td><td>ほしい<a href="../信頼区間/index.html">信頼区間</a>の幅から計算する</td><td>幅が広く、はっきりしたことが言えない</td></tr>
+  </tbody>
+</table>
+</div>
+<p>①で扱うのは、件数を増やすと満たせる条件だけです。1件1件が独立であることや、偏りなく選ばれていることのように、件数を増やしても満たせない前提もあります。</p>
+<p>検定をする研究では①と②の両方が、実態を調べる調査では主に③が要ります。②の方が①よりずっと多くなることがよくあります。</p>
+<p><b>検出力</b>は、本当に差があるときに、検定で有意と判定できる確率です。よく使われる目安は80%で、同じ大きさの差がある調査を何度もくり返したら、5回に4回は有意になる、という意味です。くわしくは<a href="../第一種の過誤/index.html">第一種の過誤</a>のページで図を動かして確かめられます。</p>
+<p><b>どの数でも解決しないこと</b>もあります。答える人に偏りがあると、件数を増やしても偏りは残ります（<a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>の図1）。</p>
+</section>
+
+<section id="s3">
+<h2>3. 図1：カイ二乗検定で、前提を満たす数と差を見つけられる数</h2>
+<p>2つのグループ（一人暮らしと実家暮らし）で「アルバイトをしている」人の割合を比べる、<b>作った仮の設定</b>です。人数は両グループ同じとします。2×2の表の<a href="../カイ二乗検定/index.html">カイ二乗検定</a>（連続修正なし、有意水準5%）で、人数を増やすと何が変わるかを見ます。</p>
+<div class="fig">
+  <div class="slider"><label for="a1">一人暮らしでしている人の、本当の割合：<b id="a1v"></b></label><br><input type="range" id="a1" min="5" max="50" step="5" value="40"></div>
+  <div class="slider"><label for="a2">実家暮らしは、それより何ポイント高いか：<b id="a2v"></b></label><br><input type="range" id="a2" min="5" max="40" step="5" value="15"></div>
+  <div class="slider"><label for="a3">1グループの人数：<b id="a3v"></b></label><br><input type="range" id="a3" min="0" max="13" step="1" value="3"></div>
+  <svg id="f1" viewBox="0 0 460 250" role="img" aria-label="1グループの人数と検出力の曲線。期待度数が5以上になる人数と、検出力80%になる人数を縦線で示す"></svg>
+  <div class="legend"><span style="--c:#0072B2">青い曲線：検出力</span><span style="--c:#E69F00">橙の破線：期待度数がすべて5以上になる人数（①）</span><span style="--c:#009E73">緑の線：検出力80%になる人数（②）</span><span style="--c:#1f2328">黒い点：いまの人数</span></div>
+  <div class="readout">
+    <span>期待度数の最小：<b id="r1e"></b></span>
+    <span>差を見つけられる確率（検出力）：<b id="r1p"></b></span>
+    <span>本当は差がないのに有意になる確率：<b id="r1a"></b></span>
+  </div>
+  <div class="explain" id="f1msg" aria-live="polite"></div>
+</div>
+<p class="note">横軸は、右へ行くほど目盛りの間隔が詰まる目盛り（対数目盛）です。青い曲線と緑の線は非心カイ二乗分布による近似、橙の破線は期待度数の式から求めた値、黒い点と下の2つの確率は、起こりうる表をすべて数え上げた値なので、人数が少ないと点が曲線から少し離れます。「本当は差がないのに有意になる確率」は、両グループの割合が、上の2つの割合の平均で等しいとして計算しています。期待度数は想定した割合から求めた計画の値です。実際の検定では、集まったデータの合計から計算し直して確かめます。</p>
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>最初の設定（40%と55%）のまま、人数を動かす</b>：期待度数の目安はすぐに満たされますが、その人数では15ポイントの差をほとんど見つけられません。</li>
+  <li><b>差を15ポイントから5ポイントに減らす</b>：緑の線が大きく右へ動きます。差が3分の1になると、必要な人数はおよそ9倍です。</li>
+  <li><b>割合を5%にする</b>：「している人」が少ないので、期待度数の目安を満たすのに多くの人数が要ります。めずらしい回答を扱うときは①にも注意が必要です。</li>
+</ul>
+<h3>期待度数の目安を、人数に直す</h3>
+<p>カイ二乗検定の①の目安は「期待度数が5未満のマスが全体の20%以下で、1未満のマスがない」ことです。2×2の表では4マスしかなく、1つでも5未満なら25%になるので、目安を満たすのはすべてのマスが5以上のときです。期待度数は次の式で決まるので、<b>一番小さい行の割合と、一番小さい列の割合</b>から、必要な全体の人数の見当がつきます。</p>
+<div class="eq">すべてのマスを5以上にする全体の人数 = 5 ÷（一番小さい行の割合 × 一番小さい列の割合）</div>
+<p>たとえば、一番少ない学年が回答者の20%、一番少ない回答が10%なら、5 ÷ (0.20 × 0.10) = 250人です（端数は切り上げます）。大きな表では、すべてのマスを5以上にするのは、20%までは5未満でもよいという目安より少し厳しめの条件です。選択肢や分類を細かくするほど、この人数は増えます。足りないときは、意味の近い分類をまとめる（どうまとめるかは、検定の結果を見る前に決めます）か、<a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a>を使います。ただし、フィッシャーの検定は①の問題を避ける方法で、②の「差を見つける力」を増やす方法ではありません。</p>
+</section>
+
+<section id="s4">
+<h2>4. 図2：手法ごとに必要な数を計算する</h2>
+<p>②の検出力から必要な数を計算する図です。決めるのは、<b>有意水準</b>（ふつう5%）、<b>検出力</b>（80%か90%）、<b>見つけたい効果の大きさ</b>の3つです。<b>「手元の数から逆算する」</b>に切り替えると、いまある件数で見つけられる効果の大きさが分かります。</p>
+<div class="fig">
+  <div class="steps"><button type="button" id="mN">必要な数を求める</button><button type="button" id="mE">手元の数から逆算する</button></div>
+  <div class="steps" id="meths"></div>
+  <div class="steps" id="optrow"><span class="lab" id="optlab"></span><span id="opts" class="steps" style="margin:0"></span></div>
+  <div class="steps"><span class="lab">検出力：</span><button type="button" data-pw="0.8">80%</button><button type="button" data-pw="0.9">90%</button>
+    <span class="lab">有意水準：</span><button type="button" data-al="0.05">5%</button><button type="button" data-al="0.01">1%</button></div>
+  <div class="slider" id="effrow"><label for="eff">見つけたい効果の大きさ（<span id="effname"></span>）：<b id="effv"></b></label><br><input type="range" id="eff" min="0" max="100" step="1" value="30"></div>
+  <div class="slider" id="nrow"><label for="nn">手元の数（<span id="nname"></span>）：<b id="nnv"></b></label><br><input type="range" id="nn" min="0" max="100" step="1" value="40"></div>
+  <div class="answer" id="ans" aria-live="polite"></div>
+  <svg id="f2" viewBox="0 0 460 240" role="img" aria-label="件数または効果の大きさと、検出力の関係の曲線"></svg>
+  <div class="explain" id="f2msg"></div>
+</div>
+<p class="note">計算は G*Power などと同じ考え方（非心カイ二乗分布、非心 F 分布。相関だけは Fisher の z 変換による近似）で、1件1件が独立（対応のある t検定では組どうしが独立）で、グループの人数が同じ場合です。t検定と相関は両側検定です。ソフトによって計算の細かい決め方が違い、数件ずれることがあります。</p>
+
+<h3>効果の大きさは、どう決めるか</h3>
+<p>いちばん難しく、結果を大きく左右するのがここです。次の順に考えます。</p>
+<ol>
+  <li><b>意味のある最小の差</b>を決める。「何ポイント違えば、対策や結論が変わるか」を、分野の知識から考えます。元の単位（円、点、ポイント）で考えてから、<a href="../効果量/index.html">効果量</a>に直します。</li>
+  <li><b>先行研究</b>の効果量を参考にする。ただし、公表された研究の効果量は大きめに偏りやすいので、少し小さく見積もります。</li>
+  <li>どちらもないときの最後の手段として、Cohen（1988）の小・中・大の目安を使う。「中くらいの効果を想定した」と書くだけでは、その大きさを選んだ理由になりません。なぜ中くらいと考えたかを添えます。</li>
+</ol>
+<p>自分の数十件の予備調査から計算した効果量は、ぶれが大きいので、そのまま使うのは勧められません。予備調査は、質問が伝わるかや、ばらつき（標準偏差）の見当をつけるのに使います。</p>
+</section>
+
+<section id="s5">
+<h2>5. 手法ごとの早見表</h2>
+<p>検定をする手法で必要な数です（有意水準5%、検出力80%。t検定と相関は両側検定）。小・中・大は Cohen の目安で、この数はページの中で計算しています。</p>
+<div class="tablewrap">
+<table class="wide" id="quick">
+  <thead><tr><th>手法</th><th>数え方</th><th>小</th><th>中</th><th>大</th></tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<p>計算の前提（①）と、手法ごとに気をつけることをまとめた表です。「何件以上」という数は、どれも<b>広く引かれる経験則</b>で、満たせば安心という保証ではありません。</p>
+<div class="tablewrap">
+<table class="wide2">
+  <thead><tr><th>手法</th><th>前提のための目安（①）</th><th>数を決めるときの考え方</th></tr></thead>
+  <tbody>
+    <tr><td><a href="../カイ二乗検定/index.html">カイ二乗検定</a></td><td>期待度数5未満のマスが20%以下、1未満のマスがない</td><td>全体の人数だけでなく、<b>一番少ない分類</b>の人数を見る。表が大きいほど多く要る</td></tr>
+    <tr><td><a href="../フィッシャーの正確確率検定/index.html">フィッシャーの<br>正確確率検定</a></td><td>件数の下限はない</td><td>少なくても p値は計算できるが、差を見つける力は低いまま。必要な数はカイ二乗検定より多めに要ることがある</td></tr>
+    <tr><td><a href="../t検定/index.html">t検定</a></td><td>正規分布に近く、極端な外れ値がなければ、少人数でも使える。偏りや外れ値が強いほど多く要る（「各30件」は大まかな目安）</td><td>2グループの人数が違うときは、<b>少ない方</b>で決まりやすい。対応のある検定は、前後の値の相関が高いほど少なくて済む</td></tr>
+    <tr><td><a href="../Mann-Whitney検定/index.html">Mann–Whitney の<br>U 検定</a>など</td><td>ごく少ないとき（各4人未満など）は、どう並んでも5%で有意にならない（両側の正確検定の場合）</td><td>データが正規分布なら、t検定よりおよそ5%多く要る（件数が十分多いときの目安）。外れ値が多い分布では、t検定より少なくて済むこともある</td></tr>
+    <tr><td><a href="../分散分析/index.html">分散分析</a></td><td>t検定と同じ。グループの人数をそろえると、ばらつきの違いに強くなる</td><td>グループの数だけ件数が要る。後でグループどうしを比べる（<a href="../多重比較/index.html">多重比較</a>）なら、その分も見込む</td></tr>
+    <tr><td>相関係数</td><td>外れ値1つで大きく変わるので、散布図を必ず見る</td><td>件数が少ないと、本当は0でも大きな相関が偶然出る</td></tr>
+    <tr><td><a href="../回帰分析の基本/index.html">重回帰分析</a></td><td>説明変数1つあたり10〜20件以上（根拠の強い基準ではない）。ダミー変数や交差項も1つと数える</td><td>知りたいのが「モデル全体」か「1つの係数」かで数が違う。<a href="../多重共線性/index.html">多重共線性</a>があると多く要る</td></tr>
+    <tr><td><a href="../交差項/index.html">交差項</a></td><td>組み合わせごとに件数があるか、表で確かめる</td><td>2つのグループで効果が違うかを調べるには、全体の効果を調べるよりずっと多く要る（下の補足）</td></tr>
+    <tr><td><a href="../オッズ比/index.html">ロジスティック<br>回帰</a></td><td>「はい」と「いいえ」の<b>少ない方</b>が、説明変数1つあたり10件以上（よく引かれるが、根拠が弱いという批判もある）</td><td>全体の件数ではなく、少ない方の件数で考える。1000件でも「はい」が30件なら、この目安では推定する係数は3つほど（4つの分類の変数は、それだけで係数3つ）</td></tr>
+    <tr><td><a href="../固定効果モデル/index.html">パネルデータ</a>、<br><a href="../差の差法/index.html">差の差法</a></td><td><a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>には、クラスターが数十個ほしい</td><td>行の数ではなく、<b>対象（県、会社、店）の数</b>と、処置を受けた対象の数を見る（図3）。処置を受けた対象がごく少ないと、全体が多くても標準誤差が不安定になる</td></tr>
+    <tr><td><a href="../中断時系列分析/index.html">中断時系列分析</a></td><td>前後それぞれ8時点以上という目安が引かれる。出発点にすぎない。季節性を扱うなら、季節の一巡りを何回か観測できる期間がほしい</td><td>時点の数と、<a href="../系列相関/index.html">系列相関</a>の強さで決まる。1時点の中の人数を増やしても、時点の数は増えない</td></tr>
+    <tr><td><a href="../主成分分析/index.html">主成分分析</a>、<br>因子分析</td><td>100〜300件、変数の5〜10倍など、目安がばらばら</td><td>因子分析では、各変数が因子でよく説明され、1つの因子に多くの変数が対応するほど、少なくて済む</td></tr>
+    <tr><td><a href="../k-means法/index.html">k-means 法</a>、<br><a href="../ウォード法/index.html">ウォード法</a></td><td>検定ではないので、決まった下限はない</td><td>一番小さいグループにも、中身を説明できるだけの件数があるか。データを分けてやり直しても似たグループになるかを確かめる</td></tr>
+    <tr><td><a href="../勾配ブースティング/index.html">機械学習の予測</a></td><td>モデルの複雑さによる。一律の下限はない</td><td>学習用と別に、<b>評価用のデータ</b>が十分要る。分類では少ない方のクラスの件数を見る。学習データを増やしながら精度を描く「学習曲線」で、まだ伸びるかを確かめる。少ないときは交差検証を使う</td></tr>
+  </tbody>
+</table>
+</div>
+<details>
+  <summary>補足：交差項に多くの件数が要る理由</summary>
+  <p>たとえば、ある割引の効果が男女で違うかを調べるとします。全体の効果は、割引あり・なしの2つの平均の差です。効果の違いは「男性での差」と「女性での差」の<b>差</b>で、4つに分けた小さなグループの平均から計算します。4つの人数とばらつきが同じなら、効果の違いの標準誤差は、全体の効果の標準誤差の2倍です。</p>
+  <p>そのため、全体の効果と<b>同じ大きさ</b>の違いを見つけるのに約4倍、<b>半分の大きさ</b>の違いなら約16倍の件数が要ります（有意水準と検出力は同じとします）。「有意でなかったので男女で効果は同じ」とは書けません。</p>
+</details>
+<details>
+  <summary>補足：手で計算できる目安</summary>
+  <p>2つのグループの平均を比べるとき、1グループの人数はおよそ次の式です（独立な2グループで、人数とばらつきが同じ場合。両側5%、検出力80%）。<i>d</i> は、差が標準偏差の何個分かです。</p>
+  <div class="eq">1グループの人数 ≈ 16 ÷ <i>d</i><sup>2</sup></div>
+  <p><i>d</i> = 0.5 なら 16 ÷ 0.25 = 64人です。<i>d</i> が2乗で効くので、見つけたい差が半分になると4倍の人数が要ります。</p>
+</details>
+</section>
+
+<section id="s6">
+<h2>6. 割合や平均を「どれくらいの幅で」知りたいか</h2>
+<p>「大学生の何%が使っているか」のように、実態を知る調査では、検定ではなく信頼区間の幅（③）から人数を決めます。割合の95%信頼区間を「±<i>e</i>」にするのに必要な人数は、次の式です。</p>
+<div class="eq"><i>n</i> = 1.96<sup>2</sup> × <i>p</i>(1 − <i>p</i>) ÷ <i>e</i><sup>2</sup></div>
+<p><i>p</i> は予想される割合です。見当がつかなければ、人数が一番多く要る <i>p</i> = 0.5 にします。<i>e</i> は信頼区間の幅の半分（片側の幅）です。割合が0%や100%に近いときは、この近似の式は当てになりにくくなります。</p>
+<div class="tablewrap">
+<table id="prec">
+  <thead><tr><th>ほしい幅</th><th>必要な人数（<i>p</i> = 50%）</th><th>必要な人数（<i>p</i> = 20%）</th></tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<p>幅を半分にするには4倍の人数が要ります。「アンケートは400人」とよく言われるのは、±5ポイントの385人から来ています。この数は<b>全体で1つの割合</b>を言うための人数です。学年別や男女別にも同じ幅で言いたければ、<b>それぞれのグループに</b>この人数が要ります。無作為に選んだ回答者であることも前提です。</p>
+<p>平均の場合は <i>n</i> = (1.96 × 標準偏差 ÷ <i>e</i>)<sup>2</sup> です。標準偏差が10点で、平均を±2点で知りたければ <span data-v="mean"></span>人です。</p>
+<details>
+  <summary>調べたい集団が小さいとき（有限母集団修正）</summary>
+  <p>決まった集団から、同じ人を重ねずに無作為に選ぶときは、集団の人数 <i>N</i> が小さいほど必要な人数が減ります。上の式で出た人数を <i>n</i><sub>0</sub> とすると、</p>
+  <div class="eq"><i>n</i> = <i>n</i><sub>0</sub> ÷ { 1 + (<i>n</i><sub>0</sub> − 1) ÷ <i>N</i> }</div>
+  <p>500人の学部について ±5ポイントで知りたければ、<span data-v="fpc"></span>人です。逆に、集団が1万人でも1億人でも、必要な人数はほとんど変わりません（1万人なら<span data-v="fpc2"></span>人）。「集団の何%を調べればよいか」で決めるものではありません。</p>
+</details>
+</section>
+
+<section id="s7">
+<h2>7. 図3：件数が多くても、情報が少ないことがある</h2>
+<p>これまでの計算は、1件1件が<b>互いに独立</b>であることを前提にしています。同じ学校の生徒、同じ店の毎月の売上のように、似たもの同士がまとまっているデータでは、行の数ほど情報がありません。どれくらい割り引くかの目安が次の式です。</p>
+<div class="eq">有効な件数 = 全体の件数 ÷ { 1 + (<i>m</i> − 1) × ICC }</div>
+<p><i>m</i> は1つのまとまり（クラスター）の中の件数、ICC（級内相関）は、同じまとまりの中でどれくらい似ているかを表す数です（ここでは、似ている場合を考えて0〜1とします）。分母を<b>デザイン効果</b>と呼びます。</p>
+<div class="fig">
+  <div class="slider"><label for="c1">学校の数：<b id="c1v"></b></label><br><input type="range" id="c1" min="4" max="60" step="2" value="10"></div>
+  <div class="slider"><label for="c2">1校あたりの生徒の数：<b id="c2v"></b></label><br><input type="range" id="c2" min="5" max="100" step="5" value="40"></div>
+  <div class="slider"><label for="c3">同じ学校の中の似ている度合い（ICC）：<b id="c3v"></b></label><br><input type="range" id="c3" min="0" max="0.5" step="0.01" value="0.1"></div>
+  <svg id="f3" viewBox="0 0 460 150" role="img" aria-label="全体の件数と有効な件数の比較の横棒"></svg>
+  <div class="explain" id="f3msg" aria-live="polite"></div>
+</div>
+<p class="note">学校どうしは独立で、どの学校も人数が同じで、全体の平均や、<b>学校ごとに</b>割り当てた取り組みの効果を調べる場合の式です。同じ学校の中で生徒を2つに分けて比べる場合や、固定効果モデルで同じ対象の中の変化を見る場合は、この式どおりに割り引くわけではありません。</p>
+<p>同じ学校の生徒が似ている（ICC が正の）ときは、学校の数を増やす方が、1校の人数を増やすよりもよく効きます。パネルデータで「47都道府県 × 120か月 = 5,640件」あっても、独立な情報が5,640件分あるわけではありません。論文には、行の数と対象の数の両方を書きます。</p>
+</section>
+
+<section id="s8">
+<h2>8. 決め方の手順</h2>
+<ol>
+  <li><b>主な問いを1つ決める。</b>「一人暮らしと実家暮らしで、アルバイトをしている割合が違うか」のように、比べるものと手法を決めます。</li>
+  <li><b>見つけたい差の大きさを決める。</b>例：40%と55%（15ポイントの差）。</li>
+  <li><b>必要な数（②）を計算する。</b>図1から、各グループ <span data-v="ex_n"></span>人、合計 <span data-v="ex_2n"></span>人です。</li>
+  <li><b>計算の前提（①）を確かめる。</b>想定した割合での期待度数の最小は <span data-v="ex_e"></span>人で、5を大きく上回ります。集めた後に、実際のデータでもう一度確かめます。</li>
+  <li><b>たくさん検定するなら、補正した有意水準で計算し直す。</b><a href="../Bonferroni補正とHolm補正/index.html">Bonferroni 補正</a>で3回の検定をするなら、有意水準を 0.05 ÷ 3 にして計算し直します。<i>d</i> = 0.5 の t検定では、1グループ <span data-v="t05"></span>人が <span data-v="t05b"></span>人になります。</li>
+  <li><b>使えない回答の分を上乗せする。</b>分析に使える回答が80%と見込むなら、<span data-v="ex_2n"></span> ÷ 0.8 で <span data-v="ex_80"></span>人分を集めます。配る数は、さらに回収率で割ります（回収率40%なら<span data-v="ex_40"></span>人に依頼）。見込みの値なので、必ずこの数が集まるわけではありません。</li>
+  <li><b>計算の根拠を、データを集める前に書き残す。</b></li>
+</ol>
+</section>
+
+<section id="s9">
+<h2>9. データの数が先に決まっているとき</h2>
+<p>卒業論文では、47都道府県、上場企業の財務データ、期限までに集まった回答のように、件数を自分で決められないことがよくあります。そのときは問いの向きを変えて、<b>「この件数なら、どれくらいの大きさの効果まで見つけられるか」</b>を計算します（<b>感度分析</b>の1つ。図2の「手元の数から逆算する」）。</p>
+<ul>
+  <li>例：47都道府県で2つの指標の<a href="../相関行列/index.html">相関</a>を調べると、検出力80%で見つけられるのは、相関係数の絶対値が <span data-v="r47"></span> 以上のときです。これより弱い相関は、あっても見逃しやすくなります。47件を互いに独立とみなした計算なので、隣り合う県どうしが似ているようなデータでは、これより悪くなることがあります。</li>
+  <li>見つけられる効果が、現実にありそうな大きさよりずっと大きいなら、その検定で結論を出すのは難しいと分かります。問いを絞る、説明変数を減らす（<a href="../交絡/index.html">交絡</a>を取り除くのに必要な変数は残す）、分類をまとめる、期間や対象を広げる、といった設計の見直しをします。</li>
+  <li>件数が足りないまま進めるなら、有意かどうかではなく、推定値と信頼区間を中心に報告し、限界として件数の少なさを書きます。</li>
+</ul>
+</section>
+
+<section id="s10">
+<h2>10. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>「有意でない」は「差がない」ではありません。</b>件数が足りず見つけられなかっただけかもしれません。信頼区間で、どれくらいの差までありうるかを示します。</li>
+  <li><b>結果が出てから、得られた効果量で検出力を計算しません。</b>同じ検定と件数のもとでは、その値は p値から決まり、新しい情報になりません（<a href="../第一種の過誤/index.html">第一種の過誤</a>）。9節の逆算で使うのは「見つけられる効果の大きさ」で、得られた効果量は使いません。</li>
+  <li><b>有意になるまでデータを足しません。</b>途中で p値を見ながら足していくと、本当は差がなくても有意になる確率が5%を超えます。集める数か、集める期間を先に決めます。</li>
+  <li><b>多ければよいとも限りません。</b>件数が非常に多いと、実際には意味のない小さな差でも有意になります。<a href="../効果量/index.html">効果量</a>をあわせて見ます。</li>
+  <li><b>少ない件数で有意になった大きな効果は、慎重に読みます。</b>件数が少ないと、偶然大きく出たときだけ有意になるので、効果は大きめに出やすくなります。</li>
+  <li><b>件数を増やすために、データの質を落としません。</b>同じ人の回答を重ねて数える、対象の違うデータを混ぜる、といった増やし方では、情報は増えません。</li>
+</ul>
+<div class="ng">各マスの期待度数が5以上だったので、サンプル数は十分であり、有意でなかったことから両者に関係はないと言える。</div>
+<div class="ok">一人暮らしと実家暮らしでアルバイトをしている割合に15ポイントの差（40%と55%）があれば検出できるよう、有意水準5%（両側）、検出力80%で計算し、各群 <span data-v="ex_n"></span>人を目標とした。15ポイントは、（この大きさに意味があると考えた理由を書く）ためである。</div>
+<div class="ok">分析の対象は47都道府県で、件数を増やすことはできない。有意水準5%（両側）、検出力80%で検出できる相関係数は絶対値で約 <span data-v="r47"></span> 以上であり（各都道府県を独立とみなした計算）、これより弱い関係は見逃している可能性がある。</div>
+<details>
+  <summary>参考になる文献</summary>
+  <ul class="note">
+    <li>Cohen, J. (1988). <i>Statistical Power Analysis for the Behavioral Sciences</i> (2nd ed.). Lawrence Erlbaum Associates.（効果量の目安と検出力分析）</li>
+    <li>Cochran, W. G. (1954). Some methods for strengthening the common χ² tests. <i>Biometrics</i>, 10(4), 417–451.（期待度数の目安）</li>
+    <li>Green, S. B. (1991). How many subjects does it take to do a regression analysis? <i>Multivariate Behavioral Research</i>, 26(3), 499–510.（重回帰の件数の目安。一律の目安への批判も含む）</li>
+    <li>Peduzzi, P., et al. (1996). A simulation study of the number of events per variable in logistic regression analysis. <i>Journal of Clinical Epidemiology</i>, 49(12), 1373–1379.（ロジスティック回帰の「1変数あたり10件」）</li>
+    <li>van Smeden, M., et al. (2016). No rationale for 1 variable per 10 events criterion for binary logistic regression analysis. <i>BMC Medical Research Methodology</i>, 16, 163.（「1変数あたり10件」への批判）</li>
+    <li>Lakens, D. (2022). Sample size justification. <i>Collabra: Psychology</i>, 8(1), 33267.（件数の決め方の根拠の書き方）</li>
+  </ul>
+</details>
+</section>
+
+<section id="s11">
+<h2>11. 分析ソフトでの書き方</h2>
+<p>このページの計算と同じことは、無料のソフト G*Power でもできます。R では pwr パッケージ、Python では statsmodels を使います。</p>
+<h3>R（pwr パッケージ）</h3>
+<pre><code>library(pwr)
+pwr.chisq.test(w = 0.3, df = 1, sig.level = 0.05, power = 0.80)       # カイ二乗：N は全体の人数。df = (行−1)×(列−1)
+pwr.t.test(d = 0.5, sig.level = 0.05, power = 0.80)                   # t検定：n は1グループの人数
+pwr.t.test(d = 0.5, sig.level = 0.05, power = 0.80, type = "paired")  # 対応のある t検定：n は組の数
+pwr.anova.test(k = 3, f = 0.25, sig.level = 0.05, power = 0.80)       # 分散分析：n は1グループの人数
+pwr.r.test(r = 0.3, sig.level = 0.05, power = 0.80)                   # 相関：n は全体の件数（このページの近似と少しずれることがある）
+pwr.f2.test(u = 3, f2 = 0.15, sig.level = 0.05, power = 0.80)         # 重回帰の全体：件数 = v + u + 1
+
+pwr.r.test(n = 47, sig.level = 0.05, power = 0.80)                    # 逆算：47件で見つけられる相関
+
+# 40% と 55% から、効果量 w を計算する（人数は同じ）
+P &lt;- rbind(c(0.40, 0.60), c(0.55, 0.45)) / 2
+ES.w2(P)</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import numpy as np
+from statsmodels.stats.power import (GofChisquarePower, TTestIndPower, TTestPower,
+                                     FTestAnovaPower, NormalIndPower)
+
+# カイ二乗：適合度検定用の関数だが、自由度が同じなら計算は同じ
+# そのため n_bins には「自由度 + 1」を入れる。答えは全体の人数
+df = 1
+print(GofChisquarePower().solve_power(effect_size=0.3, n_bins=df + 1, alpha=0.05, power=0.80))
+print(TTestIndPower().solve_power(effect_size=0.5, alpha=0.05, power=0.80))       # 1グループの人数
+print(TTestPower().solve_power(effect_size=0.5, alpha=0.05, power=0.80))          # 対応のある：組の数
+print(FTestAnovaPower().solve_power(effect_size=0.25, k_groups=3, alpha=0.05, power=0.80))  # 全体の人数
+
+# 相関：Fisher の z 変換による近似
+from scipy.stats import norm
+z = norm.ppf(0.975) + norm.ppf(0.80)
+print((z / np.arctanh(0.3)) ** 2 + 3)                          # 必要な件数
+print(np.tanh(z / np.sqrt(47 - 3)))                            # 逆算：47件で見つけられる相関
+
+# 重回帰の全体（説明変数 k 個、効果量 f2）：件数を1つずつ増やして探す
+from scipy.stats import f, ncf
+k, f2, n = 3, 0.15, 6
+while 1 - ncf.cdf(f.ppf(0.95, k, n - k - 1), k, n - k - 1, n * f2) &lt; 0.80:
+    n += 1
+print(n)</code></pre>
+<p class="note">答えの小数は切り上げます。分散分析のように全体の人数が出るときは、グループの数で割り切れるように切り上げます。</p>
+</section>
+
+<section id="s12">
+<h2>12. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+<details>
+  <summary>「30件あれば大丈夫」と聞きました。本当ですか？</summary>
+  <p>30件は、平均の分布が正規分布に近づくことが多い、という①の大まかな目安です。分布の偏りが強ければ30件でも足りません。また、各グループ30件の t検定で、中くらいの差（<i>d</i> = 0.5）を見つけられる確率は約<span data-v="p30"></span>%です。②の意味では、30件で十分とは言えません。</p>
+</details>
+<details>
+  <summary>2つのグループの人数が違ってもよいですか？</summary>
+  <p>検定はできます。ただし、合計が同じなら、人数をそろえたときに差を一番見つけやすくなります。たとえば100人と100人の代わりに20人と180人にすると、平均の差の検定では、およそ <span data-v="uneq"></span>人ずつで比べたのと同じ情報しかありません（ばらつきが同じ場合）。多い方だけを増やしても、効果には限りがあります。</p>
+</details>
+<details>
+  <summary>47都道府県のように、全部を調べたデータでも検定は要りますか？</summary>
+  <p>「この年の47都道府県の平均」や「この年の2つの指標の相関係数」のように、調べた対象そのものの値を述べるだけなら、標本から母集団を推し量る必要はないので、検定は要りません。一方、「2つの指標を結びつける仕組みがあるか」「ほかの年にも当てはまるか」のように、値が生まれる仕組みに関心があるときは、偶然のぶれを考えるために検定や信頼区間を使うのが一般的です。どちらの立場かを書いておきます。</p>
+</details>
+<details>
+  <summary>目標の人数が集まりませんでした。分析してはいけませんか？</summary>
+  <p>分析してかまいません。目標の数、実際に集まった数、集まらなかった理由を書き、集まった数で見つけられる効果の大きさ（9節）と、推定値の信頼区間を示します。目標に届かなかったことを隠して、有意でない結果を「差がない」と書くのがよくない書き方です。</p>
+</details>
+</section>
+
+<section>
+<h2>13. 関連する用語</h2>
+<p class="related">
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+  <a href="../効果量/index.html">効果量</a>
+  <a href="../検定の選び方/index.html">検定の選び方</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>
+  <a href="../多重比較/index.html">多重比較</a>
+</p>
+</section>
+
+<section>
+<h2>14. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-18：作成。2×2のカイ二乗検定で期待度数の目安と検出力の違いを見る図、手法ごとに必要な数を計算・逆算する図、まとまりのあるデータの有効な件数の図、手法ごとの早見表を入れた。必要な数は SciPy と照合した。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ================= 分布の計算（外部の部品を使わない） =================
+  function lgamma(x) {
+    var c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+    x -= 1; var a = c[0], t = x + 7.5; for (var i = 1; i < 9; i++) a += c[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  function gammaP(a, x) {                                        // 正則化不完全ガンマ関数（下側）
+    if (x <= 0) return 0;
+    var lg = a * Math.log(x) - x - lgamma(a), n, d, s;
+    if (x < a + 1) { s = 1 / a; d = s; for (n = 1; n < 5000; n++) { d *= x / (a + n); s += d; if (d < s * 1e-15) break; } return s * Math.exp(lg); }
+    var b = x + 1 - a, c = 1e300, h; d = 1 / b; h = d;
+    for (n = 1; n < 5000; n++) { var an = -n * (n - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; var e = d * c; h *= e; if (Math.abs(e - 1) < 1e-15) break; }
+    return 1 - Math.exp(lg) * h;
+  }
+  function betacf(a, b, x) {
+    var F = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < F) d = F; d = 1 / d; var h = d;
+    for (var m = 1; m <= 5000; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < F) d = F; c = 1 + aa / c; if (Math.abs(c) < F) c = F; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < F) d = F; c = 1 + aa / c; if (Math.abs(c) < F) c = F; d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 1e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function bisect(f, lo, hi) { for (var i = 0; i < 100; i++) { var m = (lo + hi) / 2; if (f(m) > 0) hi = m; else lo = m; } return (lo + hi) / 2; }
+  function Phi(z) { var p = gammaP(0.5, z * z / 2) / 2; return z >= 0 ? 0.5 + p : 0.5 - p; }
+  function zq(p) { return bisect(function (z) { return Phi(z) - p; }, -9, 9); }
+  var cq = {}, fq = {};
+  function chiCrit(df, al) { var k = df + "_" + al; return cq[k] || (cq[k] = bisect(function (x) { return gammaP(df / 2, x / 2) - (1 - al); }, 0, 200)); }
+  function bCrit(d1, d2, al) {                                   // F の棄却点を x = d1F/(d1F+d2) の目盛りで返す
+    var k = d1 + "_" + d2 + "_" + al; return fq[k] || (fq[k] = bisect(function (x) { return ibeta(x, d1 / 2, d2 / 2) - (1 - al); }, 0, 1));
+  }
+  function mixture(lam, cdf) {                                   // 非心分布 = 中心分布のポアソン混合
+    var L = lam / 2, s = 0, acc = 0, lw = -L;
+    for (var j = 0; j < 4000; j++) { var w = Math.exp(lw); if (w > 1e-17) s += w * cdf(j); acc += w; if (j > L && 1 - acc < 1e-13) break; lw += Math.log(L) - Math.log(j + 1); if (L === 0) break; }
+    return s;
+  }
+  function powChi(lam, df, al) { var c = chiCrit(df, al); return 1 - mixture(lam, function (j) { return gammaP(df / 2 + j, c / 2); }); }
+  function powF(lam, d1, d2, al) { if (d2 < 1) return 0; var x = bCrit(d1, d2, al); return 1 - mixture(lam, function (j) { return ibeta(x, d1 / 2 + j, d2 / 2); }); }
+
+  // ================= 手法の設定 =================
+  // n は「数え方」の単位の数、e は効果量。pow は検出力
+  var M = {
+    chi: { name: "カイ二乗検定", eff: "w", unit: "全体の人数", suf: "人", min: 4, e: [0.05, 0.8], scs: [0.1, 0.3, 0.5], optlab: "表の大きさ：",
+      opts: [["2×2", 1], ["2×3", 2], ["2×4", 3], ["3×3", 4], ["3×4", 6]], o0: 1,
+      pow: function (n, e, o, al) { return powChi(n * e * e, o, al); },
+      say: function (e, o) { var small = o === 4 || o === 6 ? 3 : 2; return o === 1 ? "w = " + e.toFixed(2) + " は、2つのグループの人数が同じで、2つの割合の平均が50%なら、" + Math.round(e * 100) + "ポイントの差（" + fmt1(50 - e * 50) + "% と " + fmt1(50 + e * 50) + "%）に当たります。" : "w = " + e.toFixed(2) + " は、クラメールの V に直すと " + (e / Math.sqrt(small - 1)).toFixed(2) + " です。"; },
+      warn: "計算のあとに、すべてのマスの期待度数の目安（3節）も確かめてください。" },
+    t2: { name: "t検定（2グループ）", eff: "d", unit: "1グループの人数", suf: "人", min: 2, e: [0.1, 1.5], scs: [0.2, 0.5, 0.8],
+      pow: function (n, e, o, al) { return powF(n * e * e / 2, 1, 2 * n - 2, al); },
+      say: function (e) { return "d = " + e.toFixed(2) + " は、標準偏差が10点のテストなら " + fmt1(e * 10) + "点の差に当たります。"; } },
+    tp: { name: "対応のある t検定", eff: "dz", unit: "組の数", suf: "組", min: 2, e: [0.1, 1.5], scs: [0.2, 0.5, 0.8],
+      pow: function (n, e, o, al) { return powF(n * e * e, 1, n - 1, al); },
+      say: function (e) { return "dz は、1人ずつの「後 − 前」の平均を、その差の標準偏差で割った値です。dz = " + e.toFixed(2) + " は、差の標準偏差が10点なら、平均 " + fmt1(e * 10) + "点の変化に当たります。2グループの d とは意味が違います。"; } },
+    an: { name: "分散分析", eff: "f", unit: "全体の人数", suf: "人", min: 2, e: [0.05, 0.8], scs: [0.1, 0.25, 0.4], optlab: "グループの数：", opts: [["3", 3], ["4", 4], ["5", 5]], o0: 3, step: function (o) { return o; },
+      pow: function (n, e, o, al) { return powF(n * e * e, o - 1, n - o, al); },
+      say: function (e) { return "f = " + e.toFixed(2) + " は、グループの違いが全体のばらつきの " + fmt1(e * e / (1 + e * e) * 100) + "% を説明する大きさ（η² = " + (e * e / (1 + e * e)).toFixed(3) + "）です。"; },
+      warn: "「どこかに差があるか」を調べるための数です。どのグループの間に差があるかまで調べるなら、さらに多く要ります。" },
+    r: { name: "相関係数", eff: "r", unit: "全体の件数", suf: "件", min: 4, e: [0.05, 0.9], scs: [0.1, 0.3, 0.5],
+      pow: function (n, e, o, al) { if (n <= 3) return 0; var z = -zc(al / 2), d = Math.atanh(e) * Math.sqrt(n - 3); return Phi(d - z) + Phi(-d - z); },
+      say: function (e) { return "r = " + e.toFixed(2) + " は、直線を当てはめると、一方の変数でもう一方のばらつきの " + fmt1(e * e * 100) + "% を説明できる強さ（r²）です（原因と結果という意味ではありません）。"; } },
+    reg: { name: "重回帰（モデル全体）", eff: "f²", unit: "全体の件数", suf: "件", min: 3, e: [0.01, 0.6], scs: [0.02, 0.15, 0.35], optlab: "説明変数の数：", opts: [["1", 1], ["3", 3], ["5", 5], ["8", 8], ["12", 12]], o0: 3,
+      pow: function (n, e, o, al) { return powF(n * e, o, n - o - 1, al); },
+      say: function (e) { return "f² = " + fE(e) + " は、モデル全体の決定係数 R² が " + (e / (1 + e)).toFixed(3) + " に当たります。"; },
+      warn: "「説明変数を全部合わせて、少しでも説明できているか」を調べるための数です。1つの係数を調べるときは「重回帰（係数1つ）」を見てください。" },
+    co: { name: "重回帰（係数1つ）", eff: "f²", unit: "全体の件数", suf: "件", min: 3, e: [0.01, 0.6], scs: [0.02, 0.15, 0.35], optlab: "説明変数の数（全部で）：", opts: [["1", 1], ["3", 3], ["5", 5], ["8", 8], ["12", 12]], o0: 3,
+      pow: function (n, e, o, al) { return powF(n * e, 1, n - o - 1, al); },
+      say: function (e) { return "f² = " + fE(e) + " は、ほかの説明変数で説明できなかった残りのばらつきのうち、" + fmt1(e / (1 + e) * 100) + "% をその変数が説明する大きさ（偏決定係数）です。"; },
+      warn: "説明変数どうしの相関が強い（多重共線性）と、同じ係数でも f² が小さくなり、多くの件数が要ります。" }
+  };
+  var ORDER = ["chi", "t2", "tp", "an", "r", "reg", "co"], zcache = {};
+  function zc(p) { return zcache[p] || (zcache[p] = zq(p)); }
+  function fmt1(v) { var s = v.toFixed(1); return s.slice(-2) === ".0" ? s.slice(0, -2) : s; }
+  function solveN(m, e, o, al, pw) {                              // 検出力が pw 以上になる最小の数
+    var st = m.step ? m.step(o) : 1, lo = 0, hi = 1, f = function (i) { return m.pow(i * st, e, o, al) >= pw; };
+    while (!f(hi)) { lo = hi; hi *= 2; if (hi > 1e7) return NaN; }
+    while (hi - lo > 1) { var md = Math.floor((lo + hi) / 2); if (f(md)) hi = md; else lo = md; }
+    return Math.max(hi * st, m.min);
+  }
+  function solveE(m, n, o, al, pw) { var top = m === M.r ? 0.9999 : m === M.chi ? Math.sqrt(o === 4 || o === 6 ? 2 : 1) : 20; if (m.pow(n, top, o, al) < pw) return NaN; return bisect(function (e) { return m.pow(n, e, o, al) - pw; }, 1e-6, top); }
+
+  // ================= 2つの割合（図1） =================
+  function pmf(n, p) {
+    var a = [], lo = Math.max(0, Math.floor(n * p - 9 * Math.sqrt(n * p * (1 - p)) - 8)), hi = Math.min(n, Math.ceil(n * p + 9 * Math.sqrt(n * p * (1 - p)) + 8));
+    for (var k = lo; k <= hi; k++) a.push([k, Math.exp(lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1) + k * Math.log(p) + (n - k) * Math.log(1 - p))]);
+    return a;
+  }
+  function exactReject(n, p1, p2) {                               // 起こりうる表をすべて数え、χ² > 3.841 になる確率
+    var A = pmf(n, p1), B = pmf(n, p2), c = chiCrit(1, 0.05), s = 0;
+    A.forEach(function (a) { B.forEach(function (b) { var t = a[0] + b[0]; if (t === 0 || t === 2 * n) return; var d = a[0] - b[0], x = d * d * 2 * n / (t * (2 * n - t)); if (x > c) s += a[1] * b[1]; }); });
+    return s;
+  }
+  function lam2(n, p1, p2) { var pb = (p1 + p2) / 2; return 2 * n * (p1 - p2) * (p1 - p2) / (4 * pb * (1 - pb)); }
+  function need2(p1, p2) { var n = 2; var l1 = lam2(1, p1, p2), L = bisect(function (l) { return powChi(l, 1, 0.05) - 0.8; }, 0, 100); n = Math.ceil(L / l1 - 1e-9); return n; }
+  function need5(p1, p2) { var pb = (p1 + p2) / 2; return Math.ceil(5 / Math.min(pb, 1 - pb) - 1e-9); }
+  window.__ss = { M: M, solveN: solveN, solveE: solveE, powChi: powChi, powF: powF, exactReject: exactReject, need2: need2, need5: need5 };
+
+  // ================= 描画の道具 =================
+  var NS = "http://www.w3.org/2000/svg";
+  function $(id) { return document.getElementById(id); }
+  function el(svg, tag, at, txt) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; }
+  function clear(s) { while (s.firstChild) s.removeChild(s.firstChild); }
+  function num(v) { return Math.round(v).toLocaleString("ja-JP"); }
+  function pct(v) { var x = v * 100; return x > 99.9 ? "99.9%以上" : x.toFixed(1) + "%"; }
+  function press(list, on) { Array.prototype.forEach.call(list, function (b) { b.setAttribute("aria-pressed", on(b) ? "true" : "false"); }); }
+  // 検出力の図の枠（縦軸 0〜100%）
+  function frame(svg, sx, ticks, xlab, tf) {
+    var L = 46, R = 446, T = 22, B = 196;
+    [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (v) { var y = B - v * (B - T); el(svg, "line", { x1: L, x2: R, y1: y, y2: y, stroke: v === 0.8 ? "#afb8c1" : "#eef1f4" }); el(svg, "text", { x: L - 5, y: y + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, Math.round(v * 100) + "%"); });
+    ticks.forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }); el(svg, "text", { x: sx(v), y: B + 15, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, tf(v)); });
+    el(svg, "rect", { x: L, y: T, width: R - L, height: B - T, fill: "none", stroke: "#d0d7de" });
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, xlab);
+    el(svg, "text", { x: 4, y: 13, "font-size": 14, fill: "#1f2328" }, "検出力");
+    return { L: L, R: R, T: T, B: B, y: function (p) { return B - p * (B - T); } };
+  }
+
+  // ================= 図1 =================
+  var NL = [10, 20, 30, 50, 80, 100, 150, 200, 300, 400, 600, 1000, 1500, 2000];
+  function f1() {
+    var p1 = +$("a1").value / 100, d = +$("a2").value / 100, p2 = p1 + d, n = NL[+$("a3").value];
+    $("a1v").textContent = Math.round(p1 * 100) + "%"; $("a2v").textContent = Math.round(d * 100) + "ポイント（実家暮らしは " + Math.round(p2 * 100) + "%）"; $("a3v").textContent = num(n) + "人（合計 " + num(2 * n) + "人）";
+    var pb = (p1 + p2) / 2, emin = n * Math.min(pb, 1 - pb), pw = exactReject(n, p1, p2), al = exactReject(n, pb, pb), n5 = need5(p1, p2), n80 = need2(p1, p2);
+    var svg = $("f1"); clear(svg);
+    var lo = Math.log(8), hi = Math.log(2500), sx = function (v) { return 46 + (Math.log(v) - lo) / (hi - lo) * 400; };
+    var fr = frame(svg, sx, [10, 30, 100, 300, 1000, 2000], "1グループの人数", num);
+    var path = ""; for (var i = 0; i <= 100; i++) { var v = Math.exp(lo + (hi - lo) * i / 100); path += (i ? "L" : "M") + sx(v).toFixed(1) + " " + fr.y(powChi(lam2(v, p1, p2), 1, 0.05)).toFixed(1); }
+    el(svg, "path", { d: path, fill: "none", stroke: "#0072B2", "stroke-width": 2.5 });
+    el(svg, "line", { x1: sx(n5), x2: sx(n5), y1: fr.T, y2: fr.B, stroke: "#E69F00", "stroke-width": 2, "stroke-dasharray": "6 4" });
+    el(svg, "line", { x1: sx(n80), x2: sx(n80), y1: fr.T, y2: fr.B, stroke: "#009E73", "stroke-width": 2 });
+    var close = Math.abs(sx(n5) - sx(n80)) < 64, l5 = n5 <= n80;
+    el(svg, "text", { x: sx(n5) + (close ? (l5 ? -3 : 3) : 0), y: 16, "text-anchor": close ? (l5 ? "end" : "start") : "middle", "font-size": 14, "font-weight": 700, fill: "#9a6700" }, "① " + num(n5) + "人");
+    el(svg, "text", { x: sx(n80) + (close ? (l5 ? 3 : -3) : 0), y: 16, "text-anchor": close ? (l5 ? "start" : "end") : "middle", "font-size": 14, "font-weight": 700, fill: "#00704f" }, "② " + num(n80) + "人");
+    el(svg, "circle", { cx: sx(n), cy: fr.y(pw), r: 6, fill: "#1f2328", stroke: "#fff", "stroke-width": 1.5 });
+    $("r1e").textContent = fmt1(emin) + "人" + (emin < 5 ? "（5未満）" : ""); $("r1p").textContent = pct(pw); $("r1a").textContent = pct(al);
+    var m = "想定した割合どおりなら、期待度数がすべて5以上になるのは1グループ " + num(n5) + "人からです。" + Math.round(d * 100) + "ポイントの差を80%の確率で見つけるのに必要な人数は、近似計算で1グループ " + num(n80) + "人です。";
+    if (n5 < n80) m += n80 / n5 >= 1.5 ? "①を満たす数の約" + fmt1(n80 / n5) + "倍の人数が、②には要ります。" : "この設定では、①と②の人数が近くなっています。";
+    else m += "この設定では差が大きいので、②より①の方に多くの人数が要る（または同じ）珍しい場合です。多い方に合わせます。";
+    if (emin < 5) m += "いまの人数では、期待度数が5未満のマスができる見込みで、カイ二乗検定の p値は当てにしにくくなります。";
+    else if (pw < 0.75) m += "いまの人数は①の目安を満たす見込みですが、本当に差があっても、約" + Math.round((1 - pw) * 100) + "%の確率で見逃します。";
+    else if (pw < 0.8) m += "いまの人数は①の目安を満たす見込みで、検出力も80%に近づいています。";
+    else m += "いまの人数なら、①の目安も②も満たす見込みです。";
+    $("f1msg").textContent = m;
+  }
+  ["a1", "a2", "a3"].forEach(function (id) { $(id).addEventListener("input", f1); });
+
+  // ================= 図2 =================
+  var S = { m: "chi", mode: "N", al: 0.05, pw: 0.8, o: {}, e: {}, n: {} };
+  ORDER.forEach(function (k) { S.o[k] = M[k].o0; S.e[k] = M[k].scs[1]; S.n[k] = k === "t2" || k === "tp" ? 30 : 100; });
+  var NS2 = [10, 12, 15, 20, 25, 30, 35, 40, 47, 50, 60, 70, 80, 90, 100, 120, 150, 200, 250, 300, 400, 500, 700, 1000, 1500, 2000, 3000, 5000];
+  $("nn").max = NS2.length - 1;
+  ORDER.forEach(function (k) { var b = document.createElement("button"); b.type = "button"; b.textContent = M[k].name; b.setAttribute("data-m", k); b.addEventListener("click", function () { S.m = k; setup(); f2(); }); $("meths").appendChild(b); });
+  function dec(m) { return m.e[0] < 0.02 ? 0.01 : 0.01; }
+  function setup() {
+    var m = M[S.m], box = $("opts"); while (box.firstChild) box.removeChild(box.firstChild);
+    $("optrow").style.display = m.opts ? "" : "none"; $("optlab").textContent = m.optlab || "";
+    (m.opts || []).forEach(function (o) { var b = document.createElement("button"); b.type = "button"; b.textContent = o[0]; b.setAttribute("data-o", o[1]); b.addEventListener("click", function () { S.o[S.m] = o[1]; f2(); }); box.appendChild(b); });
+    var e = $("eff"); e.min = m.e[0]; e.max = m.e[1]; e.step = dec(m); e.value = S.e[S.m];
+    $("nn").value = NS2.indexOf(S.n[S.m]);
+  }
+  function sizeWord(m, e) { var s = m.scs; return Math.abs(e - s[0]) < 1e-9 ? "（小の目安）" : Math.abs(e - s[1]) < 1e-9 ? "（中の目安）" : Math.abs(e - s[2]) < 1e-9 ? "（大の目安）" : e < s[0] ? "（小より小さい）" : e < s[1] ? "（小と中の間）" : e < s[2] ? "（中と大の間）" : "（大より大きい）"; }
+  function nice(max) { var p = Math.pow(10, Math.floor(Math.log10(max)) - 1), c = [1, 2, 2.5, 5, 10], i = 0; while (max / (c[i] * p) > 5.5) { i++; if (i > 3) { i = 0; p *= 10; } } var st = c[i] * p, t = []; for (var v = 0; v <= max * 1.0001; v += st) t.push(v); return t; }
+  function f2() {
+    var m = M[S.m], o = S.o[S.m], e = S.e[S.m], n = S.n[S.m], svg = $("f2"); clear(svg);
+    press([$("mN")], function () { return S.mode === "N"; }); press([$("mE")], function () { return S.mode === "E"; });
+    press(document.querySelectorAll("[data-m]"), function (b) { return b.getAttribute("data-m") === S.m; });
+    press(document.querySelectorAll("[data-o]"), function (b) { return +b.getAttribute("data-o") === o; });
+    press(document.querySelectorAll("[data-pw]"), function (b) { return +b.getAttribute("data-pw") === S.pw; });
+    press(document.querySelectorAll("[data-al]"), function (b) { return +b.getAttribute("data-al") === S.al; });
+    $("effrow").style.display = S.mode === "N" ? "" : "none"; $("nrow").style.display = S.mode === "N" ? "none" : "";
+    $("effname").textContent = "効果量 " + m.eff; $("effv").textContent = e.toFixed(2) + sizeWord(m, e); $("nname").textContent = m.unit; $("nnv").textContent = num(n) + m.suf;
+    var extra = m.warn ? m.warn : "", i, path = "", P = Math.round(S.pw * 100) + "%", k = m.opts && S.m === "an" ? o : 0;
+    if (S.mode === "N") {
+      var N = solveN(m, e, o, S.al, S.pw), half = solveN(m, e / 2, o, S.al, S.pw);
+      $("ans").textContent = "必要な数：" + m.unit + " " + num(N) + m.suf + (S.m === "t2" ? "（合計 " + num(2 * N) + "人）" : k ? "（1グループ " + num(N / k) + "人）" : "");
+      var xm = N * 2, sx = function (v) { return 46 + v / xm * 400; }, fr = frame(svg, sx, nice(xm), m.unit, num);
+      for (i = 1; i <= 80; i++) { var v = xm * i / 80; path += (i > 1 ? "L" : "M") + sx(v).toFixed(1) + " " + fr.y(Math.max(0, m.pow(v, e, o, S.al))).toFixed(1); }
+      el(svg, "path", { d: path, fill: "none", stroke: "#0072B2", "stroke-width": 2.5 });
+      el(svg, "path", { d: "M" + fr.L + " " + fr.y(S.pw) + "H" + sx(N) + "V" + fr.B, fill: "none", stroke: "#009E73", "stroke-width": 2, "stroke-dasharray": "5 3" });
+      el(svg, "circle", { cx: sx(N), cy: fr.y(m.pow(N, e, o, S.al)), r: 6, fill: "#1f2328", stroke: "#fff", "stroke-width": 1.5 });
+      el(svg, "text", { x: sx(N) + 9, y: fr.y(S.pw) + 18, "font-size": 15, "font-weight": 700, fill: "#1f2328" }, num(N) + m.suf);
+      var fx2 = S.m === "reg" || S.m === "co";
+      $("f2msg").textContent = m.say(e, o) + "この大きさの効果が本当にあるとき、" + P + " の確率で有意（" + (S.al * 100) + "%水準）になるのに必要な数です。" + (fx2 ? "f² が半分" : "見つけたい効果が半分") + "（" + fmtE(e / 2) + "）なら " + num(half) + m.suf + "、約" + fmt1(half / N) + "倍になります。" + extra;
+    } else {
+      var nn = k ? Math.floor(n / k) * k : n, E = solveE(m, nn, o, S.al, S.pw);
+      if (isNaN(E)) { $("ans").textContent = S.m === "chi" ? "この人数では、目標の検出力に届きません" : "この件数では計算できません"; $("f2msg").textContent = S.m === "chi" ? "効果量 w には上限があり（2×2の表では1）、関係がいちばん強い場合でも、この人数では " + P + " の確率で見つけることができません。人数を増やしてください。" : "推定する係数やグループの数に対して、件数が少なすぎます。説明変数を減らすか、件数を増やしてください。"; return; }
+      $("ans").textContent = "見つけられる大きさ：" + m.eff + (S.m === "t2" || S.m === "tp" || S.m === "r" ? " が絶対値で約 " : " が約 ") + fE(E) + " 以上" + sizeRange(m, E);
+      var em = Math.min(E * 2, S.m === "r" ? 0.99 : E * 2), sx2 = function (v) { return 46 + v / em * 400; }, fr2 = frame(svg, sx2, nice(em), "本当の効果の大きさ（" + m.eff + "）", function (v) { return String(+v.toFixed(3)); });
+      for (i = 1; i <= 80; i++) { var w = em * i / 80; path += (i > 1 ? "L" : "M") + sx2(w).toFixed(1) + " " + fr2.y(m.pow(nn, w, o, S.al)).toFixed(1); }
+      el(svg, "path", { d: path, fill: "none", stroke: "#0072B2", "stroke-width": 2.5 });
+      el(svg, "path", { d: "M" + fr2.L + " " + fr2.y(S.pw) + "H" + sx2(E) + "V" + fr2.B, fill: "none", stroke: "#009E73", "stroke-width": 2, "stroke-dasharray": "5 3" });
+      el(svg, "circle", { cx: sx2(E), cy: fr2.y(S.pw), r: 6, fill: "#1f2328", stroke: "#fff", "stroke-width": 1.5 });
+      el(svg, "text", { x: sx2(E) + 9, y: fr2.y(S.pw) + 18, "font-size": 15, "font-weight": 700, fill: "#1f2328" }, m.eff + " = " + fE(E));
+      var pm = m.pow(nn, m.scs[1], o, S.al);
+      $("f2msg").textContent = m.unit + " " + num(nn) + m.suf + (nn !== n ? "（" + num(n) + "人のうち、グループの人数がそろう数）" : "") + "で、" + P + " の確率で見つけられる一番小さい効果です。" + m.say(E, o) + "これより小さい効果は、あっても見逃しやすくなります。中くらいの効果（" + m.eff + " = " + m.scs[1] + "）を見つけられる確率は " + pct(pm) + " です。" + (S.m === "chi" ? m.warn : "");
+    }
+  }
+  function fE(E) { return E < 0.1 ? E.toFixed(3) : E.toFixed(2); }
+  function fmtE(v) { return String(+v.toFixed(4)); }
+  function sizeRange(m, E) { var s = m.scs; return E < s[0] ? "（小の目安より小さい効果まで）" : E < s[1] ? "（小と中の目安の間）" : E < s[2] ? "（中と大の目安の間）" : "（大の目安より大きい効果だけ）"; }
+  $("mN").addEventListener("click", function () { S.mode = "N"; f2(); });
+  $("mE").addEventListener("click", function () { S.mode = "E"; f2(); });
+  $("eff").addEventListener("input", function () { S.e[S.m] = Math.round(+this.value * 100) / 100; f2(); });
+  $("nn").addEventListener("input", function () { S.n[S.m] = NS2[+this.value]; f2(); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pw]"), function (b) { b.addEventListener("click", function () { S.pw = +b.getAttribute("data-pw"); f2(); }); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-al]"), function (b) { b.addEventListener("click", function () { S.al = +b.getAttribute("data-al"); f2(); }); });
+
+  // ================= 早見表・本文の数 =================
+  function row(tb, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr); }
+  var qt = document.querySelector("#quick tbody");
+  [["chi", 1, "カイ二乗検定（2×2）"], ["chi", 2, "カイ二乗検定（2×3）"], ["chi", 4, "カイ二乗検定（3×3）"], ["t2", 0, "t検定（2グループ）"], ["tp", 0, "対応のある t検定"], ["an", 3, "分散分析（3グループ）"], ["an", 4, "分散分析（4グループ）"], ["r", 0, "相関係数"], ["reg", 3, "重回帰（全体、説明変数3つ）"], ["reg", 8, "重回帰（全体、説明変数8つ）"], ["co", 3, "重回帰（係数1つ、説明変数3つ）"], ["co", 8, "重回帰（係数1つ、説明変数8つ）"]].forEach(function (q) {
+    var m = M[q[0]]; row(qt, [q[2], m.unit].concat(m.scs.map(function (e) { return num(solveN(m, e, q[1], 0.05, 0.8)) + m.suf + "（" + m.eff + " = " + e + "）"; })));
+  });
+  var z975 = zc(0.975), n0 = function (p, e) { return z975 * z975 * p * (1 - p) / (e * e); }, up = function (v) { return Math.ceil(v - 1e-9); };
+  [0.1, 0.05, 0.03, 0.02].forEach(function (e) { row(document.querySelector("#prec tbody"), ["±" + Math.round(e * 100) + "ポイント", num(up(n0(0.5, e))) + "人", num(up(n0(0.2, e))) + "人"]); });
+  var ex = need2(0.40, 0.55), e80 = up(2 * ex / 0.8), fpc = function (N) { var a = n0(0.5, 0.05); return up(a / (1 + (a - 1) / N)); };
+  var V = { mean: num(up(Math.pow(z975 * 10 / 2, 2))), fpc: num(fpc(500)), fpc2: num(fpc(10000)), ex_n: num(ex), ex_2n: num(2 * ex), ex_e: fmt1(ex * 0.475), ex_80: num(e80), ex_40: num(up(e80 / 0.4)),
+    t05: num(solveN(M.t2, 0.5, 0, 0.05, 0.8)), t05b: num(solveN(M.t2, 0.5, 0, 0.05 / 3, 0.8)), r47: solveE(M.r, 47, 0, 0.05, 0.8).toFixed(2), p30: Math.round(M.t2.pow(30, 0.5, 0, 0.05) * 100), uneq: num(2 / (1 / 20 + 1 / 180)) };
+  window.__ss.V = V;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-v]"), function (s) { s.textContent = V[s.getAttribute("data-v")]; });
+
+  // ================= 図3 =================
+  function f3() {
+    var G = +$("c1").value, m = +$("c2").value, icc = +$("c3").value, N = G * m, eff = function (g, mm) { return g * mm / (1 + (mm - 1) * icc); }, E = eff(G, m);
+    $("c1v").textContent = G + "校"; $("c2v").textContent = m + "人"; $("c3v").textContent = icc.toFixed(2);
+    var svg = $("f3"); clear(svg);
+    var rows = [["全体の件数", N, "#8c959f"], ["有効な件数", E, "#0072B2"], ["1校の人数を2倍にしたら", eff(G, 2 * m), "#56B4E9"], ["学校の数を2倍にしたら", eff(2 * G, m), "#009E73"]];
+    var mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }));
+    rows.forEach(function (r, i) { var y = 8 + i * 35; el(svg, "text", { x: 178, y: y + 17, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, r[0]); el(svg, "rect", { x: 184, y: y, width: Math.max(1.5, r[1] / mx * 215), height: 24, fill: r[2] }); el(svg, "text", { x: 189 + r[1] / mx * 215, y: y + 17, "font-size": 14, "font-weight": 700, fill: "#1f2328" }, num(r[1])); });
+    var msg = G + "校 × " + m + "人 = " + num(N) + "人ですが、";
+    if (icc === 0) msg = "ICC が0なら割り引きはなく、この式での有効な件数は、全体の件数 " + num(N) + "人と同じです。学校の数を増やしても、1校の人数を増やしても、効き方は変わりません。";
+    else msg += "独立な生徒 " + num(E) + "人分ほどの情報しかありません（デザイン効果 " + (1 + (m - 1) * icc).toFixed(1) + "）。1校の人数を2倍にすると " + num(eff(G, 2 * m)) + "人分、学校の数を2倍にすると " + num(eff(2 * G, m)) + "人分になります。1校の人数をいくら増やしても、" + num(G / icc) + "人分（学校の数 ÷ ICC）を超えることはありません。";
+    $("f3msg").textContent = msg;
+  }
+  ["c1", "c2", "c3"].forEach(function (id) { $(id).addEventListener("input", f3); });
+
+  setup(); f1(); f2(); f3();
+})();
+</script>
+</body>
+</html>

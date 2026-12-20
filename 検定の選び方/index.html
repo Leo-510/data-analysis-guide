@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>検定の選び方：データの種類と比べ方から、使う検定をたどる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、統計的仮説検定の選び方を木の形に整理した解説ページです。何を調べたいか、値の種類（量・順序・カテゴリ）、グループの数、対応の有無の問いに答えると、使う検定とその理由、R と Python の書き方が分かります。対応のある・ないで結果が変わる例と、外れ値で t検定と Mann–Whitney の U 検定の結果が変わる例を、仮のデータの動く図で示します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .figtitle { font-weight: 600; margin-bottom: 8px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; margin: 6px 0; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+
+  /* 選び方の木 */
+  .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+  .tree ul { margin-left: 10px; padding-left: 14px; border-left: 2px solid var(--line); }
+  .tree li { position: relative; margin: 6px 0; }
+  .tree ul > li { padding-left: 10px; }
+  .tree ul > li::before { content: ""; position: absolute; left: -14px; top: 1.05em; width: 20px; border-top: 2px solid var(--line); }
+  .tree .q { display: inline-block; font-weight: 600; font-size: .93rem; background: var(--soft);
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; }
+  .tree .q .redo { font: inherit; font-weight: 400; font-size: .82rem; margin-left: 8px; border: none;
+    background: none; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 0; }
+  .tree button.ans, .tree button.leaf { font: inherit; font-size: .9rem; text-align: left; cursor: pointer;
+    border-radius: 16px; padding: 3px 12px; line-height: 1.55; }
+  .tree button.ans { border: 1px solid var(--accent); background: #fff; color: var(--ink); }
+  .tree button.ans .ex { display: block; font-size: .8rem; color: var(--sub); }
+  .tree button.ans.on { background: var(--accent); color: #fff; }
+  .tree button.ans.on .ex { color: #e8f1f8; }
+  .tree button.leaf { border: 2px solid var(--c3); background: #e6f4ef; font-weight: 600; }
+  .tree button.leaf::before { content: "→ "; }
+  .tree button.leaf.on { background: var(--c3); color: #fff; }
+  .tree button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .tree .off { opacity: .38; }
+  @media (max-width: 600px) {
+    .tree ul { margin-left: 4px; padding-left: 7px; }
+    .tree ul > li { padding-left: 5px; }
+    .tree ul > li::before { left: -7px; width: 10px; }
+    .tree button.ans, .tree button.leaf { padding: 3px 8px; font-size: .86rem; }
+  }
+  .tree .branch-on > ul { border-left-color: var(--accent); }
+  #card { border: 2px solid var(--c3); border-radius: 8px; padding: 12px 16px; margin-top: 14px; background: #fbfefd; }
+  #card h3 { margin: 0 0 6px; }
+  #card dl { margin: 0; }
+  #card dt { font-weight: 600; margin-top: 8px; font-size: .92rem; }
+  #card dd { margin: 0 0 0 0; font-size: .95rem; }
+  .twin { display: flex; flex-wrap: wrap; gap: 4px; }
+  .twin svg { flex: 1 1 280px; min-width: 0; }
+  .matrix td, .matrix th { font-size: .9rem; }
+  .matrix td:first-child { white-space: normal; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>検定の選び方：データの種類と比べ方から、使う検定をたどる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>検定の種類は、<b>①何を調べたいか</b>（グループの差か、2つの変数の関係か）、<b>②値の種類</b>（量・順序・カテゴリ）、<b>③グループの数</b>、<b>④同じ人を2回以上測ったか（対応の有無）</b>の4つの問いで、ほとんど決まります。</p>
+  <p>検定ごとに「データがどんな形で集められたか」の前提が違います。前提に合わない検定を使うと、p値が実際より大きく出たり小さく出たりします。たとえるなら、重さを量るのに体重計を使うか台所のはかりを使うかで、正しく量れる範囲が違うのと同じです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る</h2>
+
+<h3>図1：問いに答えて、使う検定をたどる</h3>
+<div class="fig">
+  <div class="steps" id="modeBtns">
+    <button type="button" data-mode="step" aria-pressed="true">問いに1つずつ答える</button>
+    <button type="button" data-mode="all" aria-pressed="false">木の全体を見る</button>
+    <button type="button" id="resetBtn">最初からやり直す</button>
+  </div>
+  <ul class="tree" id="tree"></ul>
+  <div id="card" hidden></div>
+  <p class="note">緑の枠が検定の名前です。押すと、その検定を使う理由、前提、代わりの検定、R と Python の書き方が下に出ます。「木の全体を見る」では、選んだ道筋が青、それ以外が薄く表示されます。</p>
+</div>
+
+<h3>図2：同じデータでも「対応あり」と「対応なし」で p値が変わる</h3>
+<div class="fig">
+  <div class="figtitle">仮のデータ：12人が新しい勉強法を試す前と後のテストの点</div>
+  <p class="note" style="margin-top:0">作った仮の数値です。全員の点が「後」で平均2点ほど上がるように作ってあります。つまみで「人による点数の違い（個人差）」の大きさを変えます。1人ごとの上がり方は変わりません。</p>
+  <div class="twin"><svg id="pairSvg" viewBox="0 0 340 300" role="img" aria-label="12人の前と後の点を線で結んだ図"></svg><svg id="pairSvg2" viewBox="0 0 320 300" role="img" aria-label="1人ごとの差（後−前）の図"></svg></div>
+  <div class="legend"><span style="--c:#0072B2">1人の前と後（線で結ぶ）</span><span style="--c:#E69F00">1人ごとの差（後−前）</span><span style="--c:#1f2328">黒い横線：差の平均</span></div>
+  <div class="slider"><label>個人差の大きさ（点の標準偏差のめやす）：<b id="sdLab"></b><br>
+    <input type="range" id="sdRange" min="0" max="15" step="1" value="8"></label></div>
+  <div class="readout" id="pairOut"></div>
+  <div class="explain" id="pairMsg"></div>
+</div>
+
+<h3>図3：外れ値が1つあると、t検定と Mann–Whitney の U 検定の結果が分かれる</h3>
+<div class="fig">
+  <div class="figtitle">仮のデータ：2つのクラス（各10人）の課題にかかった時間（分）</div>
+  <p class="note" style="margin-top:0">作った仮の数値です。クラスBのほうが全体に時間がかかっています。つまみで、クラスAのいちばん時間のかかった1人の値を大きくします（例：途中で放置して、記録が長くなった人）。ここでは20人をそれぞれ独立した観測として扱います（授業方法のようにクラス単位で決まるものの効果を論じるには、クラスの数そのものが必要です）。</p>
+  <svg id="outSvg" viewBox="0 0 360 210" style="max-width:620px" role="img" aria-label="2つのクラスの時間を点で並べた図"></svg>
+  <div class="legend"><span style="--c:#0072B2">クラスA</span><span style="--c:#E69F00">クラスB</span><span style="--c:#CC79A7">動かす1人（クラスA）</span><span style="--c:#1f2328">縦の線：平均（実線）と中央値（点線）</span></div>
+  <div class="slider"><label>クラスAの1人の時間：<b id="outLab"></b> 分<br>
+    <input type="range" id="outRange" min="70" max="300" step="10" value="70"></label></div>
+  <div class="readout" id="outOut"></div>
+  <div class="explain" id="outMsg"></div>
+</div>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+
+<h3>4つの問い</h3>
+<ol>
+  <li><b>何を調べたいか。</b>グループの間の差（新旧の勉強法で点が違うか）、2つの変数の関係（勉強時間が長い人ほど点が高いか）、1つの変数と基準の比較（賛成の割合は半分と違うか）のどれかです。</li>
+  <li><b>値の種類。</b>
+    <ul>
+      <li><b>量</b>：点数、金額、時間など。差や平均に意味がある値です。</li>
+      <li><b>順序</b>：5段階評価の1つの項目、順位など。大小の順番には意味がありますが、「1と2の間」と「4と5の間」が同じ幅とは限りません。</li>
+      <li><b>カテゴリ</b>：はい・いいえ、学部、選んだ選択肢など。数えて人数や割合にします。</li>
+    </ul>
+  </li>
+  <li><b>グループの数。</b>2つなら t検定などで1回比べます。3つ以上なら、ふつうはまず全体で1回の検定（分散分析など）をします。補正をせずに2つずつ何回も検定すると、偶然に有意になる確率がふくらむからです（<a href="../多重比較/index.html">多重比較</a>）。比べる組み合わせを前もって少数に決めておき、補正して直接比べる方法もあります。</li>
+  <li><b>対応の有無。</b>同じ人を前後で2回測った、夫婦や兄弟のようにペアになっている場合は「対応あり」です。対応ありの検定は1人ごとの差を使うので、人による違い（個人差）を取り除けます（図2）。対応を無視すると、ばらつきの見積もりが正しくなくなります。</li>
+</ol>
+
+<h3>表で見る：グループの差を調べる検定</h3>
+<p>図1の木のうち、いちばん枝の多い「グループの差」の部分を表にしたものです。</p>
+<div class="tablewrap">
+<table class="matrix">
+  <tr><th>値の種類</th><th>2つ・対応なし</th><th>2つ・対応あり</th><th>3つ以上・対応なし</th><th>3つ以上・対応あり</th></tr>
+  <tr><td>量</td><td><a href="../t検定/index.html">Welch の t検定</a></td><td><a href="../t検定/index.html">対応のある t検定</a></td><td><a href="../分散分析/index.html">分散分析</a>（Welch の分散分析）＋多重比較</td><td>反復測定の分散分析、混合モデル</td></tr>
+  <tr><td>順序</td><td><a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a></td><td><a href="../Wilcoxon符号順位検定/index.html">Wilcoxon の符号順位検定</a>（差の大きさを比べられないとき、差の分布が左右対称でないときは符号検定）</td><td>Kruskal–Wallis 検定</td><td>Friedman 検定</td></tr>
+  <tr><td>カテゴリ</td><td><a href="../カイ二乗検定/index.html">カイ二乗検定</a>（期待度数の小さいマスがあれば <a href="../フィッシャーの正確確率検定/index.html">Fisher の正確確率検定</a>）</td><td>McNemar 検定（はい・いいえの2区分）</td><td>カイ二乗検定（表を大きくするだけ）</td><td>Cochran の Q 検定（はい・いいえの2区分）</td></tr>
+</table>
+</div>
+<p>量の行は、外れ値が大きいときや、少ない人数で分布が強く歪んでいるときに、すぐ下の順序の行の検定を使うことがあります（図3）。ただし、そうすると調べていることが「平均の差」から変わります（次の項）。カテゴリの対応ありで選択肢が3つ以上あるときは、2回なら Stuart–Maxwell 検定、3回以上なら一般化推定方程式などの発展的な方法になります。</p>
+
+<h3>パラメトリックとノンパラメトリック</h3>
+<p>量の行の検定（t検定や分散分析）は、平均を比べます。平均の比べ方の計算に、「平均のばらつき方が正規分布で近似できる」という前提を使います。このように分布の形を仮定する検定を<b>パラメトリック検定</b>と呼びます。</p>
+<p>順序の行の検定は、値そのものではなく<b>順位</b>や<b>変化の向き</b>（上がったか下がったか）を使います。正規分布のような特定の分布の形を仮定しないので<b>ノンパラメトリック検定</b>と呼びます。ただし前提がないわけではなく、データが独立していること、検定によっては分布が左右対称であることなどを前提にします。</p>
+<p>順位だけを見るので外れ値に強い一方、調べていることが「平均の差」ではなくなります。たとえば Mann–Whitney の U 検定は、「2つのグループの分布が同じ」という仮説を順位で調べます。2つの分布の形が似ていて位置だけがずれているなら、「一方の値が全体に大きい」と読めます。形やばらつきが大きく違うときは、何が違うのかを図で確かめてから読みます。</p>
+<details>
+  <summary>もう少し詳しく：人数が多いと t検定は前提がゆるくなる</summary>
+  <p>t検定が仮定しているのは、データ1つ1つが正規分布であることよりも、「平均」が正規分布に近い形でばらつくことです。人数が増えると、元のデータの分布が多少歪んでいても、平均のばらつきは正規分布に近づきます（中心極限定理）。そのため、各グループに数十人以上いて極端な外れ値がなければ、t検定は多くの場合ほぼ正しく働きます。ただし、何人いれば十分かは分布の歪み方や外れ値しだいで、決まった人数はありません。</p>
+  <p>逆に、各グループが数人から十数人で、分布が強く歪んでいたり外れ値があったりすると、t検定の p値は当てにしにくくなります。このときに順位の検定や<a href="../置換検定/index.html">置換検定</a>、<a href="../ブートストラップ/index.html">ブートストラップ</a>が役に立ちます。</p>
+</details>
+
+<h3>2つの変数の関係と、1つの変数の検定</h3>
+<div class="tablewrap">
+<table>
+  <tr><th>調べたいこと</th><th>使う検定</th><th>理由</th></tr>
+  <tr><td>量と量が直線的にいっしょに動くか</td><td>ピアソンの相関係数の検定</td><td>相関係数が0かを t分布で調べる。外れ値に弱い</td></tr>
+  <tr><td>順序を含む、曲がった関係、外れ値がある</td><td><a href="../順位相関/index.html">スピアマンの順位相関</a></td><td>順位どうしの相関なので、外れ値や曲がった関係（一方が増えると他方も増え続ける形）に強い</td></tr>
+  <tr><td>カテゴリとカテゴリに関連があるか</td><td><a href="../カイ二乗検定/index.html">カイ二乗検定（独立性）</a></td><td>クロス表の人数が、関連がない場合の人数からどれだけずれているかを見る</td></tr>
+  <tr><td>ほかの変数の影響をそろえて関係を見る</td><td>回帰分析（係数の <a href="../Wald検定/index.html">Wald 検定</a>・<a href="../F検定/index.html">F検定</a>）</td><td>複数の要因を同時に入れられる。結果がはい・いいえならロジスティック回帰</td></tr>
+  <tr><td>量の平均が基準値と違うか</td><td>1標本の t検定</td><td>1つのグループの平均と、決めた値（全国平均など）を比べる</td></tr>
+  <tr><td>はい・いいえの割合が決めた値と違うか</td><td>二項検定</td><td>はいの人数が、決めた割合のときに出やすい人数からずれているかを正確に計算する</td></tr>
+  <tr><td>3区分以上の人数の割合が想定どおりか</td><td><a href="../カイ二乗検定/index.html">カイ二乗検定（適合度）</a></td><td>各区分の人数と、想定した割合から計算した人数を比べる</td></tr>
+</table>
+</div>
+</section>
+
+<section>
+<h2>4. 読み違いと選び違い</h2>
+<div class="ng">同じ学生の授業の前と後の点を、別々のグループとして対応のない t検定で比べ、「有意な差はなかった」と書く。</div>
+<div class="ok">同じ学生の前後なので、1人ごとの差を使う対応のある t検定を使う。対応のない検定では個人差が差の見分けをじゃまする（図2）。</div>
+<div class="ng">3つの学年の満足度を、1年と2年、1年と3年、2年と3年の3回の t検定で比べ、1回でも p &lt; 0.05 なら「学年で差がある」とする。</div>
+<div class="ok">まず分散分析（または Kruskal–Wallis 検定）で3つをまとめて調べ、そのあと多重比較の方法（Tukey 法、Holm 補正など）で組み合わせごとに調べる。または、比べる組み合わせを前もって決め、補正をかけて比べる。</div>
+<div class="ng">「Mann–Whitney の U 検定で、2つのグループの平均に有意な差があった」と書く。</div>
+<div class="ok">「Mann–Whitney の U 検定で、2つのグループの分布に有意な違いがあった（グループBの値が全体に大きかった）」と書き、平均ではなく中央値や箱ひげ図をあわせて示す。</div>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <tr><th>用語</th><th>意味</th><th>このページとの関係</th></tr>
+  <tr><td>対応あり／なし</td><td>同じ人やペアを2回以上測ったか</td><td>検定を分ける問い④。研究の集め方で決まり、データを見てから選ぶものではない</td></tr>
+  <tr><td>独立性の検定</td><td>2つのカテゴリの変数に関連があるかのカイ二乗検定</td><td>「データ1つ1つが独立」という前提（ほぼ全部の検定にある）とは別の話</td></tr>
+  <tr><td>正規性の検定</td><td>データが正規分布から外れているかの検定（Shapiro–Wilk など）</td><td>検定を選ぶためには使わないほうがよい（6節）</td></tr>
+  <tr><td>効果量</td><td>差や関係の大きさ（平均の差、相関係数、オッズ比など）</td><td>検定は「偶然で説明できるか」、効果量は「どれくらい大きいか」。両方を書く。検定ごとの効果量は <a href="../効果量/index.html">効果量</a> のページ</td></tr>
+</table>
+</div>
+</section>
+
+<section>
+<h2>6. 注意点（卒論でよく見る誤り）</h2>
+<ul>
+  <li><b>正規性の検定や等分散の検定の結果で、検定を選び分けない。</b>人数が少ないと正規性の検定は外れを見つけられず、人数が多いと気にしなくてよい小さな外れまで「有意」にします。検定の結果で次の検定を選ぶと、最終的な p値の意味もずれます。2つのグループの平均を比べるなら、最初から Welch の t検定を使えば、ばらつきが同じかどうかを検定する必要はありません。分布の形はヒストグラムや箱ひげ図で目で見て、外れ値の理由を確かめます。</li>
+  <li><b>対応の有無はデータの集め方で決める。</b>同じ人の前後、同じ店の2年分、ペアにした2人などは対応ありです。1人が何回も答えたデータを別々の人として数えると、データどうしのつながりを無視することになり、p値が小さすぎたり大きすぎたりします（<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>、混合モデルを使う）。</li>
+  <li><b>5段階評価の扱い。</b>1つの項目は順序として扱うのが安全です。いくつかの項目を足した尺度得点は、量として扱うことが多いです（<a href="../リッカート尺度/index.html">リッカート尺度</a>）。どちらで扱ったかを本文に書きます。</li>
+  <li><b>3つ以上のグループを2つずつ何回も検定しない。</b>検定の回数が増えるほど、偶然の「有意」が混じります（<a href="../多重比較/index.html">多重比較</a>、<a href="../Bonferroni補正とHolm補正/index.html">Bonferroni・Holm 補正</a>）。</li>
+  <li><b>ほかの要因をそろえたいなら回帰分析へ。</b>等分散を仮定した t検定と分散分析は、グループを表す変数だけを入れた回帰分析と同じ計算です（7節）。年齢や性別の違いをそろえたいときは、回帰分析に変数を足します（<a href="../交絡/index.html">交絡</a>）。</li>
+  <li><b>カイ二乗検定の「期待度数5以上」はめやすです。</b>実際の人数ではなく期待度数で判断します。期待度数の小さいマスがあるときは Fisher の正確確率検定を使えば、近似の心配がいりません。2×2の表の連続性の補正との関係は、<a href="../カイ二乗検定/index.html#which">使い分けの目安</a>にあります。</li>
+  <li><b>検定の結果だけで終わらせない。</b>「有意でない」は「差がない」ではありません（<a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>）。差の大きさと<a href="../信頼区間/index.html">信頼区間</a>を書きます。</li>
+  <li><b>どの検定を使うかは、データを見る前に決めておく。</b>いくつかの検定を試して、いちばん p値の小さいものを報告するのは誤りです。</li>
+</ul>
+<p class="note">参考：検定の選び方の表は統計の入門書に広く載っています。正規性の検定で検定を選び分ける問題は、たとえば Rochon, Gondan &amp; Kieser (2012) BMC Medical Research Methodology 12:81（doi:10.1186/1471-2288-12-81）が論じています。Welch の t検定を最初から使う考え方は Delacre, Lakens &amp; Leys (2017) International Review of Social Psychology 30(1), 92–101（doi:10.5334/irsp.82）などにあります。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p>図1で検定を選ぶと、カードに R と Python の書き方が出ます。ここでは「等分散を仮定した t検定は、回帰分析と同じ」ことを確かめる例を示します。Welch の t検定とは一般に一致しません。データ <code>d</code> は、点数 <code>score</code> と、グループ <code>group</code>（旧・新）の列を持つとします。</p>
+<pre><code># R：等分散を仮定した t検定と、回帰分析の係数の t検定は、t値の大きさと p値が同じになる（符号は向きしだい）
+d$group &lt;- factor(d$group, levels = c("旧", "新"))
+t.test(score ~ group, data = d, var.equal = TRUE)   # t値の符号は 旧−新 の向き
+summary(lm(score ~ group, data = d))                 # group新 の係数は 新−旧 の差
+# ふだんは Welch の t検定（var.equal を書かない初期設定）を使う
+t.test(score ~ group, data = d)</code></pre>
+<pre><code># Python（pandas, scipy, statsmodels）
+from scipy import stats
+import statsmodels.formula.api as smf
+a = d.loc[d["group"] == "旧", "score"]
+b = d.loc[d["group"] == "新", "score"]
+print(stats.ttest_ind(b, a, equal_var=True))     # 回帰と同じ（新−旧の向き）
+print(smf.ols("score ~ C(group, Treatment('旧'))", data=d).fit().summary())
+print(stats.ttest_ind(b, a, equal_var=False))    # ふだんは Welch</code></pre>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+  <summary>ノンパラメトリック検定は前提が少ないので、いつも使えば安全ですか？</summary>
+  <p>いつも安全とは言えません。調べていることが平均の差ではなくなるので、平均の差を知りたい研究では答えになりません。また、2つのグループのばらつき方や分布の形が大きく違うと、Mann–Whitney の U 検定の結果は「値が全体に大きい」とは読めなくなります（このときの発展的な方法に Brunner–Munzel 検定があります）。データが正規分布に近いときは、t検定より少しだけ差を見つけにくくなります。研究で知りたいことに合う検定を選びます。</p>
+</details>
+<details>
+  <summary>何人いれば t検定を使ってよいですか？</summary>
+  <p>決まった人数はありません。人数が少ないときほど、分布の歪みや外れ値の影響が大きくなるので、図で確かめ、気になる場合は順位の検定や置換検定の結果も見比べます。置換検定やブートストラップも万能ではなく、置換検定は「グループの名前を入れ替えても分布が変わらない」ことを前提にします。どちらを主にするかは、データを見る前に決めておきます。</p>
+</details>
+<details>
+  <summary>相関の検定と回帰分析の検定は、どう使い分けますか？</summary>
+  <p>説明変数が1つだけなら、ピアソンの相関係数の検定と、回帰分析の傾きの t検定の p値は同じになります（傾きの検定は回帰の誤差の前提、相関の検定は2つの変数の前提で説明されますが、計算は一致します）。ほかの変数の影響をそろえたいとき、または「1増えると何点上がるか」を知りたいときは回帰分析を使います。</p>
+</details>
+<details>
+  <summary>結果がはい・いいえで、ほかの変数もそろえたいときは？</summary>
+  <p>ロジスティック回帰を使い、係数の Wald 検定や尤度比検定を見ます（<a href="../オッズ比/index.html">オッズ・オッズ比</a>、<a href="../尤度と最尤法/index.html">尤度・最尤法</a>）。</p>
+</details>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a>
+  <a href="../Wilcoxon符号順位検定/index.html">Wilcoxon の符号順位検定</a>
+  <a href="../分散分析/index.html">分散分析</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a>
+  <a href="../CMH検定/index.html">CMH 検定</a>
+  <a href="../順位相関/index.html">順位相関</a>
+  <a href="../置換検定/index.html">置換検定</a>
+  <a href="../多重比較/index.html">多重比較</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成。選び方の木、対応の有無の図、外れ値の図を入れた。</li>
+  <li>2026-12-15：2回目の点検の指摘12件も直した。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                                                     // 正則化不完全ベータ関数
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return Math.min(1, ibeta(df / (df + t * t), df / 2, 0.5)); }   // t分布の両側 p値
+  function mean(v) { var s = 0; for (var i = 0; i < v.length; i++) s += v[i]; return s / v.length; }
+  function variance(v) { var m = mean(v), s = 0; for (var i = 0; i < v.length; i++) s += (v[i] - m) * (v[i] - m); return s / (v.length - 1); }
+  function median(v) { var s = v.slice().sort(function (a, b) { return a - b; }), n = s.length;
+    return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+  function welch(a, b) {                                                         // Welch の t検定（b−a）
+    var va = variance(a) / a.length, vb = variance(b) / b.length, se = Math.sqrt(va + vb);
+    var t = (mean(b) - mean(a)) / se;
+    var df = (va + vb) * (va + vb) / (va * va / (a.length - 1) + vb * vb / (b.length - 1));
+    return { t: t, df: df, p: pT2(t, df) };
+  }
+  function pairedT(before, after) {                                              // 対応のある t検定（後−前）
+    var d = after.map(function (x, i) { return x - before[i]; });
+    var se = Math.sqrt(variance(d) / d.length), t = mean(d) / se, df = d.length - 1;
+    return { t: t, df: df, p: pT2(t, df), mdiff: mean(d) };
+  }
+  function mannWhitneyExact(a, b) {                                              // 同順位がないときの正確な両側 p値（R の wilcox.test と同じ考え方）
+    var all = a.map(function (x) { return { v: x, g: 0 }; }).concat(b.map(function (x) { return { v: x, g: 1 }; }));
+    all.sort(function (p, q) { return p.v - q.v; });
+    var m = a.length, N = all.length, W = 0;
+    for (var i = 0; i < N; i++) if (all[i].g === 0) W += i + 1;                  // A の順位和
+    var maxS = N * (N + 1) / 2, cnt = [];                                        // cnt[k][s]：1..N から k 個選んで和が s になる組の数
+    for (var k = 0; k <= m; k++) { cnt.push(new Array(maxS + 1).fill(0)); }
+    cnt[0][0] = 1;
+    for (var r = 1; r <= N; r++) for (k = Math.min(r, m); k >= 1; k--) for (var s = maxS; s >= r; s--) cnt[k][s] += cnt[k - 1][s - r];
+    var tot = 0, lo = 0, hi = 0;
+    for (s = 0; s <= maxS; s++) { tot += cnt[m][s]; if (s <= W) lo += cnt[m][s]; if (s >= W) hi += cnt[m][s]; }
+    var U = W - m * (m + 1) / 2;
+    return { W: W, U: U, p: Math.min(1, 2 * Math.min(lo, hi) / tot) };
+  }
+  function fmtP(p) {
+    if (p < 0.001) return "0.001未満";
+    var s = p.toFixed(3);
+    if (s === "0.050") s = p.toFixed(4);
+    return s;
+  }
+  function f1(x) { return (Math.round(x * 10) / 10).toFixed(1); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---- 図1：選び方の木 ----
+  var LEAVES = {
+    welch: { name: "Welch の t検定（対応のない t検定）", link: "../t検定/index.html",
+      why: "別々の人の2つのグループで、量の平均を比べます。2つのグループのばらつきが違っていても使えるので、ふつうはこちらを使います（R の t.test の初期設定）。",
+      need: "1人1つの値で、人どうしが独立していること。人数が少ないときは、外れ値や強い歪みがないかを図で確かめます。",
+      alt: "外れ値が大きい、または少ない人数で分布が強く歪んでいる → Mann–Whitney の U 検定（図3）。",
+      r: "t.test(score ~ group, data = d)", py: "stats.ttest_ind(a, b, equal_var=False)" },
+    pairedt: { name: "対応のある t検定", link: "../t検定/index.html",
+      why: "同じ人の前後の差（後−前）を1人1つの値にして、その平均が0と違うかを調べます。個人差が差し引かれるので、前の点が高い人は後も高いというふつうの場合（前後に正の相関がある場合）、対応のない検定より差を見つけやすくなります（図2）。",
+      need: "差の値に極端な外れ値がないこと。人数が少ないときは、前と後それぞれではなく、差の分布がおおむね正規分布に近いこと。人どうしは独立していること。",
+      alt: "差の分布がおおむね左右対称で、外れ値がある → Wilcoxon の符号順位検定。差の分布が強く歪んでいて、上がった人と下がった人の数を比べたい → 符号検定（どちらも調べることが平均の差から変わります）。",
+      r: "t.test(d$after, d$before, paired = TRUE)", py: "stats.ttest_rel(after, before)" },
+    mw: { name: "Mann–Whitney の U 検定", link: "../Mann-Whitney検定/index.html",
+      why: "値を小さい順に並べた順位で、別々の2つのグループを比べます。順序しかない値（5段階評価の1つの項目など）にも使え、外れ値の影響を受けにくい検定です。",
+      need: "人どうしが独立していること。平均の差の検定ではなく、「2つのグループの分布が同じ」かを順位で調べる検定です。分布の形が似ていて位置だけがずれているときは「一方の値が全体に大きい」と読めます。形やばらつきが大きく違うときは、その読み方はできません。",
+      alt: "量で、外れ値が小さく人数も十分 → Welch の t検定。",
+      r: "wilcox.test(score ~ group, data = d)   # 人数が少なく同順位がなければ正確な p値",
+      py: "stats.mannwhitneyu(a, b, alternative=\"two-sided\", method=\"exact\")   # 同順位がないとき。ある場合は method を書かない" },
+    wilcoxon: { name: "Wilcoxon の符号順位検定", link: "../Wilcoxon符号順位検定/index.html",
+      why: "同じ人の前後の差の、向き（＋か−か）と大きさの順位を使って、差が0のまわりに左右対称に分かれているかを調べます。外れ値に強い、対応のある検定です。",
+      need: "差の大きさどうしを比べられること（「1→3」と「3→5」を同じ2段階の上がり方と見てよいか）。差の分布がおおむね左右対称であること。差が0の人は計算から除かれます。",
+      alt: "差の大きさを比べられない、または差の分布が強く歪んでいる → 符号検定。差の値に外れ値がなく人数も十分 → 対応のある t検定。",
+      r: "wilcox.test(d$after, d$before, paired = TRUE)", py: "stats.wilcoxon(after, before)" },
+    anova: { name: "一元配置分散分析（Welch の分散分析）＋多重比較", link: "../分散分析/index.html",
+      why: "3つ以上のグループの平均がすべて等しいかを、まとめて1回で調べます。補正をせずに2つずつ t検定をくり返すと、偶然に有意になる確率がふくらむからです。有意なら、どの組み合わせに差があるかを多重比較で調べます（ばらつきが同じなら Tukey 法、違うなら Games–Howell 法）。比べる組み合わせを前もって決め、補正して直接比べる方法もあります。",
+      need: "人どうしが独立していること。ばらつきがグループで違いそうなら Welch の分散分析を使います。",
+      alt: "外れ値が大きい、または順序の値 → Kruskal–Wallis 検定。",
+      r: "# ばらつきがグループで違いそうなとき：Welch の分散分析（多重比較は Games–Howell 法。rstatix パッケージなど）\noneway.test(score ~ group, data = d)\n# ばらつきが同じとみてよいとき：ふつうの分散分析と Tukey 法\nfit <- aov(score ~ group, data = d); summary(fit); TukeyHSD(fit)",
+      py: "from statsmodels.stats.oneway import anova_oneway\nanova_oneway(d[\"score\"], d[\"group\"], use_var=\"unequal\")" },
+    kw: { name: "Kruskal–Wallis 検定", link: null,
+      why: "3つ以上の別々のグループを、順位でまとめて比べます。Mann–Whitney の U 検定を3グループ以上に広げたものです。",
+      need: "人どうしが独立していること。有意なら、2つずつの比較を補正つきで行います（Dunn 検定など）。",
+      alt: "量で、外れ値が小さく人数も十分 → 分散分析。",
+      r: "kruskal.test(score ~ group, data = d)", py: "stats.kruskal(a, b, c)" },
+    rmanova: { name: "反復測定の分散分析（または混合モデル）", link: null,
+      why: "同じ人を3回以上測ったとき、人ごとの違いを取り除いてから時点（条件）の間の差を調べます。途中の回が欠けた人がいるときは、混合モデルのほうが扱いやすいです。",
+      need: "反復測定の分散分析では「球面性」という前提があり、崩れているときは補正（Greenhouse–Geisser）を使います。Python の AnovaRM は全員が全部の回にそろったデータでしか使えず、この補正もしません。混合モデルにも、回どうしのつながり方についての前提があります。",
+      alt: "外れ値が大きい、または順序の値 → Friedman 検定。",
+      r: "library(lmerTest)\nd$time <- factor(d$time)            # 回を数値ではなく区分として扱う\nfit <- lmer(score ~ time + (1 | id), data = d)\nanova(fit)                          # 回の間に差があるかをまとめて調べる",
+      py: "from statsmodels.stats.anova import AnovaRM\nAnovaRM(d, \"score\", \"id\", within=[\"time\"]).fit()" },
+    friedman: { name: "Friedman 検定", link: null,
+      why: "同じ人を3回以上測ったときに、1人の中で条件に順位（1位・2位・3位）を付け、条件の間で順位の付き方に偏りがあるかを調べます。人ごとの点の高さの違いは、1人の中の順位にすると消えます。",
+      need: "全員がすべての回にそろっていること。",
+      alt: "量で、外れ値が小さい → 反復測定の分散分析、混合モデル。",
+      r: "friedman.test(score ~ time | id, data = d)", py: "stats.friedmanchisquare(t1, t2, t3)" },
+    chi: { name: "カイ二乗検定（独立性）", link: "../カイ二乗検定/index.html",
+      why: "2つのカテゴリ（例：学部と、はい・いいえ）のクロス表で、関連があるかを調べます。関連がないとしたときに各マスに入るはずの人数（期待度数）と、実際の人数のずれを見ます。",
+      need: "人どうしが独立で、1人が表の1つのマスにだけ入ること。期待度数がおおむね5以上。",
+      alt: "期待度数の小さいマスがある → Fisher の正確確率検定。学年などの層ごとの2×2の表をまとめて調べる → CMH 検定。",
+      r: "chisq.test(table(d$faculty, d$answer))   # 2×2 の表では初期設定で連続修正がかかる\nchisq.test(table(d$faculty, d$answer))$expected   # 期待度数を確かめる（実際の人数ではない）",
+      py: "stats.chi2_contingency(pd.crosstab(d[\"faculty\"], d[\"answer\"]))" },
+    fisher: { name: "Fisher の正確確率検定", link: "../フィッシャーの正確確率検定/index.html",
+      why: "クロス表に期待度数の小さいマスがあるときに、近似を使わずに関連の p値を正確に計算します。",
+      need: "人どうしが独立していること。表の縦横の合計を固定して計算する検定です。",
+      alt: "どのマスも期待度数が十分 → カイ二乗検定（結果はほぼ同じになります）。",
+      r: "fisher.test(table(d$faculty, d$answer))", py: "stats.fisher_exact(tab)   # tab は2×2の表の人数。大きい表は R の fisher.test が確実" },
+    mcnemar: { name: "McNemar 検定", link: null,
+      why: "同じ人に同じ「はい・いいえ」の質問を前後2回したとき、答えが変わった人だけを見て、「いいえ→はい」と「はい→いいえ」の人数に偏りがあるかを調べます。答えが変わらなかった人は、変化の向きの情報を持たないからです。",
+      need: "前後がそろった同じ人のデータで、答えが はい・いいえ の2区分であること。答えの変わった人が少ないときは、近似ではなく正確な検定を使います。",
+      alt: "前と後が別々の人 → カイ二乗検定。3回以上 → Cochran の Q 検定。",
+      r: "mcnemar.test(table(d$before, d$after))   # カイ二乗の近似（連続修正つき）\n# 答えの変わった人が少ないとき：いいえ→はい が b 人、はい→いいえ が c 人なら（b + c が0人なら検定できない）\nbinom.test(b, b + c, p = 0.5)              # 正確な検定（Python の exact=True と同じ考え方）",
+      py: "from statsmodels.stats.contingency_tables import mcnemar\nmcnemar(tab, exact=True)" },
+    pearson: { name: "ピアソンの相関係数の検定", link: "../相関行列/index.html",
+      why: "2つの量が直線的にいっしょに動くかを、相関係数 r が0と違うかで調べます。",
+      need: "関係がおおむね直線的で、極端な外れ値がないこと。検定の p値は、2つの変数が組として正規分布（二変量正規分布）に近いことを前提に計算します。",
+      alt: "一方が増えると他方もいつも増える（減る）曲がった関係、外れ値、順序の値 → スピアマンの順位相関。山型・U字型 → 散布図を見て、二次の項を入れた回帰など。",
+      r: "cor.test(d$x, d$y)", py: "stats.pearsonr(x, y)" },
+    spearman: { name: "スピアマンの順位相関", link: "../順位相関/index.html",
+      why: "2つの変数をそれぞれ順位に直してから相関を計算します。順序の値に使え、外れ値に強く、「一方が増えると他方も増え続ける」曲がった関係もとらえます。",
+      need: "人どうしが独立していること。増えてから減るような山型の関係はとらえられません。",
+      alt: "量どうしで直線的、外れ値なし → ピアソンの相関係数の検定。",
+      r: "cor.test(d$x, d$y, method = \"spearman\")", py: "stats.spearmanr(x, y)" },
+    regression: { name: "回帰分析（係数の t検定・F検定）", link: "../Wald検定/index.html",
+      why: "ほかの変数の影響をそろえたうえで、ある変数と結果の関係を調べます。係数ごとの t検定（Wald 検定）と、いくつかの係数をまとめた F検定を使います。結果がはい・いいえならロジスティック回帰にします。",
+      need: "モデルの形（直線でよいか）と、誤差の前提（ばらつき、独立性）を確かめます。関係があることと、原因であることは別です。",
+      alt: "切片のある普通の回帰（lm）で説明変数が1つだけのとき、その変数が量ならピアソンの相関係数の検定と、2つのグループを表す変数なら等分散を仮定した t検定と、同じ p値になります。",
+      r: "summary(lm(y ~ x + age + gender, data = d))\n# 結果 passed が はい=1・いいえ=0 のとき：ロジスティック回帰\nsummary(glm(passed ~ x + age + gender, family = binomial, data = d))",
+      py: "smf.ols(\"y ~ x + age + gender\", data=d).fit().summary()\nsmf.logit(\"passed ~ x + age + gender\", data=d).fit().summary()   # はい=1・いいえ=0" },
+    onet: { name: "1標本の t検定", link: "../t検定/index.html",
+      why: "1つのグループの平均が、決めた基準値（例：全国平均の60点）と違うかを調べます。",
+      need: "人どうしが独立で、基準値がデータを見る前に決まっていること。人数が少ないときは、値の分布がおおむね正規分布に近いこと。",
+      alt: "外れ値が大きく、基準値との差の分布がおおむね左右対称 → 基準値との差に Wilcoxon の符号順位検定。歪みが強い → 符号検定（中央値を基準値と比べる）。",
+      r: "t.test(d$score, mu = 60)", py: "stats.ttest_1samp(score, 60)" },
+    sign: { name: "符号検定", link: null,
+      why: "同じ人の前後で、上がった人と下がった人の数だけを数え、どちらかに偏っているかを調べます。差の大きさを使わないので、5段階評価のように「1→3」と「3→5」を同じ上がり方と言えない値にも使えます。",
+      need: "人どうしが独立していること。変わらなかった人は計算から除きます。差の大きさを使わないので、差の分布が正規分布に近いときは、対応のある t検定などより差を見つけにくくなることがあります。",
+      alt: "差の大きさを比べられて、差の分布がおおむね左右対称 → Wilcoxon の符号順位検定。",
+      r: "# 上がった人が up 人、下がった人が down 人なら（up + down が0人なら、変化の向きは検定できない）\nbinom.test(up, up + down, p = 0.5)", py: "stats.binomtest(up, up + down, p=0.5)   # up + down > 0 のとき" },
+    cochran: { name: "Cochran の Q 検定", link: null,
+      why: "同じ人に はい・いいえ の質問を3回以上したとき、回によって「はい」の割合が違うかを調べます。McNemar 検定を3回以上に広げたものです。",
+      need: "答えが はい・いいえ の2区分で、全員がすべての回にそろっていること。有意なら、2回ずつの McNemar 検定を補正つきで行います。",
+      alt: "2回だけ → McNemar 検定。",
+      r: "library(DescTools)\nCochranQTest(as.matrix(d[, c(\"t1\", \"t2\", \"t3\")]))   # 1行が1人、1列が1回（はい=1）",
+      py: "from statsmodels.stats.contingency_tables import cochrans_q\ncochrans_q(d[[\"t1\", \"t2\", \"t3\"]])   # 1行が1人、1列が1回（はい=1）" },
+    stuart: { name: "Stuart–Maxwell 検定など（発展的）", link: null,
+      why: "同じ人に3つ以上の選択肢から選ぶ質問を前後2回したとき、選択肢ごとの割合が前後で変わったかを調べます。McNemar 検定を3区分以上に広げたものです。",
+      need: "前後がそろった同じ人のデータ。前と後で選択肢の並びをそろえた正方形の表にします。",
+      alt: "選択肢を はい・いいえ の2つにまとめてよい → McNemar 検定。",
+      r: "library(DescTools)\nlv <- c(\"A\", \"B\", \"C\")             # 選択肢を前後で共通にする\nStuartMaxwellTest(table(factor(d$before, levels = lv), factor(d$after, levels = lv)))",
+      py: "from statsmodels.stats.contingency_tables import SquareTable\nSquareTable(tab, shift_zeros=False).homogeneity(method=\"stuart_maxwell\")   # tab は前×後の正方形の表" },
+    catAdv: { name: "一般化推定方程式など（発展的）", link: null,
+      why: "同じ人に3つ以上の選択肢から選ぶ質問を3回以上したとき、回によって選ばれ方が変わったかを調べるには、同じ人の答えどうしのつながりを考えたモデル（一般化推定方程式や、多項の混合モデル）が必要です。",
+      need: "学部の卒論の範囲を超えやすい方法です。選択肢をまとめて はい・いいえ にできないか、回を2回にしぼれないかも含めて、指導教員に相談してください。",
+      alt: "はい・いいえ にまとめてよい → Cochran の Q 検定。",
+      r: "# 例：geepack パッケージの ordgee（順序のある選択肢）など。手法を決めてから書く", py: "# 例：statsmodels の GEE（NominalGEE、OrdinalGEE）など。手法を決めてから書く" },
+    curve: { name: "散布図を見て、曲がった関係を回帰で表す", link: null,
+      why: "山型やU字型の関係では、相関係数（ピアソンでもスピアマンでも）が0に近くなり、強い関係を見落とします。散布図を見て、二次の項（x の2乗）を入れた回帰などで形を表し、その係数を検定します。二次の項の検定でわかるのは「曲がっているか」までです。U字型・山型と言うには、頂点がデータの範囲の中にあるか、範囲の両端で傾きの向きが逆になっているかも確かめます。",
+      need: "どんな形の関係を考えるかは、理屈やほかの研究から前もって考えておきます。データに合わせて形を探し回ると、偶然の形を拾います。",
+      alt: "一方が増えると他方もいつも増える（減る）形 → スピアマンの順位相関。",
+      r: "summary(lm(y ~ x + I(x^2), data = d))", py: "smf.ols(\"y ~ x + I(x**2)\", data=d).fit().summary()" },
+    toGroup: { name: "グループの差として調べる（木の最初の問いへ）", link: null,
+      why: "学部や地域のように順序のないカテゴリと、量や順序の値の関係は、「カテゴリで分けたグループの間で値を比べる」問題です。最初の問いで「グループの間で値を比べたい」を選んでください。",
+      need: "スピアマンの順位相関は、2つの変数のどちらにも大小の順番があるときにしか使えません。学部に番号を振っても、その番号の順番には意味がありません。",
+      alt: "カテゴリが はい・いいえ の2つ → 2つのグループの比較（t検定や Mann–Whitney の U 検定）。",
+      r: "# 例：学部ごとの満足度（5段階の1項目）\nkruskal.test(satisfaction ~ faculty, data = d)", py: "stats.kruskal(*[g[\"satisfaction\"] for _, g in d.groupby(\"faculty\")])" },
+    binom: { name: "二項検定", link: null,
+      why: "はい・いいえの割合が、決めた値（例：半分）と違うかを、はいの人数の出やすさから正確に計算します。",
+      need: "人どうしが独立していること。",
+      alt: "人数が多いときは、割合の差の z 検定でもほぼ同じ結果になります。",
+      r: "binom.test(x = 34, n = 50, p = 0.5)   # 50人中34人が「はい」", py: "stats.binomtest(34, 50, p=0.5)" },
+    gof: { name: "カイ二乗検定（適合度）", link: "../カイ二乗検定/index.html",
+      why: "3つ以上の区分の人数が、想定した割合（例：どれも同じ）どおりかを調べます。",
+      need: "想定の割合をデータを見る前に決めること。期待度数がおおむね5以上。",
+      alt: "2区分なら二項検定。",
+      r: "chisq.test(c(18, 25, 37), p = c(1, 1, 1) / 3)", py: "stats.chisquare([18, 25, 37])" }
+  };
+  function groupsQ(kind) {
+    var q = kind === "量";
+    return { q: "比べるグループはいくつですか？", opts: [
+      { a: "2つ", next: { q: "同じ人（もの）を2回測ったものですか？", opts: [
+        { a: "いいえ：別々の人のグループ（対応なし）", leaf: q ? "welch" : "mw" },
+        q ? { a: "はい：同じ人の前後、ペアなど（対応あり）", leaf: "pairedt" }
+          : { a: "はい：同じ人の前後、ペアなど（対応あり）", next: { q: "「1→3」と「3→5」のように差の大きさどうしを比べてよく、差の分布がおおむね左右対称ですか？", opts: [
+            { a: "はい", leaf: "wilcoxon" },
+            { a: "いいえ（上がったか下がったかだけを見る）", leaf: "sign" } ] } } ] } },
+      { a: "3つ以上", next: { q: "同じ人を何回も測ったものですか？", opts: [
+        { a: "いいえ（対応なし）", leaf: q ? "anova" : "kw" },
+        { a: "はい（対応あり）", leaf: q ? "rmanova" : "friedman" } ] } } ] };
+  }
+  function EXPQ() {
+    return { q: "クロス表のどのマスも、期待度数（関連がないとしたときに入るはずの人数）がおおむね5以上ですか？", opts: [
+      { a: "はい（人数が十分）", leaf: "chi" },
+      { a: "いいえ（期待度数の小さいマスがある）", leaf: "fisher" } ] };
+  }
+  var TREE = { q: "何を調べたいですか？", opts: [
+    { a: "グループの間で値を比べたい（差）", ex: "例：新旧の勉強法でテストの点が違うか", next: { q: "比べる値はどんな種類ですか？", opts: [
+      { a: "量（点数・金額・時間など）", next: groupsQ("量") },
+      { a: "順序（5段階評価の1つの項目、順位など）", next: groupsQ("順序") },
+      { a: "カテゴリ（はい・いいえ、選んだ選択肢など）", next: { q: "同じ人を2回（前後など）調べた答えどうしを比べますか？", opts: [
+        { a: "いいえ：別々の人のグループ（対応なし）", next: EXPQ() },
+        { a: "はい：同じ人を2回以上（対応あり）", next: { q: "答えの区分と、調べた回数は？（2回以上のうち）", opts: [
+          { a: "はい・いいえ の2区分で、2回（前後）", leaf: "mcnemar" },
+          { a: "はい・いいえ の2区分で、3回以上", leaf: "cochran" },
+          { a: "選択肢が3つ以上で、2回（前後）", leaf: "stuart" },
+          { a: "選択肢が3つ以上で、3回以上", leaf: "catAdv" } ] } } ] } } ] } },
+    { a: "2つの変数の関係を調べたい", ex: "例：勉強時間が長い人ほど点が高いか", next: { q: "2つの変数はどんな種類ですか？", opts: [
+      { a: "両方とも量", next: { q: "散布図がおおむね直線的で、極端な外れ値がないですか？", opts: [
+        { a: "はい", leaf: "pearson" },
+        { a: "いいえ（曲がっている、外れ値がある）", next: { q: "一方が増えると、他方はいつも増える（またはいつも減る）形ですか？", opts: [
+          { a: "はい（増え方が一定でないだけ、外れ値があるだけ）", leaf: "spearman" },
+          { a: "いいえ（山型・U字型）", leaf: "curve" } ] } } ] } },
+      { a: "量か順序の組み合わせで、少なくとも一方が順序", leaf: "spearman" },
+      { a: "一方が順序のないカテゴリ（学部など）、もう一方が量か順序", leaf: "toGroup" },
+      { a: "両方ともカテゴリ", next: EXPQ() },
+      { a: "ほかの変数の影響をそろえて調べたい", leaf: "regression" } ] } },
+    { a: "1つの変数が、決めた値や割合と違うかを調べたい", ex: "例：賛成の割合は半分と違うか", next: { q: "変数はどんな種類ですか？", opts: [
+      { a: "量（平均を基準値と比べる）", leaf: "onet" },
+      { a: "カテゴリ（はい・いいえの2区分）", leaf: "binom" },
+      { a: "カテゴリ（3区分以上）", leaf: "gof" } ] } }
+  ] };
+
+  var mode = "step", path = [];
+  var treeEl = document.getElementById("tree"), card = document.getElementById("card");
+
+  function samePrefix(p) { for (var i = 0; i < p.length; i++) if (path[i] !== p[i]) return false; return true; }
+  function renderQ(node, prefix, parentUl) {
+    var depth = prefix.length;
+    var onPath = samePrefix(prefix);
+    var chosen = onPath ? path[depth] : undefined;
+    var li = document.createElement("li");
+    var qd = document.createElement("span"); qd.className = "q"; qd.textContent = node.q;
+    if (mode === "step" && chosen !== undefined) {
+      var redo = document.createElement("button"); redo.type = "button"; redo.className = "redo"; redo.textContent = "選び直す";
+      redo.addEventListener("click", function () { path = prefix.slice(); render(); });
+      qd.appendChild(redo);
+    }
+    li.appendChild(qd);
+    var ul = document.createElement("ul");
+    node.opts.forEach(function (opt, i) {
+      var isChosen = chosen === i;
+      if (mode === "step" && chosen !== undefined && !isChosen) return;
+      var oli = document.createElement("li");
+      var off = (chosen !== undefined && !isChosen) || (!onPath && path.length > 0);
+      var b = document.createElement("button"); b.type = "button";
+      b.className = "ans" + (isChosen ? " on" : "");
+      b.textContent = opt.a;
+      if (opt.ex) { var ex = document.createElement("span"); ex.className = "ex"; ex.textContent = opt.ex; b.appendChild(ex); }
+      var myPath = prefix.concat([i]);
+      b.addEventListener("click", function () { path = myPath; render(); });
+      if (off) oli.classList.add("off");
+      if (isChosen) oli.classList.add("branch-on");
+      oli.appendChild(b);
+      var showChild = mode === "all" || isChosen;
+      if (showChild) {
+        var sub = document.createElement("ul");
+        if (opt.leaf) {
+          var lli = document.createElement("li");
+          var lb = document.createElement("button"); lb.type = "button";
+          var leafOn = isChosen && path.length === myPath.length;
+          lb.className = "leaf" + (leafOn ? " on" : "");
+          lb.textContent = LEAVES[opt.leaf].name;
+          lb.addEventListener("click", function () { path = myPath; render(); card.scrollIntoView({ behavior: "smooth", block: "nearest" }); });
+          lli.appendChild(lb); sub.appendChild(lli);
+        } else {
+          renderQ(opt.next, myPath, sub);
+        }
+        oli.appendChild(sub);
+      }
+      ul.appendChild(oli);
+    });
+    li.appendChild(ul);
+    parentUl.appendChild(li);
+  }
+  function leafAtPath() {
+    var node = TREE;
+    for (var i = 0; i < path.length; i++) {
+      var opt = node.opts[path[i]];
+      if (opt.leaf) return i === path.length - 1 ? opt.leaf : null;
+      node = opt.next;
+    }
+    return null;
+  }
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  var ES_KEYS = ["welch", "pairedt", "anova", "rmanova", "mw", "wilcoxon", "sign", "kw", "friedman", "chi", "fisher", "mcnemar", "cochran", "pearson", "spearman", "regression", "onet", "binom", "gof"];   // 効果量のページにカードがある行き先
+  function render() {
+    treeEl.innerHTML = "";
+    renderQ(TREE, [], treeEl);
+    var lf = leafAtPath();
+    if (!lf) { card.hidden = true; return; }
+    var L = LEAVES[lf];
+    card.hidden = false;
+    card.innerHTML = "<h3>" + esc(L.name) + "</h3><dl>" +
+      "<dt>なぜこの検定か</dt><dd>" + esc(L.why) + "</dd>" +
+      "<dt>前提と注意</dt><dd>" + esc(L.need) + "</dd>" +
+      "<dt>代わりに使う検定</dt><dd>" + esc(L.alt) + "</dd>" +
+      "<dt>R</dt><dd><pre><code>" + esc(L.r) + "</code></pre></dd>" +
+      "<dt>Python（import pandas as pd、from scipy import stats、import statsmodels.formula.api as smf を読み込んだうえで）</dt><dd><pre><code>" + esc(L.py) + "</code></pre></dd>" +
+      (ES_KEYS.indexOf(lf) >= 0 ? "<dt>効果量</dt><dd><a href=\"../効果量/index.html#" + lf + "\">この検定と対になる効果量を見る</a></dd>" : "") +
+      (L.link ? "<dt>詳しい解説</dt><dd><a href=\"" + L.link + "\">用語集のページを開く</a></dd>" : "") +
+      "</dl>";
+  }
+  document.querySelectorAll("#modeBtns button[data-mode]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      mode = b.getAttribute("data-mode");
+      document.querySelectorAll("#modeBtns button[data-mode]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      render();
+    });
+  });
+  document.getElementById("resetBtn").addEventListener("click", function () { path = []; render(); });
+  render();
+
+  // ---- 図2：対応あり・なし ----
+  // 仮のデータ：z は人ごとの学力の違い、e は1人ごとの上がり方の揺れ（どちらも作った数値）
+  var Z = [-1.6, -1.1, -0.8, -0.5, -0.3, -0.1, 0.1, 0.3, 0.6, 0.9, 1.2, 1.5];
+  var E = [0.4, -1.2, 0.9, -0.3, 1.5, -0.6, 0.2, -1.0, 0.7, 0.1, -0.4, 1.1];
+  var pairSvg = document.getElementById("pairSvg"), pairSvg2 = document.getElementById("pairSvg2"), sdRange = document.getElementById("sdRange");
+  function drawPair() {
+    var s = +sdRange.value;
+    document.getElementById("sdLab").textContent = s + " 点";
+    var pre = Z.map(function (z) { return 60 + s * z; });
+    var post = pre.map(function (x, i) { return x + 2 + 3 * E[i]; });
+    var diff = post.map(function (x, i) { return x - pre[i]; });
+    var pt = pairedT(pre, post), wt = welch(pre, post);
+    while (pairSvg.firstChild) pairSvg.removeChild(pairSvg.firstChild);
+    while (pairSvg2.firstChild) pairSvg2.removeChild(pairSvg2.firstChild);
+    var all = pre.concat(post), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+    var ymin = Math.floor((lo - 3) / 5) * 5, ymax = Math.ceil((hi + 3) / 5) * 5;
+    var top = 30, bot = 260;
+    function Y(v) { return bot - (v - ymin) / (ymax - ymin) * (bot - top); }
+    el("text", { x: 20, y: 18, "font-size": 13, fill: "#57606a" }, pairSvg, "前と後の点（1本の線が1人）");
+    el("line", { x1: 60, y1: top, x2: 60, y2: bot, stroke: "#d0d7de" }, pairSvg);
+    var step = (ymax - ymin) > 40 ? 10 : 5;
+    for (var v = ymin; v <= ymax; v += step) {
+      el("text", { x: 54, y: Y(v) + 4, "font-size": 11, "text-anchor": "end", fill: "#57606a" }, pairSvg, v);
+      el("line", { x1: 60, y1: Y(v), x2: 330, y2: Y(v), stroke: "#eef0f2" }, pairSvg);
+    }
+    var xa = 110, xb = 290;
+    el("text", { x: xa, y: 280, "font-size": 12, "text-anchor": "middle" }, pairSvg, "前");
+    el("text", { x: xb, y: 280, "font-size": 12, "text-anchor": "middle" }, pairSvg, "後");
+    for (var i = 0; i < pre.length; i++) {
+      el("line", { x1: xa, y1: Y(pre[i]), x2: xb, y2: Y(post[i]), stroke: "#0072B2", "stroke-opacity": 0.55, "stroke-width": 1.5 }, pairSvg);
+      el("circle", { cx: xa, cy: Y(pre[i]), r: 4, fill: "#0072B2" }, pairSvg);
+      el("circle", { cx: xb, cy: Y(post[i]), r: 4, fill: "#0072B2" }, pairSvg);
+    }
+    // 右：差
+    var dmin = -10, dmax = 15;
+    function YD(v) { return bot - (v - dmin) / (dmax - dmin) * (bot - top); }
+    el("text", { x: 20, y: 18, "font-size": 13, fill: "#57606a" }, pairSvg2, "1人ごとの差（後−前）");
+    el("line", { x1: 60, y1: top, x2: 60, y2: bot, stroke: "#d0d7de" }, pairSvg2);
+    for (v = dmin; v <= dmax; v += 5) {
+      el("text", { x: 54, y: YD(v) + 4, "font-size": 11, "text-anchor": "end", fill: "#57606a" }, pairSvg2, v);
+      el("line", { x1: 60, y1: YD(v), x2: 310, y2: YD(v), stroke: v === 0 ? "#8c959f" : "#eef0f2", "stroke-dasharray": v === 0 ? "4 3" : null }, pairSvg2);
+    }
+    diff.forEach(function (d, k) {
+      el("circle", { cx: 85 + k * 19, cy: YD(d), r: 5, fill: "#E69F00" }, pairSvg2);
+    });
+    var md = pt.mdiff;
+    el("line", { x1: 72, y1: YD(md), x2: 304, y2: YD(md), stroke: "#1f2328", "stroke-width": 2 }, pairSvg2);
+    el("text", { x: 185, y: 285, "font-size": 11, "text-anchor": "middle", fill: "#57606a" }, pairSvg2, "0の点線より上なら点が上がった人");
+
+    document.getElementById("pairOut").innerHTML =
+      "<span>差の平均：<b>" + md.toFixed(2) + " 点</b></span>" +
+      "<span>前の点の標準偏差：<b>" + f1(Math.sqrt(variance(pre))) + "</b></span>" +
+      "<span>対応のある t検定：t = <b>" + pt.t.toFixed(2) + "</b>, p = <b>" + fmtP(pt.p) + "</b></span>" +
+      "<span>対応のない t検定（Welch）：t = <b>" + wt.t.toFixed(2) + "</b>, p = <b>" + fmtP(wt.p) + "</b></span>";
+    var msg;
+    if (s === 0) msg = "個人差がないとき、2つの検定の p値は同じになります。前の点が全員同じなので、対応なしの検定でも邪魔になるばらつきがほとんどないからです。";
+    else if (wt.p >= 0.05 && pt.p < 0.05) msg = "同じデータなのに、対応のある t検定では p = " + fmtP(pt.p) + "、対応のない t検定では p = " + fmtP(wt.p) + " です。対応なしの検定は、上がり方の揺れだけでなく人による点の違い（個人差）まで「ばらつき」に数えてしまうので、差を見分けにくくなります。差の図のように1人ごとの差を見れば、個人差は消えます。";
+    else msg = "個人差を大きくすると、対応のない t検定の p値（" + fmtP(wt.p) + "）は大きくなっていきます。対応のある t検定の p値（" + fmtP(pt.p) + "）は、1人ごとの差だけを使うので、個人差の大きさでは変わりません。";
+    document.getElementById("pairMsg").textContent = msg;
+  }
+  sdRange.addEventListener("input", drawPair);
+  drawPair();
+
+  // ---- 図3：外れ値 ----
+  var A0 = [51, 54, 57, 59, 60, 63, 64, 66, 68, 70];   // クラスA（仮の数値。最後の1人をつまみで動かす）
+  var B = [62, 65, 67, 69, 71, 73, 74, 76, 79, 82];    // クラスB（仮の数値）
+  var outSvg = document.getElementById("outSvg"), outRange = document.getElementById("outRange");
+  var base = { w: welch(A0, B), mw: mannWhitneyExact(A0, B) };
+  var rank70 = A0.concat(B).filter(function (x) { return x <= A0[9]; }).length;   // 動かす1人の、元の順位（短い順）
+  function drawOut() {
+    var v = +outRange.value;
+    document.getElementById("outLab").textContent = v;
+    var A = A0.slice(0, 9).concat([v]);
+    var wt = welch(A, B), mw = mannWhitneyExact(A, B);
+    while (outSvg.firstChild) outSvg.removeChild(outSvg.firstChild);
+    var xmin = 40, xmax = Math.max(100, Math.ceil((v + 10) / 50) * 50);
+    var L = 62, R = 348;
+    function X(x) { return L + (x - xmin) / (xmax - xmin) * (R - L); }
+    var ya = 60, yb = 130;
+    el("line", { x1: L, y1: 170, x2: R, y2: 170, stroke: "#8c959f" }, outSvg);
+    var tick = xmax - xmin > 120 ? 50 : 10;
+    for (var t = Math.ceil(xmin / tick) * tick; t <= xmax; t += tick) {
+      el("line", { x1: X(t), y1: 170, x2: X(t), y2: 175, stroke: "#8c959f" }, outSvg);
+      el("text", { x: X(t), y: 190, "font-size": 13, "text-anchor": "middle", fill: "#57606a" }, outSvg, t);
+    }
+    el("text", { x: R, y: 207, "font-size": 12, "text-anchor": "end", fill: "#57606a" }, outSvg, "時間（分）");
+    el("text", { x: 4, y: ya + 5, "font-size": 14 }, outSvg, "クラスA");
+    el("text", { x: 4, y: yb + 5, "font-size": 14 }, outSvg, "クラスB");
+    function row(vals, y, col, lastCol) {
+      vals.forEach(function (x, i) {
+        el("circle", { cx: X(x), cy: y, r: 5.5, fill: (lastCol && i === vals.length - 1) ? lastCol : col, "fill-opacity": 0.85 }, outSvg);
+      });
+      var m = mean(vals), md = median(vals);
+      el("line", { x1: X(m), y1: y - 18, x2: X(m), y2: y + 18, stroke: "#1f2328", "stroke-width": 2 }, outSvg);
+      el("line", { x1: X(md), y1: y - 18, x2: X(md), y2: y + 18, stroke: "#1f2328", "stroke-width": 2, "stroke-dasharray": "3 3" }, outSvg);
+    }
+    row(A, ya, "#0072B2", "#CC79A7");
+    row(B, yb, "#E69F00", null);
+    document.getElementById("outOut").innerHTML =
+      "<span>平均：A <b>" + f1(mean(A)) + "</b>、B <b>" + f1(mean(B)) + "</b></span>" +
+      "<span>中央値：A <b>" + f1(median(A)) + "</b>、B <b>" + f1(median(B)) + "</b></span>" +
+      "<span>Welch の t検定：p = <b>" + fmtP(wt.p) + "</b></span>" +
+      "<span>Mann–Whitney の U 検定：U = <b>" + mw.U + "</b>, p = <b>" + fmtP(mw.p) + "</b></span>";
+    var msg;
+    if (v === 70) msg = "外れ値がないとき、2つの検定はどちらも p値が小さく（t検定 " + fmtP(wt.p) + "、U 検定 " + fmtP(mw.p) + "）、クラスBのほうが時間がかかるという同じ向きの結果です。つまみを右に動かしてみてください。";
+    else {
+      var rankNow = A.concat(B).filter(function (x) { return x <= v; }).length;
+      msg = "1人の値を " + v + " 分にすると、t検定の p値は " + fmtP(base.w.p) + " から " + fmtP(wt.p) + " に、U 検定の p値は " + fmtP(base.mw.p) + " から " + fmtP(mw.p) + " になりました。";
+      if (rankNow === 20) msg += "t検定は、1人の値が平均を引っぱり、ばらつきも大きく見せるので、値を大きくするほど結果が変わります。U 検定は順位しか使わないので、この1人が20人中 " + rank70 + " 番目からいちばん長い20番目に移った後は、値をいくら大きくしても p値は変わりません。t検定の p値も、値を大きくするほど大きくなり続けるとは限りません。クラスAの平均がBに近づいていったん差が縮み、その後は逆向きに広がるからです。";
+      else msg += "まだ値が小さいので、2つの検定の差は大きくありません。さらに右に動かしてみてください。";
+      msg += "外れ値を見つけたら、検定を変える前に、まずその値が正しく記録されたものかを確かめます。";
+    }
+    document.getElementById("outMsg").textContent = msg;
+  }
+  outRange.addEventListener("input", drawOut);
+  drawOut();
+})();
+</script>
+</body>
+</html>

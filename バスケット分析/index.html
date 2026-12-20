@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>バスケット分析：一緒に買われやすい商品の組み合わせを見つける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、バスケット分析（アソシエーション分析）を説明する解説ページです。20枚の仮のレシートで支持度・信頼度・リフト値を計算し、信頼度だけでは人気商品が上位に来ることを確かめられます。500枚の仮のレシートで最小支持度と最小信頼度を変えると残るルールが変わる図、アプリオリの考え方、因果と読まないための注意点、R（arules）と Python（mlxtend）の例もあります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › マーケティング分析</nav>
+<h1>バスケット分析：一緒に買われやすい商品の組み合わせを見つける</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。支持度・信頼度・リフト値の読み方と、卒業論文での注意点</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>バスケット分析</b>は、レシートのような「1回の買い物で何を買ったか」のデータから、<b>一緒に買われやすい商品の組み合わせ</b>を見つける方法です。「パスタを買った人は、パスタソースも買いやすい」のような決まり（<b>ルール</b>）を、数値を付けて取り出します。<b>アソシエーション分析</b>の代表的な使い方です。</p>
+  <p>見る数値は3つです。<b>支持度</b>（どれくらいよくある組み合わせか）、<b>信頼度</b>（A の入ったレシートのうち、何%に B も入っているか）、<b>リフト値</b>（それは、もともとの B の売れやすさの何倍か）です。</p>
+  <p>たとえるなら、友人の2人組を探すのに似ています。人気者は誰とでも一緒にいるので、「よく一緒にいる」だけでは特別に仲がよいとは言えません。リフト値は、人気の分を割り引いて見る数値です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：20枚のレシートから3つの数値を出す</h2>
+<p>スーパーの<b>作った仮のレシート20枚</b>です。数えるのは人ではなくレシートで、同じ人が2回来れば2枚です。このページで「A を買った人」と書くときは、「A の入ったレシート」を指します。A（先に見る商品）と B（一緒に買われるかを見る商品）を選ぶと、3つの数値が計算されます。</p>
+<div class="fig">
+  <div class="steps"><span class="lab">例：</span>
+    <button type="button" data-ex="3,4">パスタ → ソース</button>
+    <button type="button" data-ex="5,0">ビール → 牛乳</button>
+    <button type="button" data-ex="0,5">牛乳 → ビール</button>
+  </div>
+  <div class="steps"><label>A：<select id="sa"></select></label><label>B：<select id="sb"></select></label></div>
+  <svg id="f1" viewBox="0 0 460 210" role="img" aria-label="商品を行、レシートを列にした表。買った商品に印が付く"></svg>
+  <div class="legend"><span style="--c:#009E73">A と B の両方があるレシート</span><span style="--c:#0072B2">A だけ</span><span style="--c:#E69F00">B だけ</span><span style="--c:#8c959f">その他の商品</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>数値</th><th>計算</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>支持度</td><td id="c_s"></td><td><b id="v_s"></b></td></tr>
+      <tr><td>信頼度</td><td id="c_c"></td><td><b id="v_c"></b></td></tr>
+      <tr><td>リフト値</td><td id="c_l"></td><td><b id="v_l"></b></td></tr>
+    </tbody>
+  </table></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>パスタ → ソース</b>：信頼度もリフト値も高く、一緒に買われやすい組み合わせです。</li>
+  <li><b>ビール → 牛乳</b>：信頼度は5割を超えますが、リフト値は1より小さくなります。牛乳はもともと8割のレシートに入っている人気商品だからです。<b>信頼度だけを見ると、人気商品が上位に来やすくなります。</b></li>
+  <li><b>牛乳 → ビール</b>：向きを入れ替えると信頼度は変わりますが、支持度とリフト値は変わりません。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>3つの数値の式</h3>
+<div class="eq">支持度 = A と B を両方買ったレシートの数 ÷ 全部のレシートの数</div>
+<div class="eq">信頼度 = A と B を両方買ったレシートの数 ÷ A を買ったレシートの数</div>
+<div class="eq">リフト値 = 信頼度 ÷ ( B を買ったレシートの数 ÷ 全部のレシートの数 )</div>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>リフト値</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>1より大きい</td><td>A を買った人は、全体と比べて B を買いやすい。2なら2倍</td></tr>
+    <tr><td>1</td><td>A を買ったかどうかと、B の買いやすさに関係がない（<b>独立</b>）</td></tr>
+    <tr><td>1より小さい</td><td>A を買った人は、全体と比べて B を買いにくい</td></tr>
+  </tbody>
+</table>
+</div>
+<p>ルールは「A → B」と矢印で書きますが、これは「A を買った人の中で見る」という意味です。A が原因で B を買う、という意味でも、A を先にかごに入れた、という意味でもありません。</p>
+<h3>どの数値を、何のために使うか</h3>
+<ul>
+  <li><b>支持度</b>：めったにない組み合わせを除くのに使います。支持度が小さいと、対象になる買い物が少なく、数値も偶然に左右されます。</li>
+  <li><b>信頼度</b>：A を買った人に何をすすめるか、候補を選ぶ手がかりです。すすめたときに買ってもらえる割合ではありません。</li>
+  <li><b>リフト値</b>：B の人気を割り引いた、結び付きの強さを見るのに使います。</li>
+</ul>
+<h3>たくさんの商品から、どう探すか</h3>
+<p>商品が100種類あると、2つの組み合わせだけで4,950通り、3つなら161,700通りあります。そこで、先に<b>最小支持度</b>（これより少ない組み合わせは見ない、という基準）を決めます。「パスタとソース」の支持度が基準に届かなければ、商品を足した「パスタとソースとチーズ」も必ず届きません。この性質を使って調べる数を減らすのが、<b>アプリオリ</b>という有名な計算の手順です。</p>
+</section>
+
+<section>
+<h2>4. 図で見る：基準を変えると、残るルールが変わる</h2>
+<p><b>作った仮のレシート500枚</b>、商品11種類です。1商品 → 1商品の110通りのルールから、最小支持度と最小信頼度の両方を満たすものだけを残します（一度も一緒に買われていない組み合わせは除きます）。</p>
+<div class="fig">
+  <div class="slider"><label for="ms">最小支持度：<b id="msv"></b></label><br><input type="range" id="ms" min="0" max="20" step="0.5" value="3"></div>
+  <div class="slider"><label for="mc">最小信頼度：<b id="mcv"></b></label><br><input type="range" id="mc" min="0" max="80" step="5" value="30"></div>
+  <svg id="f2" viewBox="0 0 460 270" role="img" aria-label="ルールの散布図。横軸は支持度、縦軸は信頼度、色と形はリフト値"></svg>
+  <div class="legend"><span style="--c:#009E73">○ リフト値 1.2以上</span><span style="--c:#8c959f">□ 0.8〜1.2（ほぼ関係なし）</span><span style="--c:#D55E00">△ 0.8未満</span></div>
+  <div class="steps" style="margin-top:10px"><span class="lab">並べ替え：</span>
+    <button type="button" data-so="lift">リフト値</button><button type="button" data-so="conf">信頼度</button><button type="button" data-so="sup">支持度</button>
+  </div>
+  <div class="tablewrap"><table class="num tight">
+    <thead><tr><th>ルール（上位8つ）</th><th>両方の枚数</th><th>支持度</th><th>信頼度</th><th>リフト値</th></tr></thead>
+    <tbody id="t2"></tbody>
+  </table></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>信頼度で並べ替える</b>：上位の多くを「→ 牛乳」のルールが占めます。リフト値は1に近く、A を買ったかどうかで、牛乳の入っている割合はほとんど変わりません。信頼度が高いのは、牛乳がもともと6割ほどのレシートに入っているからです。</li>
+  <li><b>最小支持度を0%にしてリフト値で並べ替える</b>：「わさび → 刺身」がとても大きなリフト値で一番上に来ますが、両方買ったレシートはわずかです。数枚の違いで値が大きく変わります。</li>
+  <li><b>最小支持度を上げる</b>：残るルールは減り、よく売れる商品の組み合わせばかりになります。</li>
+</ul>
+<p>基準に決まった正解はありません。「両方買ったレシートが何枚以上なら、施策の対象として意味があるか」から決め、<b>使った基準と、基準を変えたときに結論が変わらないか</b>を書きます。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>リフト値が高くても、並べて置けば売上が増えるとは限りません。</b>もともと両方買う人が多いだけかもしれません。施策の効果は、置き方を変えた店と変えない店を比べるなど、別に確かめます（<a href="../差の差法/index.html">差の差法</a>）。</li>
+  <li><b>買い物の量の違いが、見かけの結び付きを作ります。</b>まとめ買いの人は何でもかごに入れるので、どの商品どうしでもリフト値が1を超えやすくなります（<a href="../交絡/index.html">交絡</a>）。たとえば、どの商品も60%の確率で買う人と20%の確率で買う人が半分ずついると、それぞれの人の中では商品どうしに関係がなくても、全体のリフト値は 1.25 になります。曜日や店、A と B 以外に買った点数で分けて確かめます（A と B を含む合計の点数で分けると、今度は見かけの負の関係ができることがあります）。</li>
+  <li><b>たくさんのルールから、値の大きいものだけを選んでいます。</b>偶然大きくなったルールも混ざります（<a href="../多重比較/index.html">多重比較</a>）。データを前半と後半に分け、前半で見つけたルールが後半でも成り立つかを見ると確かめられます。</li>
+  <li><b>何を「1回のかご」とするかで結果が変わります。</b>レシート1枚か、同じ人の1週間分か、を先に決めて書きます。</li>
+  <li><b>商品の分け方でも変わります。</b>「牛乳1000ml A社」のように細かいと、どの支持度も小さくなります。「牛乳」「乳製品」など、目的に合う細かさにまとめます。</li>
+  <li><b>買った個数や金額は見ていません。</b>ふつうは「買ったか、買わなかったか」だけを使います。</li>
+</ul>
+<div class="ng">「おむつ → ビール」のリフト値が 1.8 だったので、おむつの隣にビールを置けばビールの売上が1.8倍になる。</div>
+<div class="ok">レシート500枚を対象に、最小支持度3%、最小信頼度30%でルールを抽出した。<span id="okr"></span>パスタを買った客は全体と比べてパスタソースを買う割合が高かった。ただし、買い物の量や曜日の影響は取り除いておらず、陳列を変えたときの効果を示すものではない。</div>
+<p class="note">よい書き方の例の数値は、4節の仮のデータから計算しています。</p>
+</section>
+
+<section>
+<h2>6. 似た手法との違い</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>手法</th><th>分かること</th><th>バスケット分析との違い</th></tr></thead>
+  <tbody>
+    <tr><td><a href="../カイ二乗検定/index.html">カイ二乗検定</a></td><td>2つの項目に関係があるかの p値</td><td>組み合わせを1つ決めて確かめる方法。見つけたルールの2×2の表に使えるが、同じデータで選んでから検定すると p値は小さく出やすい</td></tr>
+    <tr><td><a href="../k-means法/index.html">クラスター分析</a></td><td>似た<b>客</b>のグループ</td><td>バスケット分析は、一緒に買われる<b>商品</b>を見る</td></tr>
+    <tr><td>協調フィルタリング</td><td>その人が好みそうな商品</td><td>買い方の似た人や商品の情報から、1人ずつにすすめる</td></tr>
+    <tr><td>系列パターン分析</td><td>「A の次に B」という順番</td><td>バスケット分析は順番を見ない。会員番号と日時が要る</td></tr>
+  </tbody>
+</table>
+</div>
+<p>マーケティングのほかの手法は、<a href="../マーケティング分析の手法/index.html">マーケティング分析の手法（全体の地図）</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p>どちらも、1行が「レシート番号・商品名」の縦長の表 <code>d</code>（列は <code>receipt</code> と <code>item</code>）から始めます。</p>
+<h3>R（arules）</h3>
+<pre><code>library(arules)
+d &lt;- unique(d[, c("receipt", "item")])              # 同じレシートの同じ商品は1回に
+tr &lt;- as(split(d$item, d$receipt), "transactions")
+itemFrequency(tr)                                    # 商品ごとの支持度
+rules &lt;- apriori(tr, parameter = list(supp = 0.03, conf = 0.3, minlen = 2, maxlen = 2))
+inspect(head(sort(rules, by = "lift"), 10))          # リフト値の大きい順に10個</code></pre>
+<h3>Python（pandas、mlxtend）</h3>
+<pre><code>import pandas as pd
+from mlxtend.frequent_patterns import apriori, association_rules
+
+basket = pd.crosstab(d["receipt"], d["item"]) &gt; 0    # 行がレシート、列が商品、買ったら True
+freq = apriori(basket, min_support=0.03, use_colnames=True, max_len=2)
+rules = association_rules(freq, metric="confidence", min_threshold=0.3)
+print(rules.sort_values("lift", ascending=False)[
+    ["antecedents", "consequents", "support", "confidence", "lift"]].head(10))</code></pre>
+<p class="note"><code>maxlen = 2</code> と <code>max_len=2</code> は、1商品 → 1商品のルールだけを見る設定です。外すと「A と B → C」のようなルールも出ます。1点も買っていないレシート（返品だけなど）を除くかどうかも決めておきます。支持度の分母が変わるためです。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+  <summary>レシートのデータがなくても、アンケートで使えますか？</summary>
+  <p>使えます。「利用したことのあるサービスをすべて選んでください」のような複数回答を、1人を1つのかごと見なして分析できます。ただし、買い物のルールではなく「同じ人が両方を選びやすい」という意味になります。たくさん選ぶ人の影響にも注意します。</p>
+</details>
+<details>
+  <summary>リフト値がいくつなら高いと言えますか？</summary>
+  <p>決まった境目はありません。1からどれだけ離れているかを、両方買ったレシートの枚数と合わせて見ます。支持度の小さい商品どうしではリフト値が極端に大きくなりやすいので、リフト値だけで順位を付けません。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連する用語と参考文献</h2>
+<p class="related">
+  <a href="../共起分析/index.html">共起分析</a>
+  <a href="../マーケティング分析の手法/index.html">マーケティング分析の手法</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../k-means法/index.html">k-means 法</a>
+  <a href="../多重比較/index.html">多重比較</a>
+  <a href="../交絡/index.html">交絡</a>
+</p>
+<ul class="note">
+  <li>Agrawal, R., Imieliński, T., &amp; Swami, A. (1993). Mining association rules between sets of items in large databases. <i>Proceedings of the 1993 ACM SIGMOD International Conference on Management of Data</i>, 207–216.</li>
+  <li>Agrawal, R., &amp; Srikant, R. (1994). Fast algorithms for mining association rules. <i>Proceedings of the 20th VLDB Conference</i>, 487–499.（アプリオリ）</li>
+</ul>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。20枚のレシートで支持度・信頼度・リフト値を計算する図と、500枚のレシートで基準を変えて残るルールを見る図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- ルールの計算 ----
+  function rule(D, a, b) {
+    var N = D.length, na = 0, nb = 0, nab = 0;
+    D.forEach(function (r) { if (r[a]) na++; if (r[b]) nb++; if (r[a] && r[b]) nab++; });
+    return { a: a, b: b, N: N, na: na, nb: nb, nab: nab, sup: nab / N, conf: na ? nab / na : 0, lift: na && nb ? nab * N / (na * nb) : 0 };
+  }
+
+  // ---- 図1：20枚のレシート ----
+  var IT1 = ["牛乳", "食パン", "バター", "パスタ", "ソース", "ビール"];
+  var S1 = ["11110110111101111011", "11001101100100110010", "11000100100000100010", "00110100001010010000", "00110000001000010100", "00001001000101001110"];
+  var D1 = []; for (var i = 0; i < 20; i++) D1.push(S1.map(function (s) { return s.charAt(i) === "1"; }));
+  function draw1() {
+    var a = +$("sa").value, b = +$("sb").value, svg = $("f1"); clear(svg);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-ex]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-ex") === a + "," + b)); });
+    var L = 66, w = (456 - L) / 20, T = 22, h = 30;
+    D1.forEach(function (r, i) {
+      if (a !== b && r[a] && r[b]) el(svg, "rect", { x: L + i * w, y: 4, width: w, height: T + h * 6 - 2, fill: "#009E73", "fill-opacity": 0.14 });
+      el(svg, "text", { x: L + (i + 0.5) * w, y: 16, "text-anchor": "middle", "font-size": 11, fill: "#57606a" }, i + 1);
+    });
+    IT1.forEach(function (n, k) {
+      el(svg, "text", { x: 2, y: T + h * k + 20, "font-size": 14, fill: "#1f2328", "font-weight": k === a || k === b ? 700 : 400 }, (k === a ? "A " : k === b ? "B " : "") + n);
+      el(svg, "line", { x1: L, x2: 456, y1: T + h * (k + 1), y2: T + h * (k + 1), stroke: "#eef1f4" });
+      D1.forEach(function (r, i) {
+        if (!r[k]) return;
+        var col = k !== a && k !== b ? "#c5ccd3" : r[a] && r[b] ? "#009E73" : k === a ? "#0072B2" : "#E69F00";
+        el(svg, "circle", { cx: L + (i + 0.5) * w, cy: T + h * k + 15, r: 7, fill: col });
+      });
+    });
+    if (a === b) { ["c_s", "v_s", "c_c", "v_c", "c_l", "v_l"].forEach(function (q) { $(q).textContent = "—"; }); $("e1").textContent = "A と B には、違う商品を選んでください。"; return; }
+    var r = rule(D1, a, b), A = IT1[a], B = IT1[b];
+    $("c_s").textContent = "両方 " + r.nab + "枚 ÷ 全部 " + r.N + "枚"; $("v_s").textContent = pct(r.sup);
+    $("c_c").textContent = "両方 " + r.nab + "枚 ÷ " + A + " " + r.na + "枚"; $("v_c").textContent = pct(r.conf);
+    $("c_l").textContent = "信頼度 " + pct(r.conf) + " ÷ " + B + "全体 " + pct(r.nb / r.N); $("v_l").textContent = r.lift.toFixed(2);
+    $("e1").textContent = A + "を買ったレシートの " + pct(r.conf, 0) + " に" + B + "があります。全体では " + pct(r.nb / r.N, 0) + " なので、リフト値は " + r.lift.toFixed(2) + " です。" +
+      (r.lift > 1.05 ? A + "を買った人は、全体と比べて" + B + "を買いやすい、と読みます。" : r.lift < 0.95 ? A + "を買った人は、全体と比べて" + B + "を買いにくい、と読みます。" : "ほぼ1なので、関係はあまり見られません。") + "20枚だけなので、実際の分析ではこの枚数で結論は出しません。";
+  }
+  IT1.forEach(function (n, k) { ["sa", "sb"].forEach(function (id) { var o = document.createElement("option"); o.value = k; o.textContent = n; $(id).appendChild(o); }); });
+  $("sa").value = "3"; $("sb").value = "4";
+  ["sa", "sb"].forEach(function (id) { $(id).addEventListener("change", draw1); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ex]"), function (x) { x.addEventListener("click", function () { var v = x.getAttribute("data-ex").split(","); $("sa").value = v[0]; $("sb").value = v[1]; draw1(); }); });
+  draw1();
+
+  // ---- 図2：500枚のレシートと基準 ----
+  var IT2 = ["牛乳", "卵", "食パン", "バター", "パスタ", "ソース", "ビール", "枝豆", "カップ麺", "刺身", "わさび"];
+  var D2 = (function () {
+    var r = rng(2026), out = [];
+    while (out.length < 500) {
+      var h = function (p) { return r() < p; }, x = [h(0.6), h(0.35), h(0.35)];
+      x.push(h(x[2] ? 0.38 : 0.07)); x.push(h(0.16)); x.push(h(x[4] ? 0.6 : 0.05)); x.push(h(0.2)); x.push(h(x[6] ? 0.4 : 0.06)); x.push(h(0.15)); x.push(h(0.06)); x.push(h(x[9] ? 0.2 : 0.004));
+      if (x.some(Boolean)) out.push(x);                                // 何も買わないレシートは作らない
+    }
+    return out;
+  })();
+  var RULES = [];
+  IT2.forEach(function (_, a) { IT2.forEach(function (__, b) { if (a !== b) RULES.push(rule(D2, a, b)); }); });
+  var sortKey = "lift";
+  function name(r) { return IT2[r.a] + " → " + IT2[r.b]; }
+  function draw2() {
+    var ms = +$("ms").value / 100, mc = +$("mc").value / 100;
+    $("msv").textContent = pct(ms) + "（500枚のうち " + Math.ceil(ms * 500 - 1e-9) + "枚以上）"; $("mcv").textContent = pct(mc, 0);
+    var K = RULES.filter(function (r) { return r.nab > 0 && r.sup >= ms - 1e-12 && r.conf >= mc - 1e-12; });
+    K.sort(function (p, q) { return q[sortKey] - p[sortKey] || q.lift - p.lift || q.conf - p.conf; });
+    var svg = $("f2"); clear(svg);
+    var L = 44, R = 450, T = 10, B = 222, sx = function (v) { return L + v / 0.25 * (R - L); }, sy = function (v) { return B - v * (B - T); };
+    [0, 0.05, 0.1, 0.15, 0.2, 0.25].forEach(function (v) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: T, y2: B, stroke: "#eef1f4" }); el(svg, "text", { x: sx(v), y: B + 18, "text-anchor": v === 0.25 ? "end" : "middle", "font-size": 13, fill: "#57606a" }, pct(v, 0)); });
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) { el(svg, "line", { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }); el(svg, "text", { x: L - 4, y: sy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, pct(v, 0)); });
+    el(svg, "rect", { x: sx(ms), y: T, width: R - sx(ms), height: sy(mc) - T, fill: "#0072B2", "fill-opacity": 0.06 });
+    el(svg, "text", { x: (L + R) / 2, y: B + 38, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "支持度（横）　縦は信頼度");
+    RULES.forEach(function (r) {
+      if (!r.nab) return;
+      var on = K.indexOf(r) >= 0, x = sx(r.sup), y = sy(r.conf), c = r.lift >= 1.2 ? "#009E73" : r.lift < 0.8 ? "#D55E00" : "#8c959f", at = { fill: on ? c : "none", stroke: c, "stroke-opacity": on ? 1 : 0.35, "fill-opacity": 0.85 };
+      var e;
+      if (r.lift >= 1.2) { at.cx = x; at.cy = y; at.r = 5; e = el(svg, "circle", at); }
+      else if (r.lift < 0.8) { at.d = "M" + x + " " + (y - 5.5) + "l5 9.5h-10z"; e = el(svg, "path", at); }
+      else { at.x = x - 4; at.y = y - 4; at.width = 8; at.height = 8; e = el(svg, "rect", at); }
+      el(e, "title", {}, name(r) + "：支持度 " + pct(r.sup) + "、信頼度 " + pct(r.conf) + "、リフト値 " + r.lift.toFixed(2));
+    });
+    var t = $("t2"); clear(t);
+    K.slice(0, 8).forEach(function (r) { row(t, [name(r), r.nab + "枚" + (r.nab < 10 ? " ※" : ""), pct(r.sup), pct(r.conf), r.lift.toFixed(2)]); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-so]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-so") === sortKey)); });
+    if (!K.length) { $("e2").textContent = "基準を満たすルールがありません。基準を下げてください。"; return; }
+    var m = "110通りのうち " + K.length + "個のルールが残りました（図の塗りつぶした点）。", top = K[0];
+    m += { lift: "リフト値", conf: "信頼度", sup: "支持度" }[sortKey] + "が一番大きいのは「" + name(top) + "」で、両方買ったレシートは " + top.nab + "枚、リフト値は " + top.lift.toFixed(2) + " です。";
+    if (top.nab < 10) m += "枚数がとても少ないので（表の ※ は10枚未満）、この値は偶然に大きく左右されます。";
+    else if (top.lift < 1.2 && top.lift > 0.8) m += "リフト値は1に近いので、「" + IT2[top.b] + "」の入っている割合は、全体とあまり変わりません。";
+    $("e2").textContent = m;
+  }
+  ["ms", "mc"].forEach(function (id) { $(id).addEventListener("input", draw2); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-so]"), function (x) { x.addEventListener("click", function () { sortKey = x.getAttribute("data-so"); draw2(); }); });
+  draw2();
+  (function () { var r = rule(D2, 4, 5); $("okr").textContent = "「パスタ → パスタソース」は、支持度 " + pct(r.sup) + "（" + r.nab + "枚）、信頼度 " + pct(r.conf) + "、リフト値 " + r.lift.toFixed(2) + " で、"; })();
+  window.__b = { D1: D1, D2: D2, rule: rule, RULES: RULES, IT1: IT1, IT2: IT2 };
+})();
+</script>
+</body>
+</html>

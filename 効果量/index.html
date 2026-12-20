@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>効果量：検定ごとに「どれくらい大きいか」を表す数値</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、効果量（Cohen の d、Hedges の g、η²、ω²、Cramér の V、φ、オッズ比、順位双列相関、Kendall の W、相関係数 r、f² など）を、検定ごとに対応づけて説明する解説ページです。検定を選ぶと効果量の式、読み方、めやす、R と Python の書き方が出ます。d と分布の重なり、人数を変えると p値は動くが効果量は変わらないこと、クロス表の Cramér の V を、仮のデータの動く図で示します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .figtitle { font-weight: 600; margin-bottom: 8px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; margin: 6px 0; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+
+  /* 図1：検定を選ぶ */
+  .fam { margin: 8px 0 4px; }
+  .fam .fh { font-weight: 600; font-size: .92rem; color: var(--sub); margin-bottom: 4px; }
+  .fam .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fam button { font: inherit; font-size: .9rem; cursor: pointer; border-radius: 16px; padding: 3px 12px;
+    border: 1px solid var(--accent); background: #fff; color: var(--ink); line-height: 1.55;
+    max-width: 100%; white-space: normal; text-align: left; }
+  .fam button.on { background: var(--accent); color: #fff; }
+  #card { border: 2px solid var(--c3); border-radius: 8px; padding: 12px 16px; margin-top: 14px; background: #fbfefd; }
+  #card h3 { margin: 0 0 6px; }
+  #card .esname { font-size: 1.02rem; font-weight: 600; color: #006b4f; margin-bottom: 4px; }
+  #card dl { margin: 0; }
+  #card dt { font-weight: 600; margin-top: 8px; font-size: .92rem; }
+  #card dd { margin: 0; font-size: .95rem; }
+  .ctab { width: auto; min-width: 260px; font-variant-numeric: tabular-nums; }
+  .ctab td, .ctab th { text-align: right; padding: 4px 10px; }
+  .ctab td:first-child, .ctab th:first-child { text-align: left; }
+  .estable td:first-child { white-space: normal; }
+  @media (max-width: 600px) {
+    main { padding: 14px 12px 50px; }
+    .fam button { padding: 3px 9px; font-size: .86rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 推定・検定の基本</nav>
+<h1>効果量：検定ごとに「どれくらい大きいか」を表す数値</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>検定の p値が答えるのは「この差は偶然で説明できるか」です。<b>効果量</b>が答えるのは「差や関係は<b>どれくらい大きいか</b>」です。Cohen の d、η²、Cramér の V などがあり、検定の種類ごとによく使われる効果量があり、どれを報告するかは、何の差や関係を伝えたいかで選びます。</p>
+  <p>同じ大きさの差が出たとき、人数が多いほど p値は小さくなり、小さな差でも有意になりやすくなります。効果量は、人数の多さを差の大きさとして数えません（図3）。たとえるなら、p値は「体重計が変化を感じ取れたか」、効果量は「何キロ変わったか」です。感度のよい体重計なら 100グラムの変化も感じ取れますが、それが大きな変化かどうかは別の話です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る</h2>
+
+<h3>図1：検定を選んで、対になる効果量を見る</h3>
+<div class="fig">
+  <p class="note" style="margin-top:0">検定の並びは <a href="../検定の選び方/index.html">検定の選び方</a> の木の行き先と同じです。押すと、効果量の名前、式、読み方、めやす、R と Python の書き方が下に出ます。コードは、使う列に欠損値がなく、分母が 0 にならない場合を想定しています。対応のあるデータでは、同じ人の値をそろえてから計算します。</p>
+  <div id="fams"></div>
+  <div id="card" hidden></div>
+</div>
+
+<h3>図2：Cohen の d と、2つの分布の重なり</h3>
+<div class="fig">
+  <div class="figtitle">2つのグループの点の分布（どちらも正規分布で、ばらつきは同じとした図）</div>
+  <p class="note" style="margin-top:0">つまみで d（平均の差が標準偏差の何個分か）を変えます。右の数値はすべて、この d から計算しています。</p>
+  <div class="steps" id="dBtns">
+    <button type="button" data-d="0.2">d = 0.2（小）</button>
+    <button type="button" data-d="0.5">d = 0.5（中）</button>
+    <button type="button" data-d="0.8">d = 0.8（大）</button>
+    <button type="button" data-d="1.5">d = 1.5</button>
+  </div>
+  <svg id="dSvg" viewBox="0 0 360 200" role="img" aria-label="2つの正規分布の重なりの図"></svg>
+  <div class="legend"><span style="--c:#0072B2">グループA</span><span style="--c:#E69F00">グループB</span><span style="--c:#9aa4ae">灰色：2つが重なる部分</span></div>
+  <div class="slider"><label>Cohen の d：<b id="dLab"></b><br>
+    <input type="range" id="dRange" min="0" max="2" step="0.05" value="0.5"></label></div>
+  <div class="readout" id="dOut"></div>
+  <div class="explain" id="dMsg"></div>
+</div>
+
+<h3>図3：同じ平均の差でも、人数によって p値と信頼区間が変わる</h3>
+<div class="fig">
+  <div class="figtitle">仮の例：2つのクラスのテストの点。どちらも標準偏差15点で、平均の差だけを変える</div>
+  <p class="note" style="margin-top:0">作った仮の例です。人数（各クラスの人数）の違う6つの調査で、どれも平均の差がつまみの値ちょうどに出たとします。点が d、横棒が d の95%信頼区間（近似）、右の数字が Welch の t検定の p値です（2つのクラスの人数とばらつきが同じなので、ふつうの t検定と同じ値です）。信頼区間は近似で求めているので、人数が少ないと、0 を含むかどうかと p値が 0.05 未満かどうかが食い違うことがあります（例：平均の差14点・各10人）。</p>
+  <svg id="nSvg" viewBox="0 0 380 290" role="img" aria-label="人数ごとの効果量の信頼区間と p値の図"></svg>
+  <div class="legend"><span style="--c:#0072B2">p &lt; 0.05</span><span style="--c:#E69F00">p ≥ 0.05</span><span style="--c:#1f2328">点線：d = 0.2・0.5・0.8 のめやす</span></div>
+  <div class="slider"><label>平均の差：<b id="nLab"></b><br>
+    <input type="range" id="nRange" min="0" max="15" step="1" value="3"></label></div>
+  <div class="explain" id="nMsg"></div>
+</div>
+
+<h3>図4：クロス表の Cramér の V は、割合が同じなら人数を何倍にしても変わらない</h3>
+<div class="fig">
+  <div class="figtitle">仮のデータ：3つの学部（A・B・C）の学生に、ある制度に賛成か反対かを聞いた結果</div>
+  <p class="note" style="margin-top:0">作った仮の数値です。学部Bの賛成の割合は50%で固定し、学部Aはそれより低く、学部Cは高くします。つまみで学部による違いの大きさを、ボタンで各学部の人数を変えます。</p>
+  <div class="steps" id="vBtns">
+    <button type="button" data-n="20">各学部 20人</button>
+    <button type="button" data-n="40">各学部 40人</button>
+    <button type="button" data-n="100">各学部 100人</button>
+    <button type="button" data-n="400">各学部 400人</button>
+  </div>
+  <svg id="vSvg" viewBox="0 0 360 170" role="img" aria-label="3つの学部の賛成と反対の割合の帯グラフ"></svg>
+  <div class="legend"><span style="--c:#009E73">賛成</span><span style="--c:#CC79A7">反対</span></div>
+  <div class="tablewrap"><table class="ctab" id="vTab"></table></div>
+  <div class="slider"><label>学部による違い（学部Bとの賛成の割合の差）：<b id="vLab"></b><br>
+    <input type="range" id="vRange" min="0" max="30" step="5" value="10"></label></div>
+  <div class="readout" id="vOut"></div>
+  <div class="explain" id="vMsg"></div>
+</div>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+
+<h3>効果量の4つの種類</h3>
+<ol>
+  <li><b>元の単位のままの差。</b>平均の差（○点、○円）、割合の差（○ポイント）、回帰係数（1時間増えると○点）など。単位に意味があるとき、読み手にいちばん伝わりやすい効果量です。まずこれを書きます。</li>
+  <li><b>標準化した差。</b>差を標準偏差で割った Cohen の d、Hedges の g など。単位の違う研究どうし（テストの点と満足度の尺度など）を比べられます。「標準偏差の何個分か」と読みます。</li>
+  <li><b>関係の強さ・説明できる割合。</b>相関係数 r、η²（イータ二乗）、Cramér の V、Kendall の W など。0 は「その指標が測る種類の関係が見られない」ことを表し（r = 0 でも U字形の関係はありえます）、多くは最大が 1 です。</li>
+  <li><b>比。</b>オッズ比、リスク比（割合の比）。カテゴリの結果（はい・いいえ）でよく使います。1 が「差なし」です（<a href="../オッズ比/index.html">オッズ・オッズ比</a>）。</li>
+</ol>
+
+<h3>検定と効果量の対応表</h3>
+<p>図1の内容を1つの表にしたものです。めやすは Cohen (1988) が「ほかに手がかりがないときに」と断って示した値で、分野によって大きく違います（6節）。符号のある効果量（d、r など）は、符号が向き、絶対値が大きさを表します。r = −0.5 は r = 0.5 と同じ強さの負の相関です。</p>
+<div class="tablewrap"><table class="estable" id="esTable"></table></div>
+
+<h3>p値と効果量の関係</h3>
+<p>2つのグループの人数が同じ（各 <i>n</i> 人）なら、t検定の t値と Cohen の d には、<i>t</i> = <i>d</i> × √(<i>n</i>/2) の関係があります。d が同じなら、n が4倍になると t は2倍になり、p値は小さくなります（d が 0 のときを除く）。カイ二乗検定でも同じで、<i>χ</i>² = <i>N</i> × (min(<i>r</i>, <i>c</i>) − 1) × <i>V</i>² なので、V が同じなら（0 でなければ）、人数 N が増えると χ² が大きくなります（図4）。</p>
+<p>つまり、p値は「効果量の大きさ」と「人数」の両方で決まります。p値だけを見ても、効果が大きいのか、人数が多いだけなのかは分かりません。だから両方を書きます。</p>
+
+<details>
+  <summary>もう少し詳しく：d と r の換算</summary>
+  <p>2つのグループの人数が同じで、人数が十分多いとき、d と、グループ（0・1）と値の相関係数 r（点双列相関）は、<i>r</i> = <i>d</i> / √(<i>d</i>² + 4)、<i>d</i> = 2<i>r</i> / √(1 − <i>r</i>²) で近似的に換算できます。d = 0.2・0.5・0.8 は r = 0.10・0.24・0.37 に当たります（図2の右の数値）。人数が少ないときや、2つのグループの人数が違うときは式が変わります（人数の比で r が変わります）。</p>
+  <p>研究どうしの効果量をまとめるメタ分析では、この換算で d と r をそろえることがあります。卒論でこの換算を使うときは、使った式を書きます。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 読み違い</h2>
+<div class="ng">p &lt; 0.001 だったので、新しい勉強法の効果は非常に大きい。</div>
+<div class="ok">p値が小さいのは人数が多いためかもしれない。「平均の差は 2.1点（95%信頼区間 0.8〜3.4）、d = 0.14」のように、差の大きさとその幅を書いてから大きさを論じる（図3）。</div>
+<div class="ng">有意でなかったので、2つのグループに差はない（効果は0だった）。</div>
+<div class="ok">効果量の信頼区間が 0 から大きな値までまたがっているなら、「差があるともないとも言えない」。人数が少ない研究ではよくある（図3の上の段）。</div>
+<div class="ng">前後比較の d<sub>z</sub> = 0.9 を、別々のグループの研究の「d = 0.8 で大」のめやすに当てはめて「大きな効果」と書く。</div>
+<div class="ok">d<sub>z</sub> は前と後の正の相関が高いほど大きくなるので、別々のグループの d とは比べられない。どの d かを名前で書き、比べたいなら d<sub>av</sub> も示す。</div>
+<div class="ng">2つの要因の分散分析で、ソフトが出した偏 η² を「η²」と書き、全部足すと 1 を超える。</div>
+<div class="ok">偏 η² は要因ごとに分母が違うので、足しても意味がない。「偏 η²」と正しく名前を書く。ほかの研究と比べるなら一般化 η² を使う。</div>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <tr><th>用語</th><th>意味</th><th>効果量との関係</th></tr>
+  <tr><td>p値</td><td>差がないとしたら、今回以上の結果が偶然出る確率</td><td>効果量と人数の両方で決まる。大きさの指標ではない（<a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>）</td></tr>
+  <tr><td>信頼区間</td><td>推定値の不確かさの幅</td><td>効果量にも信頼区間をつける。幅が人数で狭くなる（<a href="../信頼区間/index.html">信頼区間</a>）</td></tr>
+  <tr><td>検出力</td><td>本当に効果があるときに、有意と判定できる確率</td><td>想定する効果量・人数・有意水準から計算する。研究の前に人数を決めるのに使う</td></tr>
+  <tr><td>標準化係数（β）</td><td>変数を標準化した回帰係数</td><td>回帰分析の標準化した効果量の1つ（<a href="../標準化係数/index.html">標準化係数</a>）</td></tr>
+  <tr><td>決定係数（R²）</td><td>結果のばらつきのうち、モデルで説明できる割合</td><td>回帰全体の効果量。f² = R²/(1 − R²) に直してめやすと比べる（<a href="../自由度調整済み決定係数/index.html">自由度調整済み決定係数</a>）</td></tr>
+</table>
+</div>
+</section>
+
+<section>
+<h2>6. 注意点（卒論でよく見る誤り）</h2>
+<ul>
+  <li><b>どの効果量かを名前で書く。</b>「効果量 d = 0.45」だけでは、d<sub>s</sub>（別々のグループ）、d<sub>z</sub>、d<sub>av</sub>、g のどれか分かりません。順位の検定の r も、r<sub>rb</sub> と Z/√N では値が違います。式か名前を書きます。</li>
+  <li><b>単位に意味があれば、まず元の単位の差を書く。</b>「平均で 4.2点高かった」は、「d = 0.31」より多くの読み手に伝わります。標準化した効果量は、そのあとに添えます。</li>
+  <li><b>効果量にも信頼区間をつける。</b>人数が少ないと、d = 0.6 でも信頼区間が 0 近くから 1 を超えるまで広がります（図3）。点だけを見て「中程度の効果」と言い切らないようにします。</li>
+  <li><b>めやすの「小・中・大」を機械的に当てはめない。</b>Cohen 自身が、分野の知識がないときの最後の手段としてめやすを示しました。大勢に安く届く教育の工夫なら d = 0.2 でも大きな意味があり、手間のかかる介入なら d = 0.5 でも割に合わないことがあります。先行研究の効果量や、費用と比べて論じます。</li>
+  <li><b>人数が少ないときは偏りの小さい効果量を使う。</b>d は人数が少ないとやや大きめに出るので Hedges の g を、η² は大きめに出るので ω² を使うと偏りが小さくなります。</li>
+  <li><b>3つ以上のグループの全体の効果量だけで終わらせない。</b>η² が分かっても、どのグループの間に差があるかは分かりません。知りたい2つのグループの平均の差と、その d も書きます。</li>
+  <li><b>研究の前に人数を決めるときの効果量は控えめに。</b>必要な人数は、想定する効果量から計算します（検出力分析）。公表された研究の効果量は、有意な結果ほど公表されやすいために大きめに偏りがちです。</li>
+</ul>
+<p class="note">参考：めやすの値は Cohen, J. (1988) <i>Statistical Power Analysis for the Behavioral Sciences</i> (2nd ed.) によります。d の種類（d<sub>s</sub>、d<sub>z</sub>、d<sub>av</sub>）と計算の仕方は Lakens (2013) Frontiers in Psychology 4:863（doi:10.3389/fpsyg.2013.00863）、一般化 η² は Olejnik &amp; Algina (2003) Psychological Methods 8(4), 434–447（doi:10.1037/1082-989X.8.4.434）、順位双列相関は Kerby (2014) Comprehensive Psychology 3, 11.IT.3.1（doi:10.2466/11.IT.3.1）、順位の検定の効果量は Tomczak &amp; Tomczak (2014) Trends in Sport Sciences 21(1), 19–25 が詳しく説明しています。</p>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p>図1で検定を選ぶと、カードに R と Python の書き方が出ます。R では <code>effectsize</code> パッケージに多くの効果量の関数がありますが、初期設定で補正などが入るものがあるので、カードでは式どおりに計算する書き方を中心にしています。ここでは、2つのグループの平均の差、d、g と、d の95%信頼区間（近似）をまとめて出す例を示します。</p>
+<pre><code># R：a と b は2つのグループの点のベクトル（d は b − a の向き）
+na &lt;- length(a); nb &lt;- length(b)
+sp &lt;- sqrt(((na - 1) * var(a) + (nb - 1) * var(b)) / (na + nb - 2))
+diff &lt;- mean(b) - mean(a)
+d  &lt;- diff / sp
+g  &lt;- d * (1 - 3 / (4 * (na + nb) - 9))
+se &lt;- sqrt((na + nb) / (na * nb) + d^2 / (2 * (na + nb)))
+c(diff = diff, d = d, g = g, lower = d - 1.96 * se, upper = d + 1.96 * se)
+t.test(b, a)$conf.int   # 平均の差（元の単位）の95%信頼区間（Welch）</code></pre>
+<pre><code># Python（numpy, scipy）
+import numpy as np
+from scipy import stats
+na, nb = len(a), len(b)
+sp = np.sqrt(((na - 1) * np.var(a, ddof=1) + (nb - 1) * np.var(b, ddof=1)) / (na + nb - 2))
+diff = np.mean(b) - np.mean(a)
+d = diff / sp
+g = d * (1 - 3 / (4 * (na + nb) - 9))
+se = np.sqrt((na + nb) / (na * nb) + d**2 / (2 * (na + nb)))
+print(diff, d, g, d - 1.96 * se, d + 1.96 * se)
+print(stats.ttest_ind(b, a, equal_var=False).confidence_interval())   # 平均の差の95%信頼区間（Welch）</code></pre>
+<p class="note">この d と信頼区間は、2つのグループのばらつき（母分散）が同じ場合を想定しています。ばらつきが大きく違うときは、まず平均の差と Welch の信頼区間を示します。d の信頼区間の式は近似です。人数が少ないときは、非心 t分布を使う方法（R の <code>effectsize::cohens_d</code> など）のほうが正確です。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+  <summary>効果量はいくつ報告すればよいですか？</summary>
+  <p>主な結果ごとに1つ以上です。目安として、(1) 元の単位の差とその信頼区間、(2) 図1のカードの標準化した効果量、の2つを書けば十分なことが多いです。たくさんの効果量を並べるより、どれを主に使うかを前もって決めておきます。</p>
+</details>
+<details>
+  <summary>効果量が「小」なら、研究の意味はないのですか？</summary>
+  <p>そうとは限りません。めやすの「小」は統計の言葉で、実際の重要さとは別です。たとえば、全国の学生に配れる無料の教材で d = 0.2 なら、合わせると大きな効果になります。効果の大きさを、費用、対象の人数、先行研究と比べて論じます。</p>
+</details>
+<details>
+  <summary>η² と偏 η² の違いは何ですか？</summary>
+  <p>η² は「全体のばらつき」に占める割合、偏 η² は「その要因と、その誤差のばらつきの合計」に占める割合です。対応のない一元配置分散分析では同じ値です。要因が2つ以上あるときや反復測定では、偏 η² は η² や一般化 η² より大きくなりやすいです。ソフトの出力がどちらかを確かめて、名前を正しく書きます。</p>
+</details>
+<details>
+  <summary>有意でなかったときも効果量を書きますか？</summary>
+  <p>書きます。有意でなくても、効果量とその信頼区間から「どれくらいの大きさまでなら否定できないか」が分かります。また、ほかの研究とまとめて読む（メタ分析）ときに必要になります。</p>
+</details>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../相関分析の基本と種類/index.html">相関分析の基本と種類</a>
+  <a href="../サンプル数の考え方/index.html">必要なサンプル数の考え方</a>
+  <a href="../検定の選び方/index.html">検定の選び方</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../分散分析/index.html">分散分析</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../オッズ比/index.html">オッズ・オッズ比</a>
+  <a href="../標準化/index.html">標準化</a>
+  <a href="../標準化係数/index.html">標準化係数</a>
+  <a href="../順位相関/index.html">順位相関</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-15：作成。検定と効果量の対応、d と分布の重なりの図、人数と p値・効果量の図、クロス表と Cramér の V の図を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                                                     // 正則化不完全ベータ関数
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return Math.min(1, ibeta(df / (df + t * t), df / 2, 0.5)); }   // t分布の両側 p値
+  function Phi(x) {                                                             // 標準正規分布の累積確率（誤差 1e-7 程度の近似）
+    var z = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * z);
+    var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+    return x >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y);
+  }
+  function fmtP(p) {
+    if (p < 0.001) return "0.001未満";
+    var s = p.toFixed(3);
+    if (s === "0.050") s = p.toFixed(4);
+    return s;
+  }
+  function f2(x) { return (Math.round(x * 100) / 100).toFixed(2); }
+  function pct(x) { return Math.round(x * 100) + "%"; }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  // ---- 図1：検定と効果量 ----
+  // f（式）と es（効果量の名前）は HTML（下付きなど）。ほかは文字のまま表示する。
+  var ES = {
+    welch: { test: "Welch の t検定（2つ・対応なし）", es: "Cohen の d（人数が少なければ Hedges の g）。単位に意味があれば平均の差そのもの",
+      short: "平均の差、Cohen の d・Hedges の g", bench: "d：0.2・0.5・0.8",
+      f: "d = (x̄<sub>B</sub> − x̄<sub>A</sub>) / s<sub>p</sub>、s<sub>p</sub> = √{[(n<sub>A</sub>−1)s<sub>A</sub>² + (n<sub>B</sub>−1)s<sub>B</sub>²] / (n<sub>A</sub>+n<sub>B</sub>−2)}<br>g ≈ d × [1 − 3 / (4(n<sub>A</sub>+n<sub>B</sub>) − 9)]（よく使われる近似式）",
+      read: "d = 0.5 は「平均の差が、標準偏差の半分」。0 なら差なし、符号は差の向きです。図2で分布の重なりを見られます。",
+      benchLong: "0.2 小、0.5 中、0.8 大（Cohen 1988）。",
+      note: "s_p は2つのグループの標準偏差をまとめたもの（プールした標準偏差）。2つのばらつきが大きく違うときは分母の選び方で値が変わるので、対照群の標準偏差を使う Glass の Δ などを使い、どれを使ったかを書きます。人数が少ない（目安として合計20人ほど以下）と d は大きめに出るので g を使います。",
+      r: "na <- length(a); nb <- length(b)\nsp <- sqrt(((na - 1) * var(a) + (nb - 1) * var(b)) / (na + nb - 2))\nd <- (mean(b) - mean(a)) / sp\ng <- d * (1 - 3 / (4 * (na + nb) - 9))",
+      py: "na, nb = len(a), len(b)\nsp = np.sqrt(((na - 1) * np.var(a, ddof=1) + (nb - 1) * np.var(b, ddof=1)) / (na + nb - 2))\nd = (np.mean(b) - np.mean(a)) / sp\ng = d * (1 - 3 / (4 * (na + nb) - 9))",
+      link: "../t検定/index.html" },
+    pairedt: { test: "対応のある t検定", es: "d<sub>z</sub>（差の平均 ÷ 差の標準偏差）。別々のグループの研究と比べるなら d<sub>av</sub>",
+      short: "差の平均、d<sub>z</sub>・d<sub>av</sub>", bench: "決まっためやすはない（d のめやすは別々のグループ用）",
+      f: "d<sub>z</sub> = (差の平均) / (差の標準偏差)<br>d<sub>av</sub> = (差の平均) / [(s<sub>前</sub> + s<sub>後</sub>) / 2]",
+      read: "d_z = 0.5 は「1人ごとの上がり幅の平均が、上がり幅のばらつきの半分」。",
+      benchLong: "Cohen のめやす（0.2・0.5・0.8）は別々のグループの d のためのものです。d_z にそのまま当てはめません。",
+      note: "平均の差と前後の標準偏差が同じでも、前と後の正の相関が高い（個人差が大きく、上がり幅がそろっている）ほど差のばらつきが小さくなり、d_z の絶対値は大きくなります。同じ上がり幅でも研究のやり方で値が変わるので、別々のグループの研究の d と比べたいときは d_av を使い、どちらを使ったかを書きます。差の平均そのもの（○点上がった）とその信頼区間も書きます。",
+      r: "dd <- d$after - d$before\ndz  <- mean(dd) / sd(dd)\ndav <- mean(dd) / ((sd(d$before) + sd(d$after)) / 2)",
+      py: "dd = after - before\ndz = np.mean(dd) / np.std(dd, ddof=1)\ndav = np.mean(dd) / ((np.std(before, ddof=1) + np.std(after, ddof=1)) / 2)",
+      link: "../t検定/index.html" },
+    anova: { test: "一元配置分散分析（3つ以上・対応なし）", es: "η²（イータ二乗）、ω²（オメガ二乗）、Cohen の f",
+      short: "η²・ω²、Cohen の f", bench: "η²：0.01・0.06・0.14<br>f：0.10・0.25・0.40",
+      f: "η² = 群間の平方和 / 全体の平方和<br>ω² = (群間の平方和 − (k−1) × 群内の平均平方) / (全体の平方和 + 群内の平均平方)<br>f = √[η² / (1 − η²)]　（k はグループの数）",
+      read: "η² = 0.10 は「点のばらつきの10%が、グループの違いで説明できる」。0〜1 の値です。",
+      benchLong: "η²：0.01 小、0.06 中、0.14 大。f：0.10 小、0.25 中、0.40 大（Cohen 1988）。",
+      note: "η² は手元のデータに合わせすぎて大きめに出ます。人数が少ないときは偏りの小さい ω² を使います（ω² は負になることがあり、そのときは 0 と読みます）。全体の効果量だけでは、どのグループの間に差があるかは分からないので、知りたい2つのグループの平均の差と d も書きます。",
+      r: "fit <- aov(score ~ factor(group), data = d)\nss <- summary(fit)[[1]][[\"Sum Sq\"]]      # 群間, 群内 の平方和\nms_w <- summary(fit)[[1]][[\"Mean Sq\"]][2]\nk <- length(unique(d$group))\neta2   <- ss[1] / sum(ss)\nomega2 <- (ss[1] - (k - 1) * ms_w) / (sum(ss) + ms_w)",
+      py: "y = d[\"score\"]; k = d[\"group\"].nunique(); n = len(y)\nss_t = ((y - y.mean())**2).sum()\nss_b = d.groupby(\"group\")[\"score\"].apply(lambda x: len(x) * (x.mean() - y.mean())**2).sum()\nms_w = (ss_t - ss_b) / (n - k)\neta2 = ss_b / ss_t\nomega2 = (ss_b - (k - 1) * ms_w) / (ss_t + ms_w)",
+      link: "../分散分析/index.html" },
+    rmanova: { test: "反復測定の分散分析（3つ以上・対応あり）", es: "一般化 η²（η²<sub>G</sub>）。ソフトによっては偏 η² が出る",
+      short: "一般化 η²（偏 η² と区別）", bench: "一般化 η² なら η² のめやすを参考にできる",
+      f: "偏 η² = 要因の平方和 / (要因の平方和 + その誤差の平方和)<br>一般化 η² は、個人差のばらつきも分母に入れた割合（Olejnik &amp; Algina 2003; Bakeman 2005）",
+      read: "偏 η² は個人差のばらつきを分母から除くので、一般化 η² より大きくなりやすく、別々のグループの研究の η² とは比べにくい値です。一般化 η² は、別々のグループの研究の η² と比べやすくした値です。",
+      benchLong: "一般化 η² なら、η² のめやす（0.01・0.06・0.14）を参考にできます。偏 η² には当てはめません。",
+      note: "出力の「偏 η²」を「η²」と書かないでください。時点どうしの平均の差とその信頼区間もあわせて書きます。",
+      r: "library(afex)   # d は1行が「1人の1時点」の縦長の表\naov_ez(id = \"id\", dv = \"score\", within = \"time\", data = d)   # 表の ges が一般化 η²",
+      py: "import pingouin as pg   # 別に入れるパッケージ\npg.rm_anova(data=d, dv=\"score\", within=\"time\", subject=\"id\", effsize=\"ng2\")   # ng2 が一般化 η²",
+      link: "../分散分析/index.html" },
+    mw: { test: "Mann–Whitney の U 検定", es: "優越率（確率的優越）と、順位双列相関 r<sub>rb</sub>",
+      short: "優越率 A、順位双列相関 r<sub>rb</sub>", bench: "決まっためやすはない（A：0.56・0.64・0.71 が d の小・中・大に当たる）",
+      f: "A = U<sub>B</sub> / (n<sub>A</sub> n<sub>B</sub>)（U<sub>B</sub> は、B の値が A の値より大きい組の数。同じ値の組は 0.5 と数える）<br>r<sub>rb</sub> = 2A − 1",
+      read: "A = 0.7 は「A と B から1人ずつでたらめに選ぶと、70% の確率で B のほうが大きい（同じ値は半分と数える）」。r_rb は −1〜1 で、0 なら B が大きい組と A が大きい組が同じ割合です（分布の形まで同じとは限りません）。",
+      benchLong: "決まっためやすはありません。参考までに、正規分布でばらつきが同じなら、d = 0.2・0.5・0.8 は A = 0.56・0.64・0.71（r_rb = 0.11・0.28・0.43）に当たります。",
+      note: "優越率は中央値の差そのものではありません。検定統計量の Z を全体の人数の平方根で割った r = Z/√N もよく使われますが、r_rb とは値が違います。どちらを使ったかを書きます。",
+      r: "U <- wilcox.test(b, a)$statistic   # 1つ目（b）の U\nA <- U / (length(a) * length(b))\nrrb <- 2 * A - 1",
+      py: "U = stats.mannwhitneyu(b, a).statistic   # 1つ目（b）の U\nA = U / (len(a) * len(b))\nrrb = 2 * A - 1",
+      link: "../Mann-Whitney検定/index.html" },
+    wilcoxon: { test: "Wilcoxon の符号順位検定", es: "対応のある順位双列相関 r<sub>rb</sub>（Kerby 2014）",
+      short: "順位双列相関 r<sub>rb</sub>", bench: "決まっためやすはない",
+      f: "差が0の人を除き、差の絶対値に小さい順に順位をつける。T<sub>+</sub>：上がった人の順位の合計、T<sub>−</sub>：下がった人の順位の合計<br>r<sub>rb</sub> = (T<sub>+</sub> − T<sub>−</sub>) / (T<sub>+</sub> + T<sub>−</sub>)",
+      read: "1 なら変化した人が全員上がった、−1 なら変化した人が全員下がった、0 なら上がりと下がりの順位の合計がつりあっている。",
+      benchLong: "決まっためやすはありません。",
+      note: "これも r = Z/√N がよく使われますが、N を人数とするか観測の数（人数×2）とするかで値が変わります。式か名前を書きます。差の中央値も添えますが、差の分布が左右対称でないときは、結果を差の中央値だけで説明しないようにします。変化した人がいないと計算できません。",
+      r: "dd <- d$after - d$before; dd <- dd[dd != 0]\nrk <- rank(abs(dd))\nrrb <- (sum(rk[dd > 0]) - sum(rk[dd < 0])) / sum(rk)",
+      py: "dd = after - before; dd = dd[dd != 0]\nrk = stats.rankdata(np.abs(dd))\nrrb = (rk[dd > 0].sum() - rk[dd < 0].sum()) / rk.sum()",
+      link: "../Wilcoxon符号順位検定/index.html" },
+    sign: { test: "符号検定", es: "変化した人のうち上がった人の割合",
+      short: "上がった人の割合", bench: "めやすはない。割合と信頼区間を書く",
+      f: "上がった人の割合 = 上がった人数 / (上がった人数 + 下がった人数)（変わらなかった人を除く）",
+      read: "0.75 なら「変化した人の4人に3人が上がった」。0.5 が差なしです。",
+      benchLong: "めやすはありません。割合とその信頼区間を書きます。",
+      note: "変わらなかった人の数も別に書きます。",
+      r: "dd <- d$after - d$before\nup <- sum(dd > 0); down <- sum(dd < 0)\nbinom.test(up, up + down)   # 割合と95%信頼区間も出る",
+      py: "dd = after - before\nup, down = int((dd > 0).sum()), int((dd < 0).sum())\nres = stats.binomtest(up, up + down)\nprint(up / (up + down), res.proportion_ci())",
+      link: null },
+    kw: { test: "Kruskal–Wallis 検定", es: "順位のイプシロン二乗 ε²<sub>R</sub>",
+      short: "ε²<sub>R</sub>", bench: "決まっためやすはない",
+      f: "ε²<sub>R</sub> = H / (n − 1)（H は Kruskal–Wallis の検定統計量、n は全体の人数）",
+      read: "0〜1。順位のばらつきのうち、グループの違いで説明できる割合のめやすです。",
+      benchLong: "決まっためやすはありません。",
+      note: "全体の値だけでは、どのグループの間に差があるかは分からないので、2つずつの比較（Dunn 検定など）と、その組の優越率や r_rb も書きます。",
+      r: "H <- kruskal.test(score ~ group, data = d)$statistic\neps2 <- H / (nrow(d) - 1)",
+      py: "groups = [x for _, x in d.groupby(\"group\")[\"score\"]]\nH = stats.kruskal(*groups).statistic\neps2 = H / (len(d) - 1)",
+      link: null },
+    friedman: { test: "Friedman 検定", es: "Kendall の一致係数 W",
+      short: "Kendall の W", bench: "決まっためやすはない",
+      f: "W = χ²<sub>F</sub> / [n(k − 1)]（χ²<sub>F</sub> は Friedman の検定統計量、n は人数、k は時点や条件の数）",
+      read: "0〜1。1 なら全員が条件を同じ順に並べた（どの人でも条件の順位が同じ）、0 なら順位に共通の傾向がない。",
+      benchLong: "決まっためやすはありません。",
+      note: "時点どうしの比較は、Wilcoxon の符号順位検定を補正つきで行い、その r_rb も書きます。",
+      r: "# wide：1行1人、1列1条件\nres <- friedman.test(as.matrix(wide))\nW <- res$statistic / (nrow(wide) * (ncol(wide) - 1))",
+      py: "chi = stats.friedmanchisquare(*[wide[c] for c in wide.columns]).statistic\nW = chi / (len(wide) * (wide.shape[1] - 1))",
+      link: null },
+    chi: { test: "カイ二乗検定（独立性）", es: "Cramér の V（2×2 の表なら φ の大きさと同じ）。2×2 なら割合の差やオッズ比も",
+      short: "Cramér の V（φ）、2×2 なら割合の差・オッズ比", bench: "V：表の大きさで変わる（下の欄）",
+      f: "V = √{χ² / [N × (min(r, c) − 1)]}（χ² は連続修正なし、N は全体の人数、r と c は表の行と列の数）",
+      read: "0〜1。0 は関連なし。人数を何倍にしても同じ割合なら変わりません（図4）。",
+      benchLong: "表の大きさで変わります。min(r, c) − 1 = 1（2×2、3×2 など）なら 0.1 小・0.3 中・0.5 大、2 なら 0.07・0.21・0.35、3 なら 0.06・0.17・0.29（Cohen の w のめやすを √(min(r, c) − 1) で割った値）。",
+      note: "大きさの違う表どうしで V を比べないでください。どのマスが関連を作っているかは、行ごとの割合や調整済み残差で見ます。2×2 の表では、割合の差やオッズ比のほうが意味を伝えやすいことが多いです。",
+      r: "tab <- table(d$faculty, d$answer)\nx2 <- chisq.test(tab, correct = FALSE)$statistic\nV <- sqrt(x2 / (sum(tab) * (min(dim(tab)) - 1)))",
+      py: "from scipy.stats.contingency import association\nV = association(tab, method=\"cramer\")   # tab は人数の表（2次元の配列）",
+      link: "../カイ二乗検定/index.html" },
+    fisher: { test: "Fisher の正確確率検定", es: "オッズ比（とその信頼区間）、割合の差",
+      short: "オッズ比、割合の差", bench: "決まっためやすはない",
+      f: "2×2 の表のマスを上の行から a, b / c, d とすると、オッズ比 = (a × d) / (b × c)、割合の差 = a/(a+b) − c/(c+d)",
+      read: "オッズ比 1 は関連なし。2 なら、1行目のグループのオッズ（はいの人数 ÷ いいえの人数）が2倍。",
+      benchLong: "決まっためやすはありません。同じオッズ比でも、もとの割合が小さいか中くらいかで意味が変わるので、割合の差も書きます。",
+      note: "R の fisher.test が出すオッズ比は「条件付き最尤推定値」で、(a × d)/(b × c) とは一致しないことがあり、人数が少ないと差が大きくなることもあります。どちらを書いたかを示します。0 のマスがあると、(a × d)/(b × c) は 0 や無限大になったり、定義できなかったりします。",
+      r: "fisher.test(tab)   # odds ratio（条件付き）と95%信頼区間が出る",
+      py: "from scipy.stats.contingency import odds_ratio\nres = odds_ratio(tab)   # 初期設定は R と同じ条件付きの推定\nprint(res.statistic, res.confidence_interval())",
+      link: "../オッズ比/index.html" },
+    mcnemar: { test: "McNemar 検定", es: "「はい」の割合の差と、変わった人どうしの比",
+      short: "割合の差、変わった人どうしの比", bench: "決まっためやすはない",
+      f: "前はい→後いいえ の人数を n<sub>yn</sub>、前いいえ→後はい の人数を n<sub>ny</sub>、全体を n とする<br>割合の差（後 − 前）= (n<sub>ny</sub> − n<sub>yn</sub>) / n、対応のあるオッズ比 = n<sub>ny</sub> / n<sub>yn</sub>",
+      read: "割合の差 0.15 は「はいと答えた人の割合が、前より後で15ポイント多い」。対応のあるオッズ比 2 は「いいえ→はい に変わった人が、はい→いいえ に変わった人の2倍いた」。",
+      benchLong: "決まっためやすはありません。",
+      note: "変わらなかった人（はい→はい、いいえ→いいえ）は検定と比には入りませんが、割合の差の分母 n には入ります。",
+      r: "tab <- table(d$before, d$after)   # 行が前、列が後\nn_yn <- tab[\"はい\", \"いいえ\"]; n_ny <- tab[\"いいえ\", \"はい\"]\n(n_ny - n_yn) / sum(tab)   # 割合の差\nn_ny / n_yn                 # 対応のあるオッズ比",
+      py: "n_yn = ((d[\"before\"] == \"はい\") & (d[\"after\"] == \"いいえ\")).sum()\nn_ny = ((d[\"before\"] == \"いいえ\") & (d[\"after\"] == \"はい\")).sum()\nprint((n_ny - n_yn) / len(d), n_ny / n_yn)",
+      link: null },
+    cochran: { test: "Cochran の Q 検定", es: "時点ごとの「はい」の割合と、その差",
+      short: "時点ごとの割合とその差", bench: "決まっためやすはない",
+      f: "各時点の「はい」の割合を並べ、知りたい2時点の割合の差を McNemar 検定の欄の式で出す",
+      read: "「1回目 40%、2回目 55%、3回目 60%」のように示すと、変化の大きさが伝わります。",
+      benchLong: "決まっためやすはありません。",
+      note: "全体を1つの数にまとめるより、時点ごとの割合を図や表で示すほうが伝わります。",
+      r: "colMeans(wide == \"はい\")   # wide：1行1人、1列1時点",
+      py: "(wide == \"はい\").mean()",
+      link: null },
+    pearson: { test: "ピアソンの相関係数の検定", es: "相関係数 r そのもの（r² は説明できるばらつきの割合）",
+      short: "相関係数 r", bench: "r：0.1・0.3・0.5",
+      f: "r = (x と y の共分散) / (x の標準偏差 × y の標準偏差)",
+      read: "−1〜1。r = 0.3 なら r² = 0.09 で、一方のばらつきの 9% が、もう一方と直線的に対応している。",
+      benchLong: "0.1 小、0.3 中、0.5 大（Cohen 1988）。",
+      note: "信頼区間も書きます（Fisher の z 変換で計算します）。外れ値1つで r は大きく変わるので、散布図も示します。",
+      r: "cor.test(d$x, d$y)   # 推定値と95%信頼区間",
+      py: "res = stats.pearsonr(x, y)\nprint(res.statistic, res.confidence_interval())",
+      link: "../相関行列/index.html" },
+    spearman: { test: "スピアマンの順位相関", es: "スピアマンの順位相関係数 ρ（ロー）そのもの",
+      short: "順位相関係数 ρ", bench: "決まっためやすはない（r のめやすを参考にすることが多い）",
+      f: "ρ = 順位どうしのピアソンの相関係数",
+      read: "−1〜1。一方の順位が高い人ほど、もう一方の順位も高い傾向の強さです。",
+      benchLong: "決まっためやすはありません。r のめやす（0.1・0.3・0.5）を参考にすることが多いです。",
+      note: "信頼区間はブートストラップなどで求めます。",
+      r: "cor.test(d$x, d$y, method = \"spearman\")",
+      py: "stats.spearmanr(x, y).statistic",
+      link: "../順位相関/index.html" },
+    regression: { test: "回帰分析（係数の検定）", es: "係数そのものとその信頼区間。比べたいときは標準化係数、全体は R² と f²。ロジスティック回帰はオッズ比",
+      short: "係数と信頼区間、標準化係数、f²、オッズ比", bench: "f²：0.02・0.15・0.35",
+      f: "f² = R² / (1 − R²)<br>1つの変数の分の f² = (R²<sub>全部</sub> − R²<sub>その変数なし</sub>) / (1 − R²<sub>全部</sub>)",
+      read: "係数 2.3 は「勉強時間が1時間増えると、ほかの変数が同じなら点が 2.3点高い」。f² は R² を効果量のめやすと比べやすく直した値です。",
+      benchLong: "f²：0.02 小、0.15 中、0.35 大（Cohen 1988）。",
+      note: "R² と f² の式は、ふつうの線形回帰（最小二乗法）のものです。ロジスティック回帰の擬似決定係数をそのまま入れないでください。単位に意味がある変数なら、まず係数そのものと信頼区間を書きます。標準化係数はデータのばらつきの大きさに左右されるので、別のデータとの比較には注意します（標準化係数のページ）。",
+      r: "fit <- lm(score ~ hours + age, data = d)\nconfint(fit)                            # 係数の95%信頼区間\nr2 <- summary(fit)$r.squared; r2 / (1 - r2)   # f²\n# ロジスティック回帰 glmfit のオッズ比と95%信頼区間\nexp(cbind(coef(glmfit), confint.default(glmfit)))",
+      py: "fit = smf.ols(\"score ~ hours + age\", data=d).fit()\nprint(fit.conf_int())                   # 係数の95%信頼区間\nr2 = fit.rsquared; print(r2 / (1 - r2))  # f²\n# ロジスティック回帰 logit のオッズ比\nprint(np.exp(logit.params), np.exp(logit.conf_int()))",
+      link: "../標準化係数/index.html" },
+    onet: { test: "1標本の t検定", es: "平均と基準値の差、d = (平均 − 基準値) / 標準偏差",
+      short: "基準値との差、d", bench: "d のめやすを参考にすることが多い",
+      f: "d = (x̄ − μ<sub>0</sub>) / s（μ<sub>0</sub> は基準値、s は標準偏差）",
+      read: "d = 0.5 は「平均が基準値より、標準偏差の半分だけ高い」。",
+      benchLong: "d のめやす（0.2・0.5・0.8）を参考にすることが多いです。",
+      note: "差そのもの（平均 − 基準値）と、その信頼区間（t.test の出力）をまず書きます。",
+      r: "t.test(x, mu = 60)$conf.int   # 基準値 60 の例。平均の95%信頼区間（差の区間は 60 を引く）\n(mean(x) - 60) / sd(x)",
+      py: "res = stats.ttest_1samp(x, 60)\nprint(res.confidence_interval())   # 平均の95%信頼区間\n(np.mean(x) - 60) / np.std(x, ddof=1)",
+      link: "../t検定/index.html" },
+    binom: { test: "二項検定", es: "割合と基準の差（ポイント）、Cohen の h",
+      short: "割合の差、Cohen の h", bench: "h：0.2・0.5・0.8",
+      f: "h = 2 arcsin√p − 2 arcsin√p<sub>0</sub>（p は手元の割合、p<sub>0</sub> は基準の割合）",
+      read: "割合の差 0.12 は「はいの割合が、基準より12ポイント高い」。h は割合を変換してから差をとった値です。",
+      benchLong: "h：0.2 小、0.5 中、0.8 大（Cohen 1988）。",
+      note: "割合の差のほうが直感的に分かるので、まずそちらを書きます。h は、割合が 0 や 1 に近いところでの差を大きめに数えます。",
+      r: "p <- k / n          # k：はいの人数、n：全体の人数\np - 0.5             # 基準 0.5 との差\n2 * asin(sqrt(p)) - 2 * asin(sqrt(0.5))   # h",
+      py: "p = k / n\nprint(p - 0.5)\nh = 2 * np.arcsin(np.sqrt(p)) - 2 * np.arcsin(np.sqrt(0.5))",
+      link: null },
+    gof: { test: "カイ二乗検定（適合度）", es: "Cohen の w",
+      short: "Cohen の w", bench: "w：0.1・0.3・0.5",
+      f: "w = √(χ² / N)（N は全体の人数）",
+      read: "0 なら想定した割合どおり。大きいほど想定からずれています。",
+      benchLong: "0.1 小、0.3 中、0.5 大（Cohen 1988）。",
+      note: "どの区分がずれているかは、区分ごとの実際の割合と想定の割合を並べて示します。",
+      r: "x2 <- chisq.test(counts, p = c(0.5, 0.3, 0.2))$statistic\nsqrt(x2 / sum(counts))",
+      py: "counts = np.array(counts)\nx2 = stats.chisquare(counts, f_exp=np.array([0.5, 0.3, 0.2]) * counts.sum()).statistic\nnp.sqrt(x2 / counts.sum())",
+      link: "../カイ二乗検定/index.html" }
+  };
+  var FAMS = [
+    { h: "量の差", keys: ["welch", "pairedt", "anova", "rmanova"] },
+    { h: "順序の差（順位で比べる）", keys: ["mw", "wilcoxon", "sign", "kw", "friedman"] },
+    { h: "カテゴリの差・関連", keys: ["chi", "fisher", "mcnemar", "cochran"] },
+    { h: "2つの変数の関係", keys: ["pearson", "spearman", "regression"] },
+    { h: "1つの変数と基準", keys: ["onet", "binom", "gof"] }
+  ];
+  var famBox = document.getElementById("fams"), card = document.getElementById("card"), btns = {};
+  FAMS.forEach(function (F) {
+    var div = document.createElement("div"); div.className = "fam";
+    var h = document.createElement("div"); h.className = "fh"; h.textContent = F.h; div.appendChild(h);
+    var chips = document.createElement("div"); chips.className = "chips"; div.appendChild(chips);
+    F.keys.forEach(function (k) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = ES[k].test;
+      b.addEventListener("click", function () { show(k, true); });
+      chips.appendChild(b); btns[k] = b;
+    });
+    famBox.appendChild(div);
+  });
+  function show(k, scroll) {
+    var E = ES[k];
+    for (var j in btns) btns[j].classList.toggle("on", j === k);
+    card.hidden = false;
+    card.innerHTML = "<h3>" + esc(E.test) + "</h3>" +
+      "<div class=\"esname\">効果量：" + E.es + "</div><dl>" +
+      "<dt>式</dt><dd>" + E.f + "</dd>" +
+      "<dt>読み方</dt><dd>" + esc(E.read) + "</dd>" +
+      "<dt>めやす</dt><dd>" + esc(E.benchLong) + "</dd>" +
+      "<dt>注意</dt><dd>" + esc(E.note) + "</dd>" +
+      "<dt>R</dt><dd><pre><code>" + esc(E.r) + "</code></pre></dd>" +
+      "<dt>Python（import numpy as np、from scipy import stats、import statsmodels.formula.api as smf を読み込んだうえで）</dt><dd><pre><code>" + esc(E.py) + "</code></pre></dd>" +
+      (E.link ? "<dt>詳しい解説</dt><dd><a href=\"" + E.link + "\">用語集のページを開く</a></dd>" : "") +
+      "</dl>";
+    try { if (history.replaceState) history.replaceState(null, "", "#" + k); } catch (e) { /* 埋め込み表示などで使えないときは何もしない */ }
+    if (scroll && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  // 対応表（3節）も同じデータから作る
+  (function () {
+    var t = document.getElementById("esTable");
+    var html = "<tr><th>検定</th><th>対になる効果量</th><th>めやす（小・中・大）</th></tr>";
+    FAMS.forEach(function (F) {
+      html += "<tr><th colspan=\"3\">" + esc(F.h) + "</th></tr>";
+      F.keys.forEach(function (k) {
+        var E = ES[k];
+        html += "<tr><td><a href=\"#" + k + "\" data-k=\"" + k + "\">" + esc(E.test) + "</a></td><td>" + E.short + "</td><td>" + E.bench + "</td></tr>";
+      });
+    });
+    t.innerHTML = html;
+    t.addEventListener("click", function (ev) {
+      var a = ev.target.closest ? ev.target.closest("a[data-k]") : null;
+      if (!a) return;
+      ev.preventDefault(); show(a.getAttribute("data-k"), false);
+      document.getElementById("fams").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  })();
+  var h0 = (location.hash || "").replace("#", "");
+  if (ES[h0]) show(h0, false);
+
+  // ---- 図2：d と分布の重なり ----
+  var dSvg = document.getElementById("dSvg"), dRange = document.getElementById("dRange");
+  function dens(x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
+  function drawD() {
+    var d = parseFloat(dRange.value);
+    document.getElementById("dLab").textContent = d.toFixed(2);
+    clear(dSvg);
+    var L = 14, R = 346, T = 16, B = 160, xmin = -3.2, xmax = 5.2;
+    function X(x) { return L + (x - xmin) / (xmax - xmin) * (R - L); }
+    function Y(y) { return B - y / 0.42 * (B - T); }
+    el("line", { x1: L, y1: B, x2: R, y2: B, stroke: "#8c959f" }, dSvg);
+    var pa = "", pb = "", po = "", N = 160, i, x;
+    for (i = 0; i <= N; i++) {
+      x = xmin + (xmax - xmin) * i / N;
+      pa += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(dens(x)).toFixed(1);
+      pb += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(dens(x - d)).toFixed(1);
+      po += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(Math.min(dens(x), dens(x - d))).toFixed(1);
+    }
+    po += "L" + X(xmax).toFixed(1) + " " + B + "L" + X(xmin).toFixed(1) + " " + B + "Z";
+    el("path", { d: po, fill: "#9aa4ae", "fill-opacity": 0.45 }, dSvg);
+    el("path", { d: pa, fill: "none", stroke: "#0072B2", "stroke-width": 2.5 }, dSvg);
+    el("path", { d: pb, fill: "none", stroke: "#E69F00", "stroke-width": 2.5, "stroke-dasharray": "6 3" }, dSvg);
+    el("line", { x1: X(0), y1: Y(0.399), x2: X(0), y2: B, stroke: "#0072B2", "stroke-width": 1.5 }, dSvg);
+    el("line", { x1: X(d), y1: Y(0.399), x2: X(d), y2: B, stroke: "#E69F00", "stroke-width": 1.5 }, dSvg);
+    el("text", { x: X(0) - 4, y: Y(0.399) - 3, "text-anchor": "end", "font-size": 14, fill: "#0072B2" }, dSvg, "A");
+    el("text", { x: X(d) + 4, y: Y(0.399) - 3, "font-size": 14, fill: "#b07800" }, dSvg, "B");
+    // 差の矢印（標準偏差1つ分の目盛りも）
+    if (d > 0.04) {
+      el("line", { x1: X(0), y1: B + 14, x2: X(d), y2: B + 14, stroke: "#1f2328", "stroke-width": 1.5 }, dSvg);
+      el("line", { x1: X(0), y1: B + 10, x2: X(0), y2: B + 18, stroke: "#1f2328" }, dSvg);
+      el("line", { x1: X(d), y1: B + 10, x2: X(d), y2: B + 18, stroke: "#1f2328" }, dSvg);
+    }
+    el("text", { x: X(d) + 6, y: B + 19, "font-size": 14, fill: "#1f2328" }, dSvg, "平均の差 = 標準偏差 × " + d.toFixed(2));
+    var u3 = Phi(d), ps = Phi(d / Math.SQRT2), ovl = 2 * Phi(-d / 2), r = d / Math.sqrt(d * d + 4);
+    document.getElementById("dOut").innerHTML =
+      "<span>B の平均より下にいる A の人：<b>" + (u3 * 100).toFixed(1) + "%</b></span>" +
+      "<span>優越率（B が A より大きい確率）：<b>" + ps.toFixed(3) + "</b></span>" +
+      "<span>重なり：<b>" + (ovl * 100).toFixed(1) + "%</b></span>" +
+      "<span>2つのグループが同じ割合のときの r：<b>" + r.toFixed(3) + "</b></span>";
+    document.getElementById("dMsg").textContent = d === 0
+      ? "d = 0 では2つの分布はぴったり重なり、どちらから選んでも大きいほうになる確率は半々です。"
+      : "d = " + d.toFixed(2) + " のとき、B の平均の人は A の人の " + (u3 * 100).toFixed(0) + "% より上にいます。A と B から1人ずつ選ぶと、B のほうが大きい確率は " + (ps * 100).toFixed(0) + "% です。それでも2つの分布は " + (ovl * 100).toFixed(0) + "% 重なっていて、A の中にも B の平均より上の人がいます。" +
+        (d >= 0.15 && d <= 0.25 ? "d = 0.2（小）は、図で見るとほとんど重なっています。" : "");
+    var bs = document.querySelectorAll("#dBtns button");
+    for (i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", Math.abs(parseFloat(bs[i].getAttribute("data-d")) - d) < 1e-9 ? "true" : "false");
+  }
+  dRange.addEventListener("input", drawD);
+  Array.prototype.forEach.call(document.querySelectorAll("#dBtns button"), function (b) {
+    b.addEventListener("click", function () { dRange.value = b.getAttribute("data-d"); drawD(); });
+  });
+  drawD();
+
+  // ---- 図3：人数と p値・効果量 ----
+  var nSvg = document.getElementById("nSvg"), nRange = document.getElementById("nRange");
+  var SD = 15, NS_ = [10, 20, 50, 100, 300, 1000];
+  function drawN() {
+    var diff = parseInt(nRange.value, 10), d = diff / SD;
+    document.getElementById("nLab").textContent = diff + " 点（d = " + f2(d) + "）";
+    clear(nSvg);
+    var L = 92, R = 300, T = 30, rowH = 38, xmin = -1.0, xmax = 2.0;
+    function X(x) { return L + (Math.max(xmin, Math.min(xmax, x)) - xmin) / (xmax - xmin) * (R - L); }
+    var B = T + rowH * NS_.length;
+    el("text", { x: 4, y: 18, "font-size": 14, fill: "#57606a" }, nSvg, "各クラスの人数");
+    el("text", { x: (L + R) / 2, y: 18, "font-size": 14, fill: "#57606a", "text-anchor": "middle" }, nSvg, "d と95%信頼区間");
+    el("text", { x: 376, y: 18, "font-size": 14, fill: "#57606a", "text-anchor": "end" }, nSvg, "p値");
+    [0.2, 0.5, 0.8].forEach(function (v) {
+      el("line", { x1: X(v), y1: T - 4, x2: X(v), y2: B, stroke: "#57606a", "stroke-dasharray": "2 3" }, nSvg);
+    });
+    el("line", { x1: X(0), y1: T - 4, x2: X(0), y2: B, stroke: "#1f2328", "stroke-width": 1.5 }, nSvg);
+    for (var v = -1; v <= 2; v += 0.5) {
+      el("line", { x1: X(v), y1: B, x2: X(v), y2: B + 4, stroke: "#57606a" }, nSvg);
+      el("text", { x: X(v), y: B + 16, "font-size": 12, fill: "#57606a", "text-anchor": "middle" }, nSvg, String(v));
+    }
+    el("text", { x: (L + R) / 2, y: B + 32, "font-size": 12, fill: "#57606a", "text-anchor": "middle" }, nSvg, "Cohen の d");
+    var rows = [];
+    NS_.forEach(function (n, i) {
+      var y = T + rowH * i + rowH / 2;
+      var t = d * Math.sqrt(n / 2), df = 2 * n - 2, p = pT2(t, df);
+      var se = Math.sqrt(2 / n + d * d / (4 * n)), lo = d - 1.96 * se, hi = d + 1.96 * se;
+      var col = p < 0.05 ? "#0072B2" : "#E69F00";
+      el("text", { x: 4, y: y + 4, "font-size": 14, fill: "#1f2328" }, nSvg, n + " 人");
+      el("line", { x1: X(lo), y1: y, x2: X(hi), y2: y, stroke: col, "stroke-width": 3 }, nSvg);
+      if (lo < xmin) el("text", { x: L - 2, y: y + 4, "font-size": 12, fill: col, "text-anchor": "end" }, nSvg, "◀");
+      if (hi > xmax) el("text", { x: R + 2, y: y + 4, "font-size": 12, fill: col }, nSvg, "▶");
+      el("circle", { cx: X(d), cy: y, r: 5, fill: col, stroke: "#fff", "stroke-width": 1.5 }, nSvg);
+      el("text", { x: 376, y: y + 4, "font-size": 14, fill: col, "text-anchor": "end", "font-weight": p < 0.05 ? 700 : 400 }, nSvg, fmtP(p));
+      rows.push({ n: n, p: p, lo: lo, hi: hi });
+    });
+    var a = rows[0], z = rows[rows.length - 1];
+    var msg;
+    if (diff === 0) {
+      msg = "差が 0 なら、どの人数でも d = 0 で p値は 1 です。人数が増えると、信頼区間が 0 のまわりに狭くなり、「差があっても小さい」ことが言えるようになります。";
+    } else {
+      msg = "どの段も d = " + f2(d) + " で同じです。それでも p値は、各 " + a.n + " 人では " + fmtP(a.p) + "、各 " + z.n + " 人では " + fmtP(z.p) + " と大きく変わります。人数で変わるのは p値と信頼区間の幅（各 " + a.n + " 人では " + f2(a.lo) + "〜" + f2(a.hi) + "、各 " + z.n + " 人では " + f2(z.lo) + "〜" + f2(z.hi) + "）で、効果の大きさの推定値は変わりません。";
+      if (d < 0.3 && z.p < 0.05) msg += "人数が多いと、小さな差でも「有意」になることがあります。有意かどうかだけで「効果が大きい」とは言えません。";
+      else if (d < 0.3) msg += "この例では、各 " + z.n + " 人でも有意になっていません。差がこれだけ小さいと、見つけるにはもっと多くの人数が要ります。";
+      else if (a.p >= 0.05) msg += "人数が少ないと、それなりの差があっても有意になりません。「有意でない」は「差がない」ではありません。";
+    }
+    document.getElementById("nMsg").textContent = msg;
+  }
+  nRange.addEventListener("input", drawN);
+  drawN();
+
+  // ---- 図4：クロス表と Cramér の V ----
+  var vSvg = document.getElementById("vSvg"), vRange = document.getElementById("vRange"), nPer = 40;
+  function drawV() {
+    var s = parseInt(vRange.value, 10);
+    document.getElementById("vLab").textContent = s + " ポイント（学部A " + (50 - s) + "%・B 50%・C " + (50 + s) + "%）";
+    var rates = [50 - s, 50, 50 + s], names = ["学部A", "学部B", "学部C"];
+    var yes = rates.map(function (r) { return Math.round(r / 100 * nPer); });
+    var no = yes.map(function (y) { return nPer - y; });
+    var N = nPer * 3, colY = yes.reduce(function (p, q) { return p + q; }, 0), colN = N - colY;
+    var x2 = 0;
+    for (var i = 0; i < 3; i++) {
+      var eY = nPer * colY / N, eN = nPer * colN / N;
+      if (eY > 0) x2 += (yes[i] - eY) * (yes[i] - eY) / eY;
+      if (eN > 0) x2 += (no[i] - eN) * (no[i] - eN) / eN;
+    }
+    var df = 2, p = Math.exp(-x2 / 2);                   // 自由度2のカイ二乗分布の上側確率
+    var V = Math.sqrt(x2 / (N * (Math.min(3, 2) - 1)));
+    // 帯グラフ
+    clear(vSvg);
+    var L = 64, R = 352;
+    for (i = 0; i < 3; i++) {
+      var y = 14 + i * 46, wY = (R - L) * yes[i] / nPer;
+      el("text", { x: 4, y: y + 21, "font-size": 14, fill: "#1f2328" }, vSvg, names[i]);
+      el("rect", { x: L, y: y, width: wY, height: 30, fill: "#009E73" }, vSvg);
+      el("rect", { x: L + wY, y: y, width: (R - L) - wY, height: 30, fill: "#CC79A7" }, vSvg);
+      if (wY > 70) el("text", { x: L + 6, y: y + 20, "font-size": 13, fill: "#fff" }, vSvg, "賛成 " + pct(yes[i] / nPer));
+      if (R - L - wY > 70) el("text", { x: R - 6, y: y + 20, "font-size": 13, fill: "#fff", "text-anchor": "end" }, vSvg, "反対 " + pct(no[i] / nPer));
+    }
+    el("line", { x1: L + (R - L) / 2, y1: 8, x2: L + (R - L) / 2, y2: 152, stroke: "#1f2328", "stroke-dasharray": "3 3" }, vSvg);
+    el("text", { x: L + (R - L) / 2, y: 166, "font-size": 12, fill: "#57606a", "text-anchor": "middle" }, vSvg, "50%");
+    // 表
+    var tb = "<tr><th></th><th>賛成</th><th>反対</th><th>計</th></tr>";
+    for (i = 0; i < 3; i++) tb += "<tr><td>" + names[i] + "</td><td>" + yes[i] + "</td><td>" + no[i] + "</td><td>" + nPer + "</td></tr>";
+    tb += "<tr><td>計</td><td>" + colY + "</td><td>" + colN + "</td><td>" + N + "</td></tr>";
+    document.getElementById("vTab").innerHTML = tb;
+    document.getElementById("vOut").innerHTML =
+      "<span>カイ二乗値 χ²：<b>" + x2.toFixed(2) + "</b>（自由度 " + df + "）</span>" +
+      "<span>p値：<b>" + fmtP(p) + "</b></span>" +
+      "<span>Cramér の V：<b>" + V.toFixed(3) + "</b></span>" +
+      "<span>賛成の割合の差（C − A）：<b>" + (2 * s) + " ポイント</b></span>";
+    var bs = document.querySelectorAll("#vBtns button");
+    for (i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", parseInt(bs[i].getAttribute("data-n"), 10) === nPer ? "true" : "false");
+    var msg;
+    if (s === 0) msg = "3つの学部の賛成の割合が同じなので、χ² も V も 0 です。";
+    else msg = "各学部 " + nPer + " 人のとき、χ² = " + x2.toFixed(2) + "、p値は " + fmtP(p) + "、V = " + V.toFixed(3) + " です。たとえば各学部 100人から 400人に変える（4倍にする）と、割合が同じままなので V は変わりませんが、χ² は4倍になり p値は小さくなります。" +
+      (p >= 0.05 ? "いまは有意ではありませんが、割合の差（" + (2 * s) + " ポイント）が小さいとは限りません。" : "");
+    document.getElementById("vMsg").textContent = msg;
+  }
+  vRange.addEventListener("input", drawV);
+  Array.prototype.forEach.call(document.querySelectorAll("#vBtns button"), function (b) {
+    b.addEventListener("click", function () { nPer = parseInt(b.getAttribute("data-n"), 10); drawV(); });
+  });
+  drawV();
+})();
+</script>
+</body>
+</html>

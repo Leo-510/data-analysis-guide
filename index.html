@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>データ分析の解説集：卒業論文で使う統計・調査・テキスト分析</title>
+<meta name="description" content="ゼミ生向けの「データ分析の解説集」の表紙です。はじめに読む3ページ（交絡、p値、結果の書き方）、自分のデータから探す入口の表、統計・検定・アンケート・回帰・因果推論・分類と予測・マーケティング・テキスト分析の解説ページの一覧を載せています。">
+<style>
+  :root { --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa; --accent: #0072B2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; line-height: 1.8; font-size: 16px; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 18px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  a { color: var(--accent); }
+  .intro { background: var(--soft); border-left: 5px solid var(--accent); padding: 12px 16px; border-radius: 4px; }
+  .intro p { margin: 0 0 6px; } .intro p:last-child { margin: 0; }
+  .search { margin: 18px 0 4px; }
+  .search input { font: inherit; width: 100%; max-width: 420px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; }
+  .jump { font-size: .9rem; color: var(--sub); }
+  .jump a { margin-right: 10px; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; text-decoration: none; color: inherit; display: block; }
+  a.card:hover { border-color: var(--accent); background: #f3f8fc; }
+  .card .t { font-weight: 600; color: var(--accent); }
+  .card .d { font-size: .9rem; color: var(--sub); line-height: 1.6; margin-top: 2px; }
+  .card.wip .t { color: var(--sub); }
+  .card.wip .t::after { content: "（作成中）"; font-weight: 400; font-size: .85rem; }
+  .grp > h2 { margin-top: 40px; border-bottom-color: var(--accent); } .gd { color: var(--sub); font-size: .92rem; margin: 0; }
+  h3 { font-size: 1rem; margin: 18px 0 8px; }
+  ol.first { padding-left: 1.5em; } ol.first li { margin-bottom: 10px; } ol.first a { font-weight: 700; }
+  .w { font-size: .8rem; background: #e6f1f8; border-radius: 10px; padding: 1px 9px; margin-left: 8px; white-space: nowrap; }
+  .tablewrap { overflow-x: auto; } table.st { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  .st th, .st td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; } .st th { background: var(--soft); } .st td:nth-child(2) { font-weight: 600; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .empty { display: none; color: var(--sub); }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+</style>
+</head>
+<body>
+<main>
+<h1>データ分析の解説集：卒業論文で使う統計・調査・テキスト分析</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<div class="intro">
+  <p>卒業論文の分析で使う考え方と手法を、1テーマ1ページで説明しています。ほとんどのページに、動かして確かめられる図と、論文での書き方の例があります。全部を順番に読む必要はありません。下の<b>3ページ</b>を先に読み、あとは自分のデータに合う入口から進んでください。</p>
+</div>
+
+<h2 id="first">はじめに読む3ページ（ゼミ生全員）</h2>
+<ol class="first">
+  <li><a href="交絡/index.html">交絡</a><span class="w">データを集める前</span><br>別の要因が、見かけの関係を作ることです。先に知っておくと、何を一緒に調べておけばよいかが分かります。</li>
+  <li><a href="p値と統計的に有意/index.html">p値と統計的に有意</a><span class="w">分析結果を読むとき</span><br>どの手法でも出てくる p値の意味です。「有意でない＝効果がない」ではないことを、図で確かめられます。</li>
+  <li><a href="統計の結果の書き方/index.html">統計の結果の書き方</a><span class="w">論文に書くとき</span><br>結果の文と表に、何をどの順番で書くかです。分析の前に見ておくと、どの数値を残しておけばよいかが分かります。</li>
+</ol>
+
+<h2 id="start">自分のデータから探す</h2>
+<div class="tablewrap"><table class="st">
+  <thead><tr><th>データや、知りたいこと</th><th>最初に開くページ</th><th>次に読むページ</th></tr></thead>
+  <tbody>
+    <tr><td>集めたデータを、分析できる形に整える</td><td><a href="データの前処理の基本/index.html">データの前処理の基本</a></td><td><a href="記述統計の基本/index.html">記述統計の基本</a></td></tr>
+    <tr><td>どんなデータでも、分析の前に全体を確かめる</td><td><a href="記述統計の基本/index.html">記述統計の基本</a></td><td><a href="頑健性の確認/index.html">頑健性の確認</a>（分析の後に）</td></tr>
+    <tr><td>アンケートをする</td><td><a href="アンケート分析の基本/index.html">アンケート分析の基本</a></td><td><a href="サンプル数の考え方/index.html">必要なサンプル数</a>、<a href="妥当性と標本の偏り/index.html">妥当性と標本の偏り</a>、<a href="検定の選び方/index.html">検定の選び方</a></td></tr>
+    <tr><td>グループの平均や割合を比べる</td><td><a href="検定の選び方/index.html">検定の選び方</a>（質問に答えると、使う検定にたどり着きます）</td><td><a href="効果量/index.html">効果量</a></td></tr>
+    <tr><td>2つの変数に、関係があるかを調べる</td><td><a href="相関分析の基本と種類/index.html">相関分析の基本と種類</a></td><td><a href="順位相関/index.html">順位相関</a>、<a href="相関行列/index.html">相関行列</a></td></tr>
+    <tr><td>売上や電力使用量などの数値を、いくつかの要因で説明する</td><td><a href="回帰分析の基本/index.html">回帰分析の基本</a></td><td><a href="標準誤差の選び方/index.html">標準誤差の選び方</a></td></tr>
+    <tr><td>「買った・買わなかった」のような、2つに1つの結果を説明する</td><td><a href="ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a></td><td><a href="オッズ比/index.html">オッズ比</a></td></tr>
+    <tr><td>同じ県や会社を、何年分も調べたデータがある</td><td><a href="固定効果モデル/index.html">固定効果モデル</a></td><td><a href="クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a></td></tr>
+    <tr><td>制度や施策の効果を知りたい</td><td><a href="差の差法/index.html">差の差法</a></td><td><a href="中断時系列分析/index.html">中断時系列分析</a>、<a href="マッチングと傾向スコア/index.html">マッチングと傾向スコア</a>、<a href="操作変数法/index.html">操作変数法</a></td></tr>
+    <tr><td>月ごとの販売量などの、将来の値を予測する</td><td><a href="ラグと時系列の予測/index.html">ラグと時系列の予測</a></td><td><a href="機械学習の評価の基本/index.html">機械学習の評価の基本</a></td></tr>
+    <tr><td>機械学習で、結果を予測する</td><td><a href="機械学習の評価の基本/index.html">機械学習の評価の基本</a></td><td><a href="勾配ブースティング/index.html">勾配ブースティング</a>、<a href="AUCとROC/index.html">AUC・ROC</a></td></tr>
+    <tr><td>客や商品を分析する</td><td><a href="マーケティング分析の手法/index.html">マーケティング分析の手法</a></td><td><a href="k-means法/index.html">k-means 法</a>、<a href="バスケット分析/index.html">バスケット分析</a></td></tr>
+    <tr><td>自由回答や記事などの文章を分析する</td><td><a href="自然言語処理の基本/index.html">自然言語処理の基本</a></td><td><a href="頻度分析とTF-IDF/index.html">頻度分析・TF-IDF</a>、<a href="共起分析/index.html">共起分析</a></td></tr>
+    <tr><td>計算が終わり、結果を論文に書く</td><td><a href="統計の結果の書き方/index.html">統計の結果の書き方</a></td><td><a href="ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="all">すべてのページ</h2>
+<p class="note">各ページの参考文献は、著者・題名・年・巻号・ページを公開の書誌データベースなどで照合してあります。論文に引用するときは、<b>必ず原典を自分で読み</b>、書きたいことが本当に書かれているかを確かめてください。</p>
+<div class="search">
+  <label for="q" class="note">言葉でしぼりこむ：</label><br>
+  <input type="search" id="q" placeholder="例：検定、アンケート、回帰、TF-IDF">
+</div>
+<p class="empty" id="empty">当てはまるページがありません。</p>
+<p class="jump" id="jump"></p>
+
+<div id="list">
+<section class="grp" data-grp>
+<h2 id="g1">データの準備</h2>
+<p class="gd">分析の前に、データを整えて、全体を確かめる</p>
+<section data-cat>
+<h3 id="c2">データの加工</h3>
+<div class="grid">
+  <a class="card" href="データの前処理の基本/index.html"><div class="t">データの前処理の基本</div><div class="d">表記・単位・欠損の記号をそろえる、重複を除く、表をつなぐ、対数などへの変換、ダミー変数、記録の残し方</div></a>
+  <a class="card" href="標準化/index.html"><div class="t">標準化（Zスコア）</div><div class="d">平均0・標準偏差1にそろえる変換</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c15">記述統計</h3>
+<div class="grid">
+  <a class="card" href="記述統計の基本/index.html"><div class="t">記述統計の基本</div><div class="d">平均値・中央値・標準偏差・四分位数、外れ値と欠損値の扱い、ヒストグラム・箱ひげ図・散布図などの選び方、表の書き方</div></a>
+</div>
+</section>
+</section>
+
+<section class="grp" data-grp>
+<h2 id="g2">調査とアンケート</h2>
+<p class="gd">質問の作り方から、意識や好みの測り方まで</p>
+<section data-cat>
+<h3 id="c3">測定・尺度</h3>
+<div class="grid">
+  <a class="card" href="アンケート分析の基本/index.html"><div class="t">アンケート分析の基本</div><div class="d">誰に聞くか、データの入れ方、単純集計とクロス集計、複数回答、検定の選び方、報告の書き方</div></a>
+  <a class="card" href="妥当性と標本の偏り/index.html"><div class="t">妥当性と標本の偏り（選択バイアス・代表性）</div><div class="d">測りたいものを測れているか、だれのことを言えるか。代理変数、重み付けで直せる偏りと直せない偏り</div></a>
+  <a class="card" href="リッカート尺度/index.html"><div class="t">リッカート尺度・尺度得点</div><div class="d">「そう思う〜思わない」の段階評価の質問と、その合計点</div></a>
+  <a class="card" href="因子分析/index.html"><div class="t">因子分析・クロンバックの α</div><div class="d">たくさんの質問の裏にある共通の意識を取り出し、まとめてよいかを確かめる方法</div></a>
+  <a class="card" href="BWS/index.html"><div class="t">BWS（ベスト・ワースト・スケーリング）</div><div class="d">「最も重要」と「最も重要でない」を選んでもらい、取り組みなどの優先順位を出す聞き方</div></a>
+  <a class="card" href="仮想評価法/index.html"><div class="t">仮想評価法（CV・CVM）</div><div class="d">値段の付いていないものに、いくらまで負担してもよいか（支払意思額・WTP）をたずねる方法</div></a>
+  <a class="card" href="選択型実験/index.html"><div class="t">選択型実験・条件付きロジット</div><div class="d">特徴の違う案を選んでもらい、特徴ごとの支払意思額を測る方法（離散選択実験、選択型コンジョイント）</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c11">実験計画</h3>
+<div class="grid">
+  <a class="card" href="直交表/index.html"><div class="t">直交表（実験計画法）</div><div class="d">条件の組み合わせを偏りなく選ぶための表</div></a>
+</div>
+</section>
+</section>
+
+<section class="grp" data-grp>
+<h2 id="g3">統計の基本と検定</h2>
+<p class="gd">どの分析でも使う結果の読み方と、グループの比べ方</p>
+<section data-cat>
+<h3 id="c1">推定・検定の基本</h3>
+<div class="grid">
+  <a class="card" href="p値と統計的に有意/index.html"><div class="t">p値と統計的に有意</div><div class="d">差がないとしたら今回以上の結果が偶然出る確率と、それによる判定</div></a>
+  <a class="card" href="第一種の過誤/index.html"><div class="t">第一種の過誤</div><div class="d">本当は差がないのに、有意と判定してしまう誤り</div></a>
+  <a class="card" href="信頼区間/index.html"><div class="t">信頼区間</div><div class="d">推定値の不確かさの幅</div></a>
+  <a class="card" href="効果量/index.html"><div class="t">効果量（検定ごとの対応）</div><div class="d">差や関係がどれくらい大きいかを表す数値。Cohen の d、η²、Cramér の V など</div></a>
+  <a class="card" href="サンプル数の考え方/index.html"><div class="t">必要なサンプル数の考え方</div><div class="d">計算の前提、差を見つける力（検出力）、推定の幅の3つから、手法ごとに必要な件数を決める</div></a>
+  <a class="card" href="自由度/index.html"><div class="t">自由度</div><div class="d">ばらつきを見積もるのに使える、自由に動ける値の数</div></a>
+  <a class="card" href="統計の結果の書き方/index.html"><div class="t">統計の結果の書き方</div><div class="d">結果の文と表に、方法・人数・向きと大きさ・確かさ・検定の結果・図表番号を書く。APA と経済学の違い</div></a>
+  <a class="card" href="ソフトの初期設定/index.html"><div class="t">ソフトの初期設定と、論文に書く1語</div><div class="d">何も指定しないと、R と Python がどの方法で計算するかの一覧。確かめ方、論文での書き方、提出前の点検</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c8">検定の種類</h3>
+<div class="grid">
+  <a class="card" href="検定の選び方/index.html"><div class="t">検定の選び方（全体の地図）</div><div class="d">何を調べたいか、値の種類、グループの数、対応の有無から、使う検定をたどる木</div></a>
+  <a class="card" href="t検定/index.html"><div class="t">t検定</div><div class="d">2つの群の平均の差の検定</div></a>
+  <a class="card" href="分散分析/index.html"><div class="t">分散分析（ANOVA）</div><div class="d">3つ以上の群の平均の差の検定</div></a>
+  <a class="card" href="Mann-Whitney検定/index.html"><div class="t">Mann–Whitney の U 検定</div><div class="d">2つの群を順位で比べる検定</div></a>
+  <a class="card" href="Wilcoxon符号順位検定/index.html"><div class="t">Wilcoxon の符号順位検定</div><div class="d">対応のある2つの値を順位で比べる検定</div></a>
+  <a class="card" href="カイ二乗検定/index.html"><div class="t">カイ二乗検定（独立性・適合度）</div><div class="d">度数の偏りや、2つの区分の関連の検定</div></a>
+  <a class="card" href="カイ二乗検定/index.html#yates"><div class="t">イェーツの補正（連続性の補正・連続修正）</div><div class="d">2×2の表のカイ二乗検定で、近似のずれを調整する方法。フィッシャーの検定との使い分け（カイ二乗検定のページの中）</div></a>
+  <a class="card" href="フィッシャーの正確確率検定/index.html"><div class="t">フィッシャーの正確確率検定</div><div class="d">人数の少ない表の関連を、近似を使わずに調べる検定</div></a>
+  <a class="card" href="CMH検定/index.html"><div class="t">CMH 検定</div><div class="d">層に分けた2×2の表をまとめて関連を調べる検定</div></a>
+  <a class="card" href="置換検定/index.html"><div class="t">置換検定（並べ替え）</div><div class="d">データを並べ替えて作った基準と比べる検定</div></a>
+  <a class="card" href="ブートストラップ/index.html"><div class="t">ブートストラップ</div><div class="d">手元のデータからくり返し取り直して不確かさを見積もる方法</div></a>
+  <a class="card" href="F検定/index.html"><div class="t">F検定</div><div class="d">回帰の係数をまとめて調べる検定や、分散の比の検定</div></a>
+  <a class="card" href="Wald検定/index.html"><div class="t">Wald 検定</div><div class="d">係数が特定の値（0など）かを調べる検定</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c12">多重比較</h3>
+<div class="grid">
+  <a class="card" href="多重比較/index.html"><div class="t">多重比較・多重検定</div><div class="d">何回も検定すると、偶然の有意が増える問題</div></a>
+  <a class="card" href="Bonferroni補正とHolm補正/index.html"><div class="t">Bonferroni・Holm 補正</div><div class="d">検定の数に合わせて有意の基準を厳しくする補正</div></a>
+  <a class="card" href="BH補正/index.html"><div class="t">Benjamini–Hochberg 補正（q値）</div><div class="d">有意としたもののうち誤りの割合を抑える補正</div></a>
+</div>
+</section>
+</section>
+
+<section class="grp" data-grp>
+<h2 id="g4">相関・回帰と因果</h2>
+<p class="gd">変数どうしの関係を調べ、原因と言えるかを考える</p>
+<section data-cat>
+<h3 id="c6">相関</h3>
+<div class="grid">
+  <a class="card" href="相関分析の基本と種類/index.html"><div class="t">相関分析の基本と種類</div><div class="d">相関係数の読み方と検定、変数の種類ごとの係数（ピアソン、点双列、ファイ、クラメールの V、相関比など）、偏相関、誤解しやすい例</div></a>
+  <a class="card" href="順位相関/index.html"><div class="t">順位相関（スピアマン）</div><div class="d">値の代わりに順位で見た相関</div></a>
+  <a class="card" href="相関行列/index.html"><div class="t">相関行列</div><div class="d">たくさんの変数どうしの相関を並べた表</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c5">回帰</h3>
+<div class="grid">
+  <a class="card" href="回帰分析の基本/index.html"><div class="t">回帰分析の基本（ガイドライン）</div><div class="d">単回帰・重回帰の考え方、交差項、サンプル数、対数と標準化、多重共線性、時系列、結果の読み方と示し方</div></a>
+  <a class="card" href="自由度調整済み決定係数/index.html"><div class="t">自由度調整済み決定係数</div><div class="d">説明変数の数で補正した決定係数</div></a>
+  <a class="card" href="AICとBIC/index.html"><div class="t">AIC と BIC（モデルの選び方）</div><div class="d">当てはまりのよさと単純さの両方でモデルを選ぶ目安。2つの違い、差の読み方、比べてよい条件</div></a>
+  <a class="card" href="標準化係数/index.html"><div class="t">標準化係数（β）</div><div class="d">変数の単位をそろえた回帰係数</div></a>
+  <a class="card" href="交差項/index.html"><div class="t">交差項（交互作用項）</div><div class="d">2つの変数を掛け合わせた変数。効果が条件で変わるかを見る</div></a>
+  <a class="card" href="多重共線性/index.html"><div class="t">多重共線性・VIF</div><div class="d">説明変数どうしが似すぎて、係数が不安定になる問題</div></a>
+  <a class="card" href="不均一分散/index.html"><div class="t">不均一分散</div><div class="d">誤差のばらつきの大きさが観測によって違うこと</div></a>
+  <a class="card" href="標準誤差の選び方/index.html"><div class="t">標準誤差の選び方</div><div class="d">通常・頑健（HC）・クラスター・Newey–West・Driscoll–Kraay などの意味と使い分け</div></a>
+  <a class="card" href="ロジスティック回帰の基本/index.html"><div class="t">ロジスティック回帰の基本（二項ロジット）</div><div class="d">「はい・いいえ」の結果を、いくつかの要因で説明する回帰。オッズ比と限界効果の読み方、手順</div></a>
+  <a class="card" href="オッズ比/index.html"><div class="t">オッズ・オッズ比</div><div class="d">起こる確率と起こらない確率の比と、その比べ方</div></a>
+  <a class="card" href="擬似決定係数/index.html"><div class="t">擬似決定係数（McFadden）</div><div class="d">ロジスティック回帰の当てはまりの目安</div></a>
+  <a class="card" href="順序ロジットと多項ロジット/index.html"><div class="t">順序ロジット・多項ロジット</div><div class="d">5段階評価のような順番のある結果や、3つ以上に分かれる結果を説明する回帰</div></a>
+  <a class="card" href="尤度と最尤法/index.html"><div class="t">尤度・最尤法</div><div class="d">データの当てはまりの指標と、それを最大にする推定の方法</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c4">因果推論・研究設計</h3>
+<div class="grid">
+  <a class="card" href="交絡/index.html"><div class="t">交絡</div><div class="d">原因と結果の両方に関わる別の要因が、見かけの関係を作ること</div></a>
+  <a class="card" href="内生性と逆因果/index.html"><div class="t">内生性・逆因果</div><div class="d">結果が原因に影響するなどして、係数が効果を表さなくなる問題</div></a>
+  <a class="card" href="マッチングと傾向スコア/index.html"><div class="t">マッチングと傾向スコア</div><div class="d">特徴の似た相手を見つけて比べる方法。標準化平均差、逆確率の重み付け</div></a>
+  <a class="card" href="差の差法/index.html"><div class="t">差の差法（DID）</div><div class="d">処置を受けた群と受けない群の、前後の変化の差</div></a>
+  <a class="card" href="操作変数法/index.html"><div class="t">操作変数法（2SLS）</div><div class="d">調べられない要因があるときに、抽選のような「きっかけ」を使って効果を取り出す方法</div></a>
+  <a class="card" href="媒介/index.html"><div class="t">媒介（間接効果）</div><div class="d">ある要因を通じて伝わる影響</div></a>
+  <a class="card" href="頑健性の確認/index.html"><div class="t">頑健性の確認（感度分析）</div><div class="d">統制変数・外れ値・対象を変えても結論が同じかの確かめ方。仕様曲線、プラセボ検定</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c7">パネル・時系列</h3>
+<div class="grid">
+  <a class="card" href="固定効果モデル/index.html"><div class="t">固定効果モデル</div><div class="d">対象ごとの変わらない特徴を取り除いて効果を測る方法</div></a>
+  <a class="card" href="クラスターロバスト標準誤差/index.html"><div class="t">クラスターロバスト標準誤差</div><div class="d">同じ集団の中で誤差が似ることを考えた標準誤差</div></a>
+  <a class="card" href="前年同月差と固定効果/index.html"><div class="t">前年同月差と二方向の固定効果</div><div class="d">月次パネルの季節性とトレンドを、前年同月差と固定効果でどこまで取り除けるか</div></a>
+  <a class="card" href="系列相関/index.html"><div class="t">自己相関・系列相関</div><div class="d">近い時点の値や誤差が似ること</div></a>
+  <a class="card" href="中断時系列分析/index.html"><div class="t">中断時系列分析（ITS）</div><div class="d">介入の前後で推移が変わったかを見る方法</div></a>
+  <a class="card" href="ラグと時系列の予測/index.html"><div class="t">ラグと時系列の予測（ARIMA）</div><div class="d">遅れて出る影響の扱い方、移動平均、指数平滑法、ARIMA、予測の評価のしかた</div></a>
+</div>
+</section>
+</section>
+
+<section class="grp" data-grp>
+<h2 id="g5">分類と予測</h2>
+<p class="gd">似たものに分ける、結果を当てる</p>
+<section data-cat>
+<h3 id="c9">多変量・分類</h3>
+<div class="grid">
+  <a class="card" href="主成分分析/index.html"><div class="t">主成分分析：固有ベクトル・固有値・負荷量</div><div class="d">主成分の向き（固有ベクトル）と大きさ（固有値）、元の変数との相関（負荷量）の違い</div></a>
+  <a class="card" href="ウォード法/index.html"><div class="t">階層型クラスタリング（ウォード法）</div><div class="d">近いものから順にまとめてグループを作る方法</div></a>
+  <a class="card" href="k-means法/index.html"><div class="t">k-means 法（エルボー法・シルエット係数）</div><div class="d">グループの数を決めて重心への割り当てをくり返す方法と、グループの数の決め方</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c10">機械学習・予測</h3>
+<div class="grid">
+  <a class="card" href="機械学習の評価の基本/index.html"><div class="t">機械学習の評価の基本</div><div class="d">学習データとテストデータ、過学習、交差検証、リーク、正則化、RMSE、ランダムフォレスト、SHAP</div></a>
+  <a class="card" href="勾配ブースティング/index.html"><div class="t">勾配ブースティング（LightGBM 等）</div><div class="d">決定木を少しずつ足して予測を良くしていく方法</div></a>
+  <a class="card" href="AUCとROC/index.html"><div class="t">AUC・ROC</div><div class="d">当たり・外れを見分ける力の指標と、その図</div></a>
+</div>
+</section>
+</section>
+
+<section class="grp" data-grp>
+<h2 id="g6">マーケティングとテキスト</h2>
+<p class="gd">買い物のデータや、文章のデータを分析する</p>
+<section data-cat>
+<h3 id="c13">マーケティング分析</h3>
+<div class="grid">
+  <a class="card" href="マーケティング分析の手法/index.html"><div class="t">マーケティング分析の手法（全体の地図）</div><div class="d">知りたいことから手法を選ぶ表と、RFM 分析・コレスポンデンス分析・コンジョイント分析・PSM（価格感度分析）を試せる図</div></a>
+  <a class="card" href="バスケット分析/index.html"><div class="t">バスケット分析（アソシエーション分析）</div><div class="d">一緒に買われやすい商品の組み合わせを、支持度・信頼度・リフト値で見つける方法</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c14">自然言語処理・テキスト分析</h3>
+<div class="grid">
+  <a class="card" href="自然言語処理の基本/index.html"><div class="t">自然言語処理の基本（全体の地図）</div><div class="d">形態素解析・分かち書き・トークンなどの用語、前処理の手順、知りたいことから手法を選ぶ表</div></a>
+  <a class="card" href="頻度分析とTF-IDF/index.html"><div class="t">頻度分析・ワードクラウド・TF-IDF</div><div class="d">よく出る言葉と、グループごとに特徴的な言葉を見つける方法</div></a>
+  <a class="card" href="共起分析/index.html"><div class="t">共起分析・共起ネットワーク</div><div class="d">一緒に使われる言葉を線でつなぎ、話題を読み取る方法</div></a>
+  <a class="card" href="単語のベクトル化/index.html"><div class="t">単語のベクトル化（word2vec・コサイン類似度）</div><div class="d">言葉の意味の近さを計算できるようにする方法。分散表現、埋め込み</div></a>
+  <a class="card" href="TransformerとBERT/index.html"><div class="t">Transformer と BERT</div><div class="d">注意（アテンション）で文脈を読み、文章の分類や検索に使う仕組み</div></a>
+  <a class="card" href="生成AIの仕組み/index.html"><div class="t">生成AIの仕組み（大規模言語モデル・LLM）</div><div class="d">次の言葉の予測から文章ができるまで。テキスト分析に使う手順と注意</div></a>
+</div>
+</section>
+</section>
+
+</div>
+
+<h2>この解説集について</h2>
+<p class="note">卒業論文の指導の中で、ゼミ生に分かりにくかった点をもとに作っています。例のデータはすべて作った仮の数値です。質問を受けて書き足していきます。各ページは1つのファイルで完結していて、インターネットにつながっていなくても開けます。</p>
+<ul class="log">
+  <li>2026-12-20：「AIC と BIC」のページを足し、回帰に置いた。</li>
+  <li>2026-12-20：「ソフトの初期設定と、論文に書く1語」のページを足し、14のページに「指定しないとどうなるか」を足した。</li>
+  <li>2026-12-20：「すべてのページ」と「自分のデータから探す」を、データの準備、調査、検定、相関・回帰と因果、分類と予測、分野ごとの分析、という作業の順に並べ直した。「交差項」を「データの加工」から「回帰」に移した。</li>
+  <li>2026-12-20：全ページの参考文献の書誌を、外部の情報と照合した。「すべてのページ」に、引用するときの注意を足した。</li>
+  <li>2026-12-20：「データの前処理の基本」を「データの加工」の先頭に、「相関分析の基本と種類」を「相関」の先頭に足した。</li>
+  <li>2026-12-20：「操作変数法」「マッチングと傾向スコア」「ラグと時系列の予測」のページを足した。</li>
+  <li>2026-12-19：「記述統計の基本」「妥当性と標本の偏り」「頑健性の確認」「機械学習の評価の基本」のページを足した。</li>
+  <li>2026-12-19：名前を「統計用語集」から「データ分析の解説集」に変えた。はじめに読む3ページと、自分のデータから探す表を置き、分類を5つのまとまりに並べ直した。各ページの表示も「ゼミ生向け」にした。</li>
+  <li>2026-12-15：表紙を作成し、42語のページ（固定効果モデルを含む）をそろえた。</li>
+  <li>2026-12-15：「検定の選び方」のページを足し、検定の種類の先頭に置いた。</li>
+  <li>2026-12-15：「効果量」のページを足し、推定・検定の基本に置いた。</li>
+  <li>2026-12-16：「アンケート分析の基本」のページを足し、測定・尺度の先頭に置いた。</li>
+  <li>2026-12-16：「統計の結果の書き方」のページを足し、推定・検定の基本に置いた。</li>
+  <li>2026-12-17：「標準誤差の選び方」のページを足し、回帰の先頭に置いた。</li>
+  <li>2026-12-17：「回帰分析の基本」のページを足し、回帰の先頭に置いた。</li>
+  <li>2026-12-18：「k-means 法（エルボー法・シルエット係数）」のページを足し、多変量・分類に置いた。</li>
+  <li>2026-12-18：「必要なサンプル数の考え方」のページを足し、推定・検定の基本に置いた。</li>
+  <li>2026-12-19：「イェーツの補正（連続性の補正）」を検定の種類に足した（カイ二乗検定のページの中の説明へつなぐ）。</li>
+  <li>2026-12-19：分類「自然言語処理・テキスト分析」を作り、基本から生成AIまでの6ページを置いた。</li>
+  <li>2026-12-19：「ロジスティック回帰の基本」「順序ロジット・多項ロジット」を回帰に、「因子分析・クロンバックの α」「選択型実験・条件付きロジット」を測定・尺度に置いた。</li>
+  <li>2026-12-19：「BWS」と「仮想評価法（CV）」のページを足し、測定・尺度に置いた。</li>
+  <li>2026-12-19：分類「マーケティング分析」を作り、「マーケティング分析の手法」と「バスケット分析」のページを置いた。</li>
+</ul>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // 作成中のカードは class="card wip" と data-href で置き、できたら href に替える
+  var cats = Array.prototype.slice.call(document.querySelectorAll("section[data-cat]"));
+  var jump = document.getElementById("jump");
+  cats.forEach(function (s) {
+    s.head = s.querySelector("h3").textContent + s.parentNode.querySelector("h2").textContent;      // 分類とまとまりの名前でも探せる
+  });
+  var grps = Array.prototype.slice.call(document.querySelectorAll("section[data-grp]"));
+  grps.forEach(function (s) { var h = s.querySelector("h2"), a = document.createElement("a"); a.href = "#" + h.id; a.textContent = h.textContent; jump.appendChild(a); });
+  var q = document.getElementById("q");
+  q.addEventListener("input", function () {
+    var k = q.value.trim().toLowerCase(), any = false;
+    cats.forEach(function (s) {
+      var shown = 0;
+      Array.prototype.forEach.call(s.querySelectorAll(".card"), function (c) {
+        var hit = !k || c.textContent.toLowerCase().indexOf(k) >= 0 || s.head.toLowerCase().indexOf(k) >= 0;
+        c.style.display = hit ? "" : "none"; if (hit) shown++;
+      });
+      s.style.display = shown ? "" : "none"; if (shown) any = true;
+    });
+    grps.forEach(function (g) { g.style.display = Array.prototype.some.call(g.querySelectorAll("section[data-cat]"), function (s) { return s.style.display !== "none"; }) ? "" : "none"; });
+    document.getElementById("empty").style.display = any ? "none" : "block";
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>固定効果モデルとは：重回帰分析との違い</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、パネルデータの固定効果モデルと二方向固定効果モデルを、重回帰分析と比べて説明する解説ページです。店舗の値引き率と売上の仮のデータで、ボタンを押すと点が動き、店舗や月の平均を引くと傾きがどう変わるかを確かめられます。式、注意点、R と Python の書き方の例も載せています。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 4.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 12px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+</style>
+</head>
+<body>
+<main>
+
+<nav style="font-size:.88rem;color:#57606a;margin-bottom:10px"><a href="../index.html" style="color:#0072B2">データ分析の解説集</a> › パネル・時系列</nav>
+<h1>固定効果モデルとは：重回帰分析との違い</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>固定効果モデルは、対象ごとの「もともとの違い」を取り除いて、<b>同じ対象の中での変化だけ</b>から効果を測る方法です。</p>
+  <p>たとえるなら、<b>他人と比べるのではなく、過去の自分と比べる方法</b>です。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る</h2>
+<p>4つの店舗（A〜D）の「値引き率」と「売上」を6か月分記録した、<b>作った仮のデータ</b>です。ボタンを 1 → 2 → 3 の順に押してください。</p>
+
+<div class="fig">
+  <div class="steps" role="group" aria-label="図の段階">
+    <button type="button" data-step="1" aria-pressed="true">1. 全体に1本の直線</button>
+    <button type="button" data-step="2" aria-pressed="false">2. 店舗ごとに色分け</button>
+    <button type="button" data-step="3" aria-pressed="false">3. 店舗の平均を引く</button>
+  </div>
+  <svg id="chart" viewBox="0 0 640 400" role="img" aria-label="値引き率と売上の散布図"></svg>
+  <div class="legend" id="legend"></div>
+  <div class="explain" id="explain"></div>
+  <div class="readout">
+    <span>全体に1本引いた直線の傾き：<b id="bPool"></b></span>
+    <span>固定効果モデルの傾き：<b id="bFe"></b></span>
+  </div>
+  <div class="slider">
+    <label for="gap">店舗のもともとの差の大きさ：<b id="gapVal"></b></label><br>
+    <input type="range" id="gap" min="0" max="1.5" step="0.1" value="1">
+    <div class="note">0 にすると、店舗のもともとの差がなくなります。そのとき2つの傾きがほぼ同じになることを確かめてください。</div>
+  </div>
+</div>
+
+<p>このデータは、客足の弱い店ほど値引きを多くするように作ってあります。そのため、つまみが初期設定（1.0倍）のまま全体に1本の直線を引くと、「値引きするほど売上が下がる」ように見えます。ところが、同じ店の中で見ると、値引きを増やした月ほど売上は上がっています。全体の直線は、店舗の違い（客足の強さ）と値引きの効果を混ぜてしまっているのです。</p>
+</section>
+
+<section>
+<h2>3. 固定効果モデルの考え方</h2>
+<p>同じ対象（店舗、企業、個人、都道府県など）を何時点も繰り返し観測したデータを<b>パネルデータ</b>と呼びます。各対象には、立地、規模、ブランド力、経営者の能力のように、<b>時間が経ってもほぼ変わらない、その対象に固有の性質</b>があります。多くは数値として測れません。</p>
+<p>固定効果モデルは、こうした性質が売上に<b>毎期同じ大きさで加わる影響</b>を、まるごと「その対象専用の定数（固定効果）」として扱います。式で書くと次のとおりです。</p>
+<div class="eq"><i>y</i><sub><i>it</i></sub> = <i>β</i> <i>x</i><sub><i>it</i></sub> + <i>α</i><sub><i>i</i></sub> + <i>ε</i><sub><i>it</i></sub></div>
+<p class="note"><i>i</i> は対象（店舗）、<i>t</i> は時点（月）。<i>y</i> は売上、<i>x</i> は値引き率、<i>β</i> は知りたい効果、<i>α</i><sub><i>i</i></sub> は店舗ごとの定数（固定効果）、<i>ε</i> はそれ以外のばらつきです。</p>
+<p>やっていることは、図の3番目の操作そのものです。各対象のデータから、その対象自身の平均を引きます。</p>
+<div class="eq">(<i>y</i><sub><i>it</i></sub> − <i>ȳ</i><sub><i>i</i></sub>) = <i>β</i> (<i>x</i><sub><i>it</i></sub> − <i>x̄</i><sub><i>i</i></sub>) + (<i>ε</i><sub><i>it</i></sub> − <i>ε̄</i><sub><i>i</i></sub>)</div>
+<p><i>α</i><sub><i>i</i></sub> は時間で変わらないので、平均を引くと消えます。残るのは「その店舗が、いつもより値引きした月に、いつもより売れたか」という<b>対象の中での変化</b>だけです。</p>
+</section>
+
+<section>
+<h2>4. 重回帰分析との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th></th><th>通常の重回帰分析</th><th>固定効果モデル</th></tr></thead>
+  <tbody>
+    <tr><td>比較の仕方</td><td>対象の間の違いも、対象の中の変化も混ぜて使う</td><td>対象の中の変化だけを使う</td></tr>
+    <tr><td>対象に固有の性質</td><td>変数として測って式に入れた分だけ調整できる</td><td>測れなくても、毎期同じ大きさで加わる影響なら、まとめて取り除ける</td></tr>
+    <tr><td>必要なデータ</td><td>1時点のデータでもよい</td><td>同じ対象を何時点も観測したデータが要る</td></tr>
+    <tr><td>図でいうと</td><td>全体に1本の直線を引く</td><td>傾きは共通で、切片が対象ごとに違う平行な直線を引く</td></tr>
+  </tbody>
+</table>
+</div>
+<p>実は、両者は別物ではありません。同じデータと説明変数を使い、<b>対象ごとのダミー変数を入れた重回帰分析</b>（切片を入れるならダミーは対象の数より1つ少なく、例えばB店・C店・D店のダミー）をすると、<i>β</i> の推定値は固定効果モデルと同じになります。重回帰分析の特別な使い方であり、違いは「測れない要因を、ダミー変数でまるごと吸収する」という考え方にあります。</p>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>時間で変わらない変数の効果は測れません。</b>店舗面積や業種のように対象の中で変化しないものは、平均を引くと消えてしまいます。</li>
+  <li><b>影響の大きさが時期によって変わるものは、取り除き切れません。</b>立地そのものは変わらなくても、駅前の店が観光の多い月だけ特に売れる、という場合です。</li>
+  <li><b>時間とともに変わる、測っていない要因は取り除けません。</b>たとえば、ある店舗の近くに途中で競合店ができた場合、その影響は残ります。</li>
+  <li><b>対象の中での変化が小さいと、推定が不安定になります。</b>値引き率がほとんど動かない店舗は、効果の推定にほとんど役立ちません。</li>
+  <li><b>因果の向きには注意が必要です。</b>「売上が落ちた月に値引きを増やした」のように、結果が原因に影響している場合は、固定効果モデルでも効果を正しく測れません。</li>
+</ul>
+<p>全ての対象に共通する時期ごとの変化（景気、季節など）も取り除きたいときは、<b>二方向固定効果モデル</b>を使います（次の6節）。</p>
+<details>
+  <summary>標準誤差について（分析するときに）</summary>
+  <p>同じ対象の観測どうしは似た動きをしやすいので、標準誤差は対象ごとにまとめて計算する方法（クラスタ頑健標準誤差）を使うのが普通です。ただし、対象の数が少ないと、この標準誤差も当てになりません。何個あれば十分という決まった境目はありませんが、数十に満たないときは特に注意が必要です。この図の4店舗のような少数のデータで検定をするのは避けてください。また、対象どうしの間でも誤差が似た動きをする場合（同じ地域の店舗など）は、対象ごとにまとめるだけでは足りません。</p>
+</details>
+</section>
+
+<section>
+<h2>6. 二方向固定効果モデル</h2>
+<div class="oneline">
+  <p>二方向固定効果モデルは、<b>対象ごとの違い</b>に加えて、<b>その時期に全ての対象に同じだけ加わる変化</b>（季節、景気、制度の変更など）も取り除いて効果を測る方法です。</p>
+  <p>「過去の自分と比べる」に、「その月のみんなの動きと比べる」を足したもの、と考えると分かりやすいです。</p>
+</div>
+
+<h3>なぜ必要か</h3>
+<p>ここまでの固定効果モデル（対象の違いだけを取り除くので<b>一方向</b>と呼びます）では、時期に共通する変化が残ります。たとえば年末は、どの店舗も値引きを増やし、同時に年末商戦で売上も伸びます。店舗の平均を引くだけだと、「値引きを増やした月ほど売れた」の中に、年末商戦による売上の伸びが混ざってしまい、値引きの効果が大きく見えます。</p>
+
+<div class="fig">
+  <div class="steps" role="group" aria-label="二方向の図の段階">
+    <button type="button" data-tw="1" aria-pressed="true">1. 店舗の平均だけを引く</button>
+    <button type="button" data-tw="2" aria-pressed="false">2. 月で色分け</button>
+    <button type="button" data-tw="3" aria-pressed="false">3. 月の平均も引く</button>
+  </div>
+  <svg id="chart2" viewBox="0 0 640 400" role="img" aria-label="二方向固定効果の説明の散布図"></svg>
+  <div class="legend" id="legend2"></div>
+  <div class="explain" id="explain2"></div>
+  <div class="readout">
+    <span>一方向（店舗だけ）の傾き：<b id="b1w"></b></span>
+    <span>二方向（店舗と月）の傾き：<b id="b2w"></b></span>
+    <span>データを作るときに決めた値引きの効果：<b id="bTrue"></b></span>
+  </div>
+  <div class="note">別の仮のデータです。7月〜12月の6か月で、年末ほど、どの店舗も値引きが多く、売上も季節の分だけ高くなるように作ってあります。</div>
+</div>
+
+<h3>式とやっていること</h3>
+<div class="eq"><i>y</i><sub><i>it</i></sub> = <i>β</i> <i>x</i><sub><i>it</i></sub> + <i>α</i><sub><i>i</i></sub> + <i>γ</i><sub><i>t</i></sub> + <i>ε</i><sub><i>it</i></sub></div>
+<p class="note"><i>α</i><sub><i>i</i></sub> は店舗ごとの定数（対象の固定効果）、<i>γ</i><sub><i>t</i></sub> は月ごとの定数（時点の固定効果）です。<i>γ</i><sub><i>t</i></sub> は、その月に全ての店舗に同じだけ加わる影響を表します。</p>
+<p>やっていることは、図の3番目の操作です。各データから<b>その店舗の平均</b>と<b>その月の平均</b>を引き、引きすぎた分として全体の平均を足し戻します。</p>
+<div class="eq"><i>y</i><sub><i>it</i></sub> − <i>ȳ</i><sub><i>i</i></sub> − <i>ȳ</i><sub><i>t</i></sub> + <i>ȳ</i>　（<i>x</i> も同じように変換して、直線を引く）</div>
+<p>残るのは、「その店舗のいつもの水準と比べて、さらにその月の全店舗の動きと比べて、値引きが多かったときに、売上も多かったか」という変化です。</p>
+<details>
+  <summary>この計算が使える条件</summary>
+  <p>平均を引く上の計算で二方向固定効果モデルと同じ結果になるのは、全ての店舗が全ての月にそろって観測されている（欠けがない）データのときです。欠けがあるデータでは、分析ソフトが店舗のダミー変数と月のダミー変数を入れた回帰と同じ形で計算します。どちらの場合も、下の「分析ソフトでの書き方」のとおりに書けば正しく推定されます。</p>
+</details>
+
+<h3>注意点</h3>
+<ul>
+  <li><b>全ての対象で同じように変化する変数の効果は測れません。</b>その月の全国の物価や、全店舗に一斉に入った制度のように、どの店舗でも同じ値の変数は、月の固定効果と区別できず消えてしまいます。</li>
+  <li><b>店舗ごとに違う時期の変化は取り除けません。</b>ある店舗の近くにだけ競合店ができた、のような変化は残ります。</li>
+  <li><b>時期を取り除いた後に残る変化が小さくなります。</b>値引きの動きの多くが「年末はみんな増やす」という共通の動きだと、残った変化だけでは推定が不安定になります。</li>
+</ul>
+<details>
+  <summary>発展：政策の効果を測るとき（差の差の分析）の注意</summary>
+  <p>「ある制度を導入した自治体と、していない自治体」を比べるときにも二方向固定効果モデルがよく使われます。ただし、<b>導入した時期が対象ごとに違い</b>、しかも<b>効果の大きさが導入からの年数や時期によって変わる</b>場合には、二方向固定効果モデルの係数が、知りたい平均的な効果からずれることが近年の研究で知られています（Goodman-Bacon 2021、de Chaisemartin and D'Haultfœuille 2020 など）。導入時期がそろっていない政策の評価では、この点に対応した方法（Callaway and Sant'Anna 2021 など）を検討してください。</p>
+  <p>また、どの方法でも、係数を政策の効果として読むには、政策がなければ導入した対象としなかった対象の結果が同じ傾向で変化していたこと（<b>平行トレンド</b>）や、導入の前から政策の影響が出ていないこと、などの仮定が必要です。</p>
+  <p class="note">文献：<br>
+  Goodman-Bacon, A. (2021). Difference-in-differences with variation in treatment timing. <i>Journal of Econometrics</i>, 225(2), 254–277.<br>
+  de Chaisemartin, C., &amp; D'Haultfœuille, X. (2020). Two-way fixed effects estimators with heterogeneous treatment effects. <i>American Economic Review</i>, 110(9), 2964–2996.<br>
+  Callaway, B., &amp; Sant'Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. <i>Journal of Econometrics</i>, 225(2), 200–230.</p>
+</details>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p class="note">データは、1行が「1つの店舗の1か月」の縦長の形にしておきます。列の名前は、R の例では日本語（店舗、月、売上、値引き率）、Python の例では英語（store, month, sales, discount）にしています。</p>
+<h3>R（fixest パッケージ）</h3>
+<pre><code>library(fixest)
+m &lt;- feols(売上 ~ 値引き率 | 店舗, data = d, cluster = ~店舗)
+summary(m)
+# 二方向固定効果にするとき： | 店舗 + 月</code></pre>
+<h3>Python（linearmodels パッケージ）</h3>
+<pre><code>from linearmodels.panel import PanelOLS
+# month は数値か日付型にしておく（"2026-01" のような文字列のままでは動かない）
+df = df.set_index(["store", "month"])   # 対象、時点の順に索引にする
+m = PanelOLS.from_formula("sales ~ discount + EntityEffects", data=df)
+res = m.fit(cov_type="clustered", cluster_entity=True)
+print(res)
+# 二方向固定効果にするときの式：
+# "sales ~ discount + EntityEffects + TimeEffects"</code></pre>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>R の <code>feols</code>（fixest 0.13 以降）も Python の <code>PanelOLS</code> も、<b>固定効果を入れただけでは、通常の標準誤差</b>のままです。クラスターは自分で指定します。<code>feols</code> の古い版は、最初に書いた固定効果で自動的にクラスターしていたので、古い解説とは結果が違うことがあります。</p>
+<div class="ok">標準誤差は、<b>店舗でクラスターした</b>。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-15：作成。動く図は作り直し、店舗の差の大きさを変えるつまみと、分析ソフトでの書き方を足した。</li>
+  <li>2026-12-15：6節「二方向固定効果モデル」を追加（月の平均も引く動く図、式、注意点、差の差の分析での注意と文献）。</li>
+  <li>2026-12-15：統計用語集の表紙へ戻るリンクを先頭に足した。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // 作った仮のデータ。値引き率（%）は店舗ごとの水準 + 月ごとの上下。
+  var STORES = [
+    { name: "A店", color: "#0072B2", base: 100, x: [2, 5, 3, 6, 4, 4],       e: [ 0.8, -1.2,  0.5, -0.4,  1.0, -0.7] },
+    { name: "B店", color: "#E69F00", base: 80,  x: [7, 10, 8, 6, 9, 8],      e: [-0.6,  0.9, -1.1,  0.7,  0.2, -0.1] },
+    { name: "C店", color: "#009E73", base: 60,  x: [13, 10, 14, 12, 11, 12], e: [ 1.1, -0.3,  0.4, -1.0,  0.6, -0.8] },
+    { name: "D店", color: "#CC79A7", base: 40,  x: [16, 17, 14, 18, 15, 16], e: [-0.9,  0.5,  1.2, -0.6, -0.3,  0.1] }
+  ];
+  var BETA = 3;          // 同じ店舗の中での値引きの効果（万円 / 1ポイント）
+  var MID = 70, SHIFT = -30;
+
+  var svg = document.getElementById("chart");
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 640, H = 400, M = { l: 62, r: 18, t: 18, b: 52 };
+  var step = 1, gap = 1;
+  var shown = null;      // 今描いている点の位置（アニメーション用）
+
+  function data() {
+    var pts = [];
+    STORES.forEach(function (s, si) {
+      s.x.forEach(function (x, t) {
+        var y = MID + SHIFT + gap * (s.base - MID) + BETA * x + s.e[t];
+        pts.push({ s: si, x: x, y: y });
+      });
+    });
+    return pts;
+  }
+  function mean(a) { return a.reduce(function (p, c) { return p + c; }, 0) / a.length; }
+  function stats(pts) {
+    var mx = mean(pts.map(function (p) { return p.x; }));
+    var my = mean(pts.map(function (p) { return p.y; }));
+    var sxy = 0, sxx = 0;
+    pts.forEach(function (p) { sxy += (p.x - mx) * (p.y - my); sxx += (p.x - mx) * (p.x - mx); });
+    var bp = sxy / sxx;
+    var g = STORES.map(function (_, si) {
+      var q = pts.filter(function (p) { return p.s === si; });
+      return { mx: mean(q.map(function (p) { return p.x; })), my: mean(q.map(function (p) { return p.y; })),
+               xmin: Math.min.apply(null, q.map(function (p) { return p.x; })),
+               xmax: Math.max.apply(null, q.map(function (p) { return p.x; })) };
+    });
+    var wxy = 0, wxx = 0;
+    pts.forEach(function (p) {
+      var c = g[p.s]; wxy += (p.x - c.mx) * (p.y - c.my); wxx += (p.x - c.mx) * (p.x - c.mx);
+    });
+    pts.forEach(function (p) { p.dx = p.x - g[p.s].mx; p.dy = p.y - g[p.s].my; });
+    return { mx: mx, my: my, bp: bp, ap: my - bp * mx, bfe: wxy / wxx, g: g };
+  }
+  function niceTicks(lo, hi, n) {
+    var span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var stepv = [1, 2, 5, 10].map(function (k) { return k * mag; }).find(function (k) { return span / k <= n; }) || 10 * mag;
+    var out = [], v = Math.ceil(lo / stepv) * stepv;
+    for (; v <= hi + 1e-9; v += stepv) out.push(Math.round(v * 1e6) / 1e6);
+    return out;
+  }
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function fmt(v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1); }
+
+  function domain(pts) {
+    var xs, ys;
+    if (step === 3) {
+      xs = pts.map(function (p) { return p.dx; }); ys = pts.map(function (p) { return p.dy; });
+      var rx = Math.max.apply(null, xs.map(Math.abs)) * 1.25, ry = Math.max.apply(null, ys.map(Math.abs)) * 1.25;
+      return { x0: -rx, x1: rx, y0: -ry, y1: ry };
+    }
+    xs = pts.map(function (p) { return p.x; }); ys = pts.map(function (p) { return p.y; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var px = (x1 - x0) * 0.08, py = (y1 - y0) * 0.12 + 2;
+    return { x0: Math.max(0, x0 - px), x1: x1 + px, y0: y0 - py, y1: y1 + py };
+  }
+
+  function draw(animate) {
+    var pts = data(), st = stats(pts), d = domain(pts);
+    var sx = function (v) { return M.l + (v - d.x0) / (d.x1 - d.x0) * (W - M.l - M.r); };
+    var sy = function (v) { return H - M.b - (v - d.y0) / (d.y1 - d.y0) * (H - M.t - M.b); };
+    var target = pts.map(function (p) {
+      return step === 3 ? { cx: sx(p.dx), cy: sy(p.dy) } : { cx: sx(p.x), cy: sy(p.y) };
+    });
+    var from = (animate && shown) ? shown : target;
+
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    // 軸と目盛り
+    var gAx = el("g", { "font-size": "12", fill: "#57606a" });
+    niceTicks(d.x0, d.x1, 7).forEach(function (v) {
+      el("line", { x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b, stroke: "#eef1f4" }, gAx);
+      el("text", { x: sx(v), y: H - M.b + 18, "text-anchor": "middle" }, gAx).textContent = v;
+    });
+    niceTicks(d.y0, d.y1, 6).forEach(function (v) {
+      el("line", { x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }, gAx);
+      el("text", { x: M.l - 8, y: sy(v) + 4, "text-anchor": "end" }, gAx).textContent = v;
+    });
+    el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "none", stroke: "#d0d7de" });
+    el("text", { x: (M.l + W - M.r) / 2, y: H - 12, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent =
+      step === 3 ? "値引き率 − その店舗の平均（ポイント）" : "値引き率（%）";
+    var yl = el("text", { x: 16, y: (M.t + H - M.b) / 2, "text-anchor": "middle", "font-size": "13", fill: "#1f2328",
+      transform: "rotate(-90 16 " + (M.t + H - M.b) / 2 + ")" });
+    yl.textContent = step === 3 ? "売上 − その店舗の平均（万円）" : "売上（万円）";
+
+    // 直線
+    var clip = el("clipPath", { id: "plotclip" }, el("defs", {}));
+    el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b }, clip);
+    var gl = el("g", { "clip-path": "url(#plotclip)" });
+    if (step === 1 || step === 2) {
+      el("line", { x1: sx(d.x0), y1: sy(st.ap + st.bp * d.x0), x2: sx(d.x1), y2: sy(st.ap + st.bp * d.x1),
+        stroke: "#555", "stroke-width": step === 1 ? 2.5 : 1.5, "stroke-dasharray": step === 1 ? "" : "6 5",
+        opacity: step === 1 ? 1 : 0.6 }, gl);
+    }
+    if (step === 2) {
+      st.g.forEach(function (c, si) {
+        var a = c.xmin - 1, b = c.xmax + 1;
+        el("line", { x1: sx(a), y1: sy(c.my + st.bfe * (a - c.mx)), x2: sx(b), y2: sy(c.my + st.bfe * (b - c.mx)),
+          stroke: STORES[si].color, "stroke-width": 2.5 }, gl);
+      });
+    }
+    if (step === 3) {
+      el("line", { x1: sx(d.x0), y1: sy(st.bfe * d.x0), x2: sx(d.x1), y2: sy(st.bfe * d.x1),
+        stroke: "#1f2328", "stroke-width": 2.5 }, gl);
+    }
+
+    // 点
+    var circles = pts.map(function (p, i) {
+      return el("circle", { cx: from[i].cx, cy: from[i].cy, r: 6.5,
+        fill: step === 1 ? "#8c959f" : STORES[p.s].color, stroke: "#fff", "stroke-width": 1.5 });
+    });
+    if (animate && shown) {
+      var t0 = null, dur = 700;
+      var tick = function (ts) {
+        if (t0 === null) t0 = ts;
+        var k = Math.min(1, (ts - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        circles.forEach(function (c, i) {
+          c.setAttribute("cx", from[i].cx + (target[i].cx - from[i].cx) * e);
+          c.setAttribute("cy", from[i].cy + (target[i].cy - from[i].cy) * e);
+        });
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    shown = target;
+
+    document.getElementById("bPool").textContent = fmt(st.bp) + " 万円 / 1ポイント";
+    document.getElementById("bFe").textContent = fmt(st.bfe) + " 万円 / 1ポイント";
+    document.getElementById("gapVal").textContent = gap.toFixed(1) + " 倍";
+    var msg = {
+      1: "全ての点に1本の直線を引きました（通常の回帰分析）。傾きは " + fmt(st.bp) +
+         "。この直線だけを見ると、" + (st.bp < 0 ? "値引きするほど売上が下がるように見えます。" : "値引きするほど売上が上がるように見えます。"),
+      2: "店舗ごとに色を分けると、どの店舗の中でも、値引きを増やした月ほど売上が上がっています（色付きの平行な直線）。" +
+         (gap >= 0.3
+           ? "点線の全体の直線は、店舗の間の違い（客足の弱い店ほど値引きが多い）も拾っています。"
+           : "今のつまみでは店舗のもともとの差が小さいので、点線の全体の直線も、色付きの直線に近い傾きになります。"),
+      3: "各店舗のデータから、その店舗の平均を引きました。店舗ごとの切片の違いが消え、全ての店舗の点を、原点を通る1本の直線で表せます（点のばらつきは残ります）。" +
+         "この傾き " + fmt(st.bfe) + " が、固定効果モデルで測った値引きの効果です。"
+    };
+    document.getElementById("explain").textContent = msg[step];
+    var lg = document.getElementById("legend");
+    lg.innerHTML = "";
+    if (step === 1) {
+      var sp = document.createElement("span"); sp.style.setProperty("--c", "#8c959f"); sp.textContent = "店舗の区別なし"; lg.appendChild(sp);
+    } else {
+      STORES.forEach(function (s) {
+        var sp2 = document.createElement("span"); sp2.style.setProperty("--c", s.color); sp2.textContent = s.name; lg.appendChild(sp2);
+      });
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-step]"), function (b) {
+    b.addEventListener("click", function () {
+      step = Number(b.getAttribute("data-step"));
+      Array.prototype.forEach.call(document.querySelectorAll("[data-step]"), function (o) {
+        o.setAttribute("aria-pressed", o === b ? "true" : "false");
+      });
+      draw(true);
+    });
+  });
+  document.getElementById("gap").addEventListener("input", function (ev) {
+    gap = Number(ev.target.value); draw(false);
+  });
+  draw(false);
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  // 二方向固定効果の説明用の仮のデータ（7月〜12月、4店舗）。
+  var MONTHS = ["7月", "8月", "9月", "10月", "11月", "12月"];
+  var MCOL = ["#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c", "#08306b"];
+  var SCOL = ["#0072B2", "#E69F00", "#009E73", "#CC79A7"];
+  var SNAME = ["A店", "B店", "C店", "D店"];
+  var ALPHA = [50, 45, 40, 35], LEVEL = [3, 5, 7, 9];
+  var MSHIFT = [0, 1, 0, 1, 3, 5];          // 月に共通する値引きの動き（年末ほど多い）
+  var GAMMA = [0, 1, 0, 2, 8, 14];          // 月に共通する売上の動き（年末商戦）
+  var DEV = [[1, -1, 0, 1, -1, 0], [-1, 0, 1, -1, 0, 1], [0, 1, -1, 0, 1, -1], [1, 0, -1, 1, -1, 0]];
+  var ERR = [[0.4, -0.3, 0.2, -0.5, 0.3, -0.1], [-0.2, 0.5, -0.4, 0.1, -0.3, 0.3],
+             [0.3, -0.1, 0.4, -0.3, 0.2, -0.5], [-0.4, 0.2, -0.2, 0.5, -0.1, 0.0]];
+  var BETA = 2;
+  var NS = "http://www.w3.org/2000/svg", svg = document.getElementById("chart2");
+  var W = 640, H = 400, M = { l: 62, r: 18, t: 18, b: 52 };
+  var step = 1, shown = null;
+
+  var pts = [];
+  for (var i = 0; i < 4; i++) for (var t = 0; t < 6; t++) {
+    var x = LEVEL[i] + MSHIFT[t] + DEV[i][t];
+    pts.push({ i: i, t: t, x: x, y: ALPHA[i] + GAMMA[t] + BETA * x + ERR[i][t] });
+  }
+  function avg(f, filt) { var q = pts.filter(filt || function () { return true; }); return q.reduce(function (s, p) { return s + f(p); }, 0) / q.length; }
+  var gx = avg(function (p) { return p.x; }), gy = avg(function (p) { return p.y; });
+  var sx_ = [], sy_ = [], tx_ = [], ty_ = [];
+  for (i = 0; i < 4; i++) { sx_[i] = avg(function (p) { return p.x; }, function (p) { return p.i === i; }); sy_[i] = avg(function (p) { return p.y; }, function (p) { return p.i === i; }); }
+  for (t = 0; t < 6; t++) { tx_[t] = avg(function (p) { return p.x; }, function (p) { return p.t === t; }); ty_[t] = avg(function (p) { return p.y; }, function (p) { return p.t === t; }); }
+  pts.forEach(function (p) {
+    p.x1 = p.x - sx_[p.i]; p.y1 = p.y - sy_[p.i];
+    p.x2 = p.x - sx_[p.i] - tx_[p.t] + gx; p.y2 = p.y - sy_[p.i] - ty_[p.t] + gy;
+  });
+  function slope(kx, ky) { var a = 0, b = 0; pts.forEach(function (p) { a += p[kx] * p[ky]; b += p[kx] * p[kx]; }); return a / b; }
+  var b1 = slope("x1", "y1"), b2 = slope("x2", "y2");
+  function fmt(v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + " 万円 / 1ポイント"; }
+  document.getElementById("b1w").textContent = fmt(b1);
+  document.getElementById("b2w").textContent = fmt(b2);
+  document.getElementById("bTrue").textContent = fmt(BETA);
+
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; }
+  var R = (function () {
+    var mx = 0, my = 0;
+    pts.forEach(function (p) { mx = Math.max(mx, Math.abs(p.x1), Math.abs(p.x2)); my = Math.max(my, Math.abs(p.y1), Math.abs(p.y2)); });
+    return { x: Math.ceil(mx * 1.15), y: Math.ceil(my * 1.15) };
+  })();
+  var px = function (v) { return M.l + (v + R.x) / (2 * R.x) * (W - M.l - M.r); };
+  var py = function (v) { return H - M.b - (v + R.y) / (2 * R.y) * (H - M.t - M.b); };
+
+  function draw(animate) {
+    var kx = step === 3 ? "x2" : "x1", ky = step === 3 ? "y2" : "y1", b = step === 3 ? b2 : b1;
+    var target = pts.map(function (p) { return { cx: px(p[kx]), cy: py(p[ky]) }; });
+    var from = (animate && shown) ? shown : target;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var g = el("g", { "font-size": "12", fill: "#57606a" });
+    var xs = Math.max(1, Math.round(R.x / 4)), ys = Math.max(1, Math.round(R.y / 4));
+    for (var v = -Math.floor(R.x / xs) * xs; v <= R.x; v += xs) {
+      el("line", { x1: px(v), x2: px(v), y1: M.t, y2: H - M.b, stroke: v === 0 ? "#d0d7de" : "#eef1f4" }, g);
+      el("text", { x: px(v), y: H - M.b + 18, "text-anchor": "middle" }, g).textContent = v;
+    }
+    for (v = -Math.floor(R.y / ys) * ys; v <= R.y; v += ys) {
+      el("line", { x1: M.l, x2: W - M.r, y1: py(v), y2: py(v), stroke: v === 0 ? "#d0d7de" : "#eef1f4" }, g);
+      el("text", { x: M.l - 8, y: py(v) + 4, "text-anchor": "end" }, g).textContent = v;
+    }
+    el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "none", stroke: "#d0d7de" });
+    el("text", { x: (M.l + W - M.r) / 2, y: H - 12, "text-anchor": "middle", "font-size": "13", fill: "#1f2328" }).textContent =
+      step === 3 ? "値引き率（店舗の平均・月の平均を引き、全体の平均を足した値）" : "値引き率 − その店舗の平均（ポイント）";
+    var cy = (M.t + H - M.b) / 2;
+    el("text", { x: 16, y: cy, "text-anchor": "middle", "font-size": "13", fill: "#1f2328", transform: "rotate(-90 16 " + cy + ")" }).textContent =
+      step === 3 ? "売上（店舗の平均・月の平均を引き、全体の平均を足した値）" : "売上 − その店舗の平均（万円）";
+    var clip = el("clipPath", { id: "plotclip2" }, el("defs", {}));
+    el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b }, clip);
+    var gl = el("g", { "clip-path": "url(#plotclip2)" });
+    el("line", { x1: px(-R.x), y1: py(-R.x * b), x2: px(R.x), y2: py(R.x * b), stroke: "#1f2328", "stroke-width": 2.5 }, gl);
+    if (step === 3) el("line", { x1: px(-R.x), y1: py(-R.x * b1), x2: px(R.x), y2: py(R.x * b1), stroke: "#8c959f", "stroke-width": 1.5, "stroke-dasharray": "6 5" }, gl);
+    var circles = pts.map(function (p, k) {
+      return el("circle", { cx: from[k].cx, cy: from[k].cy, r: 6.5, fill: step === 1 ? SCOL[p.i] : MCOL[p.t], stroke: "#555", "stroke-width": 0.8 });
+    });
+    if (animate && shown) {
+      var t0 = null;
+      var tick = function (ts) {
+        if (t0 === null) t0 = ts;
+        var k = Math.min(1, (ts - t0) / 700), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        circles.forEach(function (c, j) {
+          c.setAttribute("cx", from[j].cx + (target[j].cx - from[j].cx) * e);
+          c.setAttribute("cy", from[j].cy + (target[j].cy - from[j].cy) * e);
+        });
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    shown = target;
+    var msg = {
+      1: "各店舗の平均を引きました（一方向の固定効果モデル）。直線の傾きは " + fmt(b1).replace(" 万円 / 1ポイント", "") +
+         " で、データを作るときに決めた効果 " + fmt(BETA).replace(" 万円 / 1ポイント", "") + " より大きく出ています。",
+      2: "点を月で色分けしました（濃いほど年末）。年末の点は、どの店舗でも右上に集まっています。年末はみんな値引きを増やし、年末商戦で売上も伸びるので、その分まで値引きの効果に見えていました。",
+      3: "店舗の平均を引いた後のデータから、さらに各月の平均を引きました（二方向の固定効果モデル）。年末に共通する動きが消え、傾きは " + fmt(b2).replace(" 万円 / 1ポイント", "") +
+         " になりました。点線は1番目の一方向の直線です。"
+    };
+    document.getElementById("explain2").textContent = msg[step];
+    var lg = document.getElementById("legend2"); lg.innerHTML = "";
+    (step === 1 ? SNAME : MONTHS).forEach(function (n, j) {
+      var s = document.createElement("span"); s.style.setProperty("--c", step === 1 ? SCOL[j] : MCOL[j]); s.textContent = n; lg.appendChild(s);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tw]"), function (btn) {
+    btn.addEventListener("click", function () {
+      step = Number(btn.getAttribute("data-tw"));
+      Array.prototype.forEach.call(document.querySelectorAll("[data-tw]"), function (o) { o.setAttribute("aria-pressed", o === btn ? "true" : "false"); });
+      draw(true);
+    });
+  });
+  draw(false);
+})();
+</script>
+</body>
+</html>

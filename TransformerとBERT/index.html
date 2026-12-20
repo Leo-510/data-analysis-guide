@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer と BERT：文脈を読んで、言葉の意味を決める</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、Transformer と BERT を説明する解説ページです。実際の日本語 BERT で計算した、文脈による「マウス」の意味の区別、注意（アテンション）の重み、意味による文の検索を図で見られます。クエリ・キー・バリュー、事前学習とファインチューニング、GPT との違い、卒業論文で文章を分類する手順、Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 自然言語処理・テキスト分析</nav>
+<h1>Transformer と BERT：文脈を読んで、言葉の意味を決める</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け、やや発展）。先に<a href="../単語のベクトル化/index.html">単語のベクトル化</a>を読むと分かりやすくなります</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>Transformer</b>（トランスフォーマー、2017年）は、文の中の言葉どうしの関係を一度に見て、<b>文脈に合わせて、言葉ごとに違うベクトルを作る</b>仕組みです。いまの翻訳、検索、生成AIのほとんどの土台になっています。</p>
+  <p><b>BERT</b>（バート、2018年）は、Transformer を使って大量の文章で学習した、<b>文章を読み取るためのモデル</b>です。少しの正解データを足して学習し直すだけで、文章の分類や検索に使えます。</p>
+  <p>中心にあるのが<b>注意</b>（アテンション）です。人が文を読むとき、「それ」が何を指すかを前の言葉に戻って確かめるように、<b>どの言葉をどれだけ参考にするか</b>を計算します。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：同じ「マウス」を、文脈で区別する</h2>
+<p>word2vec では、「マウス」のベクトルはいつも1つです。BERT は、文ごとに違うベクトルを作ります。下は、その言葉のベクトルを実際の日本語 BERT で計算し、<b>コサイン類似度</b>を表にしたものです。使ったのは、BERT を文の近さを測る用に調整したモデル（Sentence-BERT）です。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-m="mouse">マウス（動物／機械）</button><button type="button" data-m="market">市場（いちば／しじょう）</button></div>
+  <svg id="f1" viewBox="0 0 340 340" role="img" aria-label="文ごとの言葉のベクトルの類似度の表"></svg>
+  <ol class="slist" id="l1"></ol>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>人が意味を教えたのではなく、<b>周りの言葉</b>（「えさ」「ボタン」など）から区別しています。</p>
+</section>
+
+<section>
+<h2>3. 図で見る：注意（アテンション）</h2>
+<p>文「学生は食堂でおいしいカレーを食べた」を、同じ実際の BERT に入れたときの<b>注意の重み</b>です。言葉を押すと、その言葉のベクトルを作るときに、どの言葉をどれだけ参考にしたかが出ます。</p>
+<div class="fig">
+  <div class="steps" id="hb"></div>
+  <div class="toks" id="tk"></div>
+  <svg id="f2" viewBox="0 0 460 330" role="img" aria-label="選んだ言葉が参考にした言葉の重み"></svg>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>ヘッド</b>：注意の計算は、1つの層の中で12個並んで行われ、その1つ1つをヘッドと呼びます。ヘッドごとに、違う関係に注目することがあります。</li>
+  <li><b>層</b>：この計算を12回重ねて、だんだん文脈のしみ込んだベクトルにしていきます。</li>
+  <li><b>[CLS] と [SEP]</b> は、文の始まりと終わりの目印です。「おい／##しい」のように、言葉が切れ端（サブワード）に分かれることもあります。</li>
+</ul>
+<p>図の「ヘッド1」は、関係が見えやすいものを144個（12層 × 12個）の中から選んで載せました。<b>多くのヘッドは、人には意味が読み取りにくい形</b>をしています。注意の重みが大きいことを、「モデルがその言葉を理由に判断した」証拠とみなすことには、批判もあります。</p>
+</section>
+
+<section>
+<h2>4. 考え方：Transformer の中で起きていること</h2>
+<ol>
+  <li><b>切れ端に分ける</b>：文をトークンに分け、それぞれをベクトルに変えます。</li>
+  <li><b>位置の情報を足す</b>：注意の計算は語順を見ないので、「何番目の言葉か」を表す数値を足します。</li>
+  <li><b>注意を計算する</b>：どの言葉も、自分のベクトルから3つのベクトルを作ります。
+    <ul>
+      <li><b>クエリ</b>（Query）：何を探しているか</li>
+      <li><b>キー</b>（Key）：自分が何であるかの見出し</li>
+      <li><b>バリュー</b>（Value）：渡す中身</li>
+    </ul>
+    自分のクエリと、みんなのキーの合い具合を点数にし、合計が1になる重みに直して、バリューを混ぜ合わせます。</li>
+  <li><b>1語ずつ加工する</b>：混ぜた結果を、小さな計算の網（ニューラルネットワーク）に通します。</li>
+  <li><b>3と4を何層もくり返す</b></li>
+</ol>
+<div class="eq">注意 = softmax( <i>Q K</i><sup>T</sup> ÷ √<i>d</i> ) <i>V</i></div>
+<p><i>Q</i>・<i>K</i>・<i>V</i> は、クエリ・キー・バリューを並べた表、<i>d</i> は1つのヘッドのキーの数値の個数です。softmax は、言葉ごとに、点数を合計1の重みに直す計算です。学習を安定させるための細かい仕組み（残差接続、層正規化）は、ここでは省いています。前の方法（RNN）は言葉を1つずつ順に読んだので、離れた言葉の関係を忘れやすく、時間もかかりました。Transformer は<b>全部の言葉の組を一度に計算</b>できます。</p>
+</section>
+
+<section>
+<h2>5. BERT はどう学ぶか</h2>
+<ol>
+  <li><b>事前学習</b>：Wikipedia などの大量の文章で、<b>隠した言葉を当てる</b>問題を解きます（穴うめ、マスク言語モデル）。「学生は食堂で［　］を食べた」の穴を、<b>前と後ろの両方</b>を見て当てます。人が正解を付けなくても、文章そのものが問題と答えになります。はじめの BERT では、2つの文が続いているかを当てる問題も使いました。</li>
+  <li><b>ファインチューニング</b>（追加の学習）：目的に合わせた少なめの正解データ（例：回答とその分類）で、仕上げの学習をします。</li>
+</ol>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th></th><th>BERT の仲間</th><th>GPT の仲間（生成AI）</th></tr></thead>
+  <tbody>
+    <tr><td>使う部分</td><td>読む側（エンコーダー）</td><td>書く側（デコーダー）</td></tr>
+    <tr><td>学び方</td><td>隠した言葉を、前後を見て当てる</td><td>次の言葉を、前だけを見て当てる</td></tr>
+    <tr><td>得意なこと</td><td>分類、検索、固有表現の抽出</td><td>文章を作る、指示に答える</td></tr>
+    <tr><td>使うときに必要なもの</td><td>新しい分類を覚えさせるなら、正解を付けたデータ（学習ずみの分類器なら不要）</td><td>指示文（プロンプト）</td></tr>
+    <tr><td>結果の再現</td><td>同じモデルを手元に置けば、同じ結果になりやすい</td><td>サービスの更新や設定で、結果が変わることがある</td></tr>
+  </tbody>
+</table>
+</div>
+<p>続きは<a href="../生成AIの仕組み/index.html">生成AIの仕組み</a>のページにあります。</p>
+</section>
+
+<section>
+<h2 id="search">6. 図で見る：意味で探す</h2>
+<p>文のベクトルを使うと、同じ単語がなくても、意味の近い文を探せます。大学の3つの店についての54件の自由回答（<b>作った仮のデータ</b>）から、実際のモデルで探した結果です。</p>
+<div class="fig">
+  <div class="steps" id="sq"></div>
+  <div class="tablewrap"><table class="num tight"><thead><tr><th>見つかった回答（近い順）</th><th>類似度</th><th>質問文と共通する漢字・カタカナ</th></tr></thead><tbody id="t3"></tbody></table></div>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+</section>
+
+<section>
+<h2>7. 卒業論文で BERT を使うときの手順（文章の分類）</h2>
+<ol>
+  <li><b>分類の基準を文章で決める。</b>「料金への不満」とは何か、迷う例はどちらに入れるか。</li>
+  <li><b>2人以上で、一部に正解を付ける。</b>人どうしの一致の度合い（カッパ係数など）を出し、食い違った例は話し合って正解を決めます。一致が低いときは、分類の基準があいまいで、モデルの評価も当てになりません。基準を直してからやり直します。</li>
+  <li><b>データを、学習用・調整用・テスト用に分ける。</b>同じ人の文章が、学習用とテスト用の両方に入らないようにします。</li>
+  <li><b>簡単な方法と比べる。</b><a href="../頻度分析とTF-IDF/index.html">TF-IDF</a> と<a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>の組み合わせを先に試します。差が小さければ、説明しやすい方を選ぶ理由になります。</li>
+  <li><b>テスト用のデータで1回だけ評価する。</b>適合率（「該当」と判定したうち正しかった割合）、再現率（本当の「該当」のうち見つけた割合）、F1（その2つの調和平均）を、分類ごとに示します。</li>
+  <li><b>間違えた例を読む。</b>どんな文を間違えるかを書くと、結果の限界が伝わります。</li>
+</ol>
+</section>
+
+<section>
+<h2>8. 注意点</h2>
+<ul>
+  <li><b>モデルの名前と版を必ず書く。</b>「BERT を使った」だけでは足りません。日本語のモデルだけでも、何十種類もあります。</li>
+  <li><b>一度に読める長さに上限があります。</b>もとの BERT では、目印も含めて512トークンです。それより長い文は、段落に分けるか、途中で切る設定にします。設定によってはエラーで止まります。</li>
+  <li><b>正解率だけで判断しない。</b>「該当」が5%しかなければ、全部「非該当」でも95%正解です（<a href="../AUCとROC/index.html">AUC・ROC</a>）。</li>
+  <li><b>判定には必ず誤りがあります。</b>モデルの判定を次の<a href="../回帰分析の基本/index.html">回帰分析</a>に使うと、その誤りが係数にも影響します。</li>
+  <li><b>計算には時間がかかります。</b>ファインチューニングには、GPU のあるパソコンか、クラウドの環境が要ることが多くあります。ベクトルに変えるだけなら、数千件でもふつうのパソコンで動きます。</li>
+</ul>
+<div class="ng">BERT を使って自由回答を分類したところ、正解率は95%で、高い精度が得られた。</div>
+<div class="ok">○○（モデル名、版）を、2人で正解を付けた○件（カッパ係数 ○）で追加学習し、学習に使っていない○件で評価した。「料金への不満」（全体の○%）の適合率は○、再現率は○だった。TF-IDF とロジスティック回帰では、それぞれ○と○だった。</div>
+<p class="note">○には実際の値を入れます。</p>
+</section>
+
+<section>
+<h2>9. 分析ソフトでの書き方（Python）</h2>
+<p>後半の <code>df</code> は、列が <code>text</code>（文章）と <code>label</code>（人が付けた分類）の表です。</p>
+<pre><code># 準備：pip install torch transformers fugashi ipadic unidic-lite sentence-transformers sentencepiece scikit-learn
+# はじめの1回は、モデルのダウンロードが必要
+import torch
+from transformers import AutoTokenizer, AutoModel
+
+name = "sonoisa/sentence-bert-base-ja-mean-tokens-v2"   # 日本語の分割に fugashi などが必要
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name).eval()
+
+def word_vector(text, word):                  # 文の中の、その言葉のベクトル
+    x = tok(text, return_tensors="pt")
+    tokens = tok.convert_ids_to_tokens(x["input_ids"][0])
+    with torch.no_grad():
+        h = model(**x).last_hidden_state[0]
+    return h[tokens.index(word)]              # 切れ端に分かれると見つからない。2回出るときは最初だけ
+
+a = word_vector("白いマウスがえさを食べる", "マウス")
+b = word_vector("マウスの左ボタンを押す", "マウス")
+print(torch.cosine_similarity(a, b, dim=0))
+
+# 簡単な分類：文のベクトル ＋ ロジスティック回帰（ファインチューニングなし）
+from sentence_transformers import SentenceTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_predict
+from sklearn.metrics import classification_report
+
+X = SentenceTransformer("cl-nagoya/ruri-v3-310m").encode(df["text"].tolist())   # 文ベクトル用の別のモデル
+pred = cross_val_predict(LogisticRegression(max_iter=1000, class_weight="balanced"), X, df["label"], cv=5)
+print(classification_report(df["label"], pred))</code></pre>
+<p class="note">後半は、件数が数百件のときに試しやすい方法です。<code>cross_val_predict</code> は、データを5つに分け、予測する部分を学習に使わずに評価しています。件数が少ないときに、7節のテスト用のデータの代わりになります。ただし、この結果を見ながらモデルや設定を選ぶと、成績がよく見えすぎるので、最後に別のデータで確かめます。同じ人の回答が何件もあるときは、<code>GroupKFold</code> で人ごとに分けます。</p>
+</section>
+
+<section>
+<h2>10. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>11. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>
+  <a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>
+  <a href="../単語のベクトル化/index.html">単語のベクトル化</a>
+  <a href="../生成AIの仕組み/index.html">生成AIの仕組み</a>
+  <a href="../AUCとROC/index.html">AUC・ROC</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+</p>
+<ul class="note">
+  <li>Vaswani, A., et al. (2017). Attention is all you need. <i>Advances in Neural Information Processing Systems</i>, 30, 5998–6008.</li>
+  <li>Devlin, J., Chang, M.-W., Lee, K., &amp; Toutanova, K. (2019). BERT: Pre-training of deep bidirectional transformers for language understanding. <i>Proceedings of NAACL-HLT 2019</i>, 4171–4186.</li>
+  <li>Jain, S., &amp; Wallace, B. C. (2019). Attention is not explanation. <i>Proceedings of NAACL-HLT 2019</i>, 3543–3556.（注意の重みを理由とみなすことへの批判）</li>
+  <li>図の数値は、公開されている日本語モデル sonoisa/sentence-bert-base-ja-mean-tokens-v2（12層）で計算しました。</li>
+</ul>
+</section>
+
+<section>
+<h2>12. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。実際の日本語 BERT で、多義語のベクトル、注意の重み、意味による検索を見る図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  // 実際の日本語 BERT（12層）で計算した値
+  var BD = {"att":{"t":["[CLS]","学生","は","食堂","で","おい","##しい","カレー","を","食べ","た","[SEP]"],"h":[{"n":"最後の層の平均","w":[[0.006000000052154064,0.3499999940395355,0.013000000268220901,0.1080000028014183,0.009999999776482582,0.057999998331069946,0.006000000052154064,0.1850000023841858,0.006000000052154064,0.2199999988079071,0.017999999225139618,0.02199999988079071],[0.012000000104308128,0.257999986410141,0.039000000804662704,0.09600000083446503,0.05900000035762787,0.05900000035762787,0.01600000075995922,0.1589999943971634,0.03700000047683716,0.23199999332427979,0.02500000037252903,0.006000000052154064],[0.009999999776482582,0.25699999928474426,0.028999999165534973,0.15199999511241913,0.039000000804662704,0.041999999433755875,0.006000000052154064,0.1459999978542328,0.01600000075995922,0.23399999737739563,0.02500000037252903,0.041999999433755875],[0.004999999888241291,0.15000000596046448,0.04399999976158142,0.1720000058412552,0.061000000685453415,0.07599999755620956,0.028999999165534973,0.16699999570846558,0.035999998450279236,0.23899999260902405,0.01600000075995922,0.004000000189989805],[0.004999999888241291,0.16500000655651093,0.014999999664723873,0.2639999985694885,0.0430000014603138,0.08100000023841858,0.012000000104308128,0.16899999976158142,0.013000000268220901,0.1850000023841858,0.010999999940395355,0.039000000804662704],[0.006000000052154064,0.14499999582767487,0.05299999937415123,0.09799999743700027,0.06800000369548798,0.16099999845027924,0.028999999165534973,0.1459999978542328,0.02500000037252903,0.21799999475479126,0.032999999821186066,0.017000000923871994],[0.008999999612569809,0.1679999977350235,0.014999999664723873,0.07100000232458115,0.02500000037252903,0.15600000321865082,0.02199999988079071,0.23499999940395355,0.028999999165534973,0.1860000044107437,0.014000000432133675,0.0689999982714653],[0.006000000052154064,0.18400000035762787,0.039000000804662704,0.12600000202655792,0.054999999701976776,0.061000000685453415,0.03099999949336052,0.1770000010728836,0.03200000151991844,0.24699999392032623,0.026000000536441803,0.01600000075995922],[0.004000000189989805,0.15000000596046448,0.008999999612569809,0.07199999690055847,0.013000000268220901,0.02800000086426735,0.014000000432133675,0.3109999895095825,0.04899999871850014,0.2590000033378601,0.010999999940395355,0.08100000023841858],[0.004000000189989805,0.15700000524520874,0.027000000700354576,0.10000000149011612,0.02800000086426735,0.04100000113248825,0.019999999552965164,0.18799999356269836,0.028999999165534973,0.35100001096725464,0.03999999910593033,0.014000000432133675],[0.004999999888241291,0.24899999797344208,0.009999999776482582,0.09200000017881393,0.01600000075995922,0.04600000008940697,0.013000000268220901,0.17900000512599945,0.00800000037997961,0.3059999942779541,0.04500000178813934,0.03099999949336052],[0.06199999898672104,0.14800000190734863,0.041999999433755875,0.10899999737739563,0.05900000035762787,0.08900000154972076,0.057999998331069946,0.13600000739097595,0.054999999701976776,0.10199999809265137,0.08299999684095383,0.05700000002980232]]},{"n":"10層目のヘッド1","w":[[0.017999999225139618,0.1850000023841858,0.07599999755620956,0.05000000074505806,0.04500000178813934,0.039000000804662704,0.04600000008940697,0.03700000047683716,0.039000000804662704,0.035999998450279236,0.07500000298023224,0.35499998927116394],[0.017999999225139618,0.0010000000474974513,0.017999999225139618,0.00800000037997961,0.013000000268220901,0.01600000075995922,0.009999999776482582,0.028999999165534973,0.012000000104308128,0.061000000685453415,0.004000000189989805,0.8119999766349792],[0.07000000029802322,0.05999999865889549,0.19699999690055847,0.014000000432133675,0.05299999937415123,0.028999999165534973,0.04399999976158142,0.017000000923871994,0.04399999976158142,0.03400000184774399,0.07699999958276749,0.36000001430511475],[0.019999999552965164,0.02500000037252903,0.014999999664723873,0.0010000000474974513,0.026000000536441803,0.0010000000474974513,0.0020000000949949026,0.013000000268220901,0.023000000044703484,0.020999999716877937,0.06599999964237213,0.7889999747276306],[0.05299999937415123,0.06700000166893005,0.01600000075995922,0.10100000351667404,0.11699999868869781,0.050999999046325684,0.04100000113248825,0.02500000037252903,0.09099999815225601,0.16200000047683716,0.08100000023841858,0.19599999487400055],[0.0560000017285347,0.06499999761581421,0.02800000086426735,0.0020000000949949026,0.017999999225139618,0.0,0.003000000026077032,0.039000000804662704,0.009999999776482582,0.00800000037997961,0.03200000151991844,0.7379999756813049],[0.11100000143051147,0.029999999329447746,0.054999999701976776,0.004000000189989805,0.08299999684095383,0.004000000189989805,0.004000000189989805,0.050999999046325684,0.04899999871850014,0.004999999888241291,0.07400000095367432,0.5320000052452087],[0.02800000086426735,0.07800000160932541,0.008999999612569809,0.03099999949336052,0.03700000047683716,0.012000000104308128,0.006000000052154064,0.019999999552965164,0.04500000178813934,0.019999999552965164,0.024000000208616257,0.6890000104904175],[0.03799999877810478,0.057999998331069946,0.014999999664723873,0.050999999046325684,0.09300000220537186,0.027000000700354576,0.019999999552965164,0.21400000154972076,0.16699999570846558,0.061000000685453415,0.029999999329447746,0.22599999606609344],[0.03400000184774399,0.20999999344348907,0.013000000268220901,0.00800000037997961,0.017000000923871994,0.003000000026077032,0.0020000000949949026,0.006000000052154064,0.01600000075995922,0.0020000000949949026,0.07400000095367432,0.6150000095367432],[0.08399999886751175,0.0430000014603138,0.08399999886751175,0.027000000700354576,0.010999999940395355,0.007000000216066837,0.01600000075995922,0.013000000268220901,0.014000000432133675,0.026000000536441803,0.017000000923871994,0.6570000052452087],[0.07100000232458115,0.04800000041723251,0.07800000160932541,0.0430000014603138,0.06800000369548798,0.03200000151991844,0.04600000008940697,0.04500000178813934,0.07000000029802322,0.07199999690055847,0.11299999803304672,0.3149999976158142]]},{"n":"11層目のヘッド1","w":[[0.019999999552965164,0.4519999921321869,0.006000000052154064,0.11999999731779099,0.0020000000949949026,0.0020000000949949026,0.0010000000474974513,0.2759999930858612,0.003000000026077032,0.008999999612569809,0.08500000089406967,0.02500000037252903],[0.004000000189989805,0.125,0.0020000000949949026,0.032999999821186066,0.0020000000949949026,0.0010000000474974513,0.0010000000474974513,0.11299999803304672,0.0020000000949949026,0.0020000000949949026,0.007000000216066837,0.7070000171661377],[0.006000000052154064,0.5460000038146973,0.010999999940395355,0.08799999952316284,0.003000000026077032,0.006000000052154064,0.003000000026077032,0.23399999737739563,0.004999999888241291,0.020999999716877937,0.024000000208616257,0.05299999937415123],[0.007000000216066837,0.03400000184774399,0.0010000000474974513,0.050999999046325684,0.0010000000474974513,0.0020000000949949026,0.0010000000474974513,0.41499999165534973,0.006000000052154064,0.004999999888241291,0.0020000000949949026,0.47600001096725464],[0.004999999888241291,0.28299999237060547,0.009999999776482582,0.11299999803304672,0.01600000075995922,0.008999999612569809,0.00800000037997961,0.45100000500679016,0.006000000052154064,0.05700000002980232,0.02800000086426735,0.014999999664723873],[0.007000000216066837,0.03799999877810478,0.004000000189989805,0.03099999949336052,0.0010000000474974513,0.027000000700354576,0.007000000216066837,0.6949999928474426,0.012000000104308128,0.017000000923871994,0.008999999612569809,0.15199999511241913],[0.006000000052154064,0.03200000151991844,0.01899999938905239,0.04600000008940697,0.004000000189989805,0.041999999433755875,0.08900000154972076,0.656000018119812,0.026000000536441803,0.0430000014603138,0.017999999225139618,0.017999999225139618],[0.007000000216066837,0.023000000044703484,0.0020000000949949026,0.02800000086426735,0.0,0.0020000000949949026,0.0010000000474974513,0.5600000023841858,0.0020000000949949026,0.003000000026077032,0.004999999888241291,0.3659999966621399],[0.0020000000949949026,0.028999999165534973,0.0020000000949949026,0.05000000074505806,0.0010000000474974513,0.004000000189989805,0.004000000189989805,0.875,0.003000000026077032,0.01600000075995922,0.003000000026077032,0.010999999940395355],[0.003000000026077032,0.01600000075995922,0.003000000026077032,0.03400000184774399,0.004000000189989805,0.006000000052154064,0.003000000026077032,0.6430000066757202,0.014000000432133675,0.017999999225139618,0.0020000000949949026,0.2540000081062317],[0.017000000923871994,0.49399998784065247,0.00800000037997961,0.10400000214576721,0.006000000052154064,0.004999999888241291,0.004000000189989805,0.2160000056028366,0.003000000026077032,0.006000000052154064,0.0860000029206276,0.05000000074505806],[0.004000000189989805,0.04600000008940697,0.0010000000474974513,0.00800000037997961,0.0010000000474974513,0.0020000000949949026,0.0020000000949949026,0.05700000002980232,0.0010000000474974513,0.0020000000949949026,0.03799999877810478,0.8379999995231628]]}]},"mouse":{"S":["実験でマウスに薬を与えた","マウスは小さな動物だ","白いマウスがえさを食べる","研究室でマウスを飼っている","パソコンのマウスを動かす","マウスの左ボタンを押す","マウスとキーボードを買った","画面の上でマウスを使う"],"C":[[1.0,0.7490000128746033,0.703000009059906,0.8069999814033508,0.531000018119812,0.4449999928474426,0.5019999742507935,0.6150000095367432],[0.7490000128746033,1.0,0.7450000047683716,0.7820000052452087,0.5130000114440918,0.4830000102519989,0.47699999809265137,0.6019999980926514],[0.703000009059906,0.7450000047683716,1.0,0.6669999957084656,0.4259999990463257,0.4059999883174896,0.45500001311302185,0.5070000290870667],[0.8069999814033508,0.7820000052452087,0.6669999957084656,1.0,0.6150000095367432,0.46000000834465027,0.527999997138977,0.6769999861717224],[0.531000018119812,0.5130000114440918,0.4259999990463257,0.6150000095367432,1.0,0.6269999742507935,0.6800000071525574,0.8429999947547913],[0.4449999928474426,0.4830000102519989,0.4059999883174896,0.46000000834465027,0.6269999742507935,1.0,0.5419999957084656,0.6549999713897705],[0.5019999742507935,0.47699999809265137,0.45500001311302185,0.527999997138977,0.6800000071525574,0.5419999957084656,1.0,0.6629999876022339],[0.6150000095367432,0.6019999980926514,0.5070000290870667,0.6769999861717224,0.8429999947547913,0.6549999713897705,0.6629999876022339,1.0]]},"market":{"S":["朝の市場で魚を買った","市場に新鮮な野菜が並ぶ","港の市場は観光客でにぎわう","株式市場が大きく下落した","電力市場の価格が上がる","市場の競争が激しくなった"],"C":[[1.0,0.5860000252723694,0.6470000147819519,0.26899999380111694,0.3330000042915344,0.45500001311302185],[0.5860000252723694,1.0,0.5649999976158142,0.2809999883174896,0.2919999957084656,0.5230000019073486],[0.6470000147819519,0.5649999976158142,1.0,0.23000000417232513,0.22300000488758087,0.5130000114440918],[0.26899999380111694,0.2809999883174896,0.23000000417232513,1.0,0.2280000001192093,0.45899999141693115],[0.3330000042915344,0.2919999957084656,0.22300000488758087,0.2280000001192093,1.0,0.41100001335144043],[0.45500001311302185,0.5230000019073486,0.5130000114440918,0.45899999141693115,0.41100001335144043,1.0]]},"search":[{"q":"会計をもっと早くしてほしい","r":[[51,0.501],[32,0.487],[53,0.431],[39,0.409],[50,0.408]]},{"q":"落ち着いて作業できる場所がほしい","r":[[18,0.588],[25,0.53],[34,0.51],[17,0.446],[35,0.421]]},{"q":"お金を節約したい","r":[[0,0.467],[7,0.416],[39,0.404],[32,0.404],[47,0.384]]},{"q":"品ぞろえを充実させてほしい","r":[[42,0.548],[49,0.54],[15,0.481],[36,0.454],[29,0.435]]},{"q":"人が多すぎて座れない","r":[[1,0.59],[12,0.559],[6,0.518],[24,0.445],[46,0.424]]}],"docs":[[0,"値段が安いのに量が多くて助かります。"],[0,"昼休みは混雑していて席が見つからない。"],[0,"カレーがおいしいので毎週食べています。"],[0,"行列が長くて昼休みが終わってしまう。"],[0,"定食の種類が多くて飽きません。"],[0,"安いけれど味が薄いと感じることがある。"],[0,"席が少ないので昼休みは友達と座れない。"],[0,"ご飯の大盛りが無料なのがうれしい。"],[0,"混雑を減らすために営業時間を長くしてほしい。"],[0,"唐揚げ定食がおいしくて量も多い。"],[0,"行列が長いので別の店に行くことが多い。"],[0,"野菜のメニューを増やしてほしい。"],[0,"昼休みの混雑がひどくて席を探すのが大変だ。"],[0,"カレーは安いし量も多いので満足しています。"],[0,"定食の値段が上がったのが残念です。"],[0,"席の数を増やしてほしい。"],[0,"カレーの味が日によって違う気がする。"],[0,"安い定食があるので一人暮らしには助かる。"],[1,"静かな雰囲気で勉強に集中できる。"],[1,"コーヒーの値段が少し高いと思う。"],[1,"コンセントがある席が多くて便利です。"],[1,"ケーキとコーヒーがおいしい。"],[1,"雰囲気がよくて友達とゆっくり話せる。"],[1,"値段が高いので毎日は行けない。"],[1,"勉強する学生が多くて席が空いていない。"],[1,"静かなので課題をするときに使っています。"],[1,"コーヒーの香りがよくて落ち着く。"],[1,"もう少し安いメニューがあるとうれしい。"],[1,"おしゃれな雰囲気で気に入っている。"],[1,"コンセントの数を増やしてほしい。"],[1,"ケーキの種類が少ないのが残念です。"],[1,"夜まで営業していると勉強に使いやすい。"],[1,"コーヒーを飲みながら課題を進められて便利だ。"],[1,"値段は高いけれど雰囲気がよいので満足です。"],[1,"静かな席が多くて集中できます。"],[1,"音楽が静かで勉強しやすい。"],[2,"おにぎりとパンの種類が多くて便利です。"],[2,"夕方に行くと弁当が売り切れている。"],[2,"レジが少なくて並ぶ時間が長い。"],[2,"授業の間にすぐ買えるので助かります。"],[2,"パンがおいしいので朝によく買います。"],[2,"弁当の値段が少し高いと感じる。"],[2,"売り切れが多いので数を増やしてほしい。"],[2,"レジの行列が長くて授業に遅れそうになる。"],[2,"新しいパンが毎週出るのがうれしい。"],[2,"おにぎりは安いので朝ご飯に買っています。"],[2,"昼休みはレジが混雑していて入れない。"],[2,"文房具も買えて便利だ。"],[2,"夕方にはパンがほとんど残っていない。"],[2,"弁当の種類を増やしてほしい。"],[2,"授業の前にコーヒーを買えるのが便利です。"],[2,"電子マネーが使えて支払いが早い。"],[2,"売り切れの弁当が多くて残念です。"],[2,"朝早くから営業しているので助かる。"]]}, SH = ["中央食堂", "北カフェ", "売店"];
+  var KIND = { mouse: [4, "動物のマウス", "機械のマウス"], market: [3, "「いちば」と読む市場", "「しじょう」と読む市場"] }, mk = "mouse";
+  function draw1() {
+    var D = BD[mk], n = D.S.length, svg = $("f1"), c = 300 / n, K = KIND[mk]; clear(svg); press("data-m", mk);
+    D.C.forEach(function (r, i) {
+      el(svg, "text", { x: 14, y: 30 + c * (i + 0.5) + 5, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, i + 1); el(svg, "text", { x: 30 + c * (i + 0.5), y: 20, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, i + 1);
+      r.forEach(function (v, j) { var t = Math.max(0, Math.min(1, (v - 0.2) / 0.65)); el(svg, "rect", { x: 30 + c * j, y: 30 + c * i, width: c - 2, height: c - 2, fill: "#0072B2", "fill-opacity": (0.04 + 0.9 * t).toFixed(2) }); el(svg, "text", { x: 30 + c * (j + 0.5) - 1, y: 30 + c * (i + 0.5) + 4, "text-anchor": "middle", "font-size": 12, fill: t > 0.55 ? "#fff" : "#1f2328" }, i === j ? "1" : v.toFixed(2).replace("0.", ".")); });
+    });
+    var m = 29 + c * K[0]; el(svg, "line", { x1: 30, x2: 330, y1: m, y2: m, stroke: "#D55E00", "stroke-width": 2.5 }); el(svg, "line", { x1: m, x2: m, y1: 30, y2: 330, stroke: "#D55E00", "stroke-width": 2.5 });
+    var l = $("l1"); clear(l); D.S.forEach(function (s) { var li = document.createElement("li"); li.textContent = s; l.appendChild(li); });
+    var A = [], B = [], X = []; for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) (j < K[0] ? A : i >= K[0] ? B : X).push(D.C[i][j]);
+    var av = function (a) { return (sum(a) / a.length).toFixed(2); };
+    $("e1").textContent = "1〜" + K[0] + "番は" + K[1] + "、" + (K[0] + 1) + "〜" + n + "番は" + K[2] + "の文です。類似度の平均は、" + K[1] + "どうしで " + av(A) + "、" + K[2] + "どうしで " + av(B) + "、違う意味の間で " + av(X) + " でした。" + (mk === "mouse" ? "同じ「マウス」でも、意味が違うとベクトルが離れています。" : "「いちば」どうしは近い一方、「しじょう」の文どうしは、株式・電力・競争と話題が違うためか、あまり近くありません。きれいに2つに分かれるとは限らない例です。");
+  }
+  onAll("data-m", function (v) { mk = v; draw1(); }); draw1();
+
+  var T = BD.att.t, hi = 2, sel = T.indexOf("食べ");
+  BD.att.h.forEach(function (h, i) { var b = document.createElement("button"); b.type = "button"; b.textContent = h.n; b.setAttribute("data-h", i); $("hb").appendChild(b); });
+  function draw2() {
+    press("data-h", hi); var W = BD.att.h[hi].w[sel], b = $("tk"); clear(b);
+    T.forEach(function (t, i) { var d = document.createElement("button"); d.type = "button"; d.className = "tkb" + (i === sel ? " c" : ""); d.textContent = t; d.setAttribute("aria-pressed", String(i === sel)); if (i !== sel) d.style.background = "rgba(230,159,0," + Math.min(0.9, W[i] * 1.2).toFixed(2) + ")"; d.addEventListener("click", function () { sel = i; draw2(); }); b.appendChild(d); });
+    var svg = $("f2"); clear(svg); T.forEach(function (t, i) { var y = 2 + i * 27; el(svg, "text", { x: 92, y: y + 17, "text-anchor": "end", "font-size": 14, "font-weight": i === sel ? 700 : 400, fill: "#1f2328" }, t); el(svg, "rect", { x: 100, y: y + 2, width: Math.max(1, 290 * W[i]), height: 19, fill: "#E69F00" }); el(svg, "text", { x: 106 + 290 * W[i], y: y + 17, "font-size": 13, fill: "#1f2328" }, pct(W[i], 0)); });
+    var o = W.map(function (w, i) { return [w, i]; }).sort(function (x, y) { return y[0] - x[0]; });
+    $("e2").textContent = "「" + T[sel] + "」のベクトルを作るとき、一番重く参考にしたのは「" + T[o[0][1]] + "」（" + pct(o[0][0], 0) + "）、次が「" + T[o[1][1]] + "」（" + pct(o[1][0], 0) + "）です。" + (hi === 2 && T[sel] === "食べ" ? "「何を食べたか」にあたる言葉に強く注目しています。" : hi === 1 && T[sel] === "食べ" ? "目印の [SEP] を除くと「学生」の重みが一番大きく、「だれが食べたか」にあたる言葉に注目していると読めます。" : hi === 0 ? "最後の層の12個のヘッドの平均です。平均すると、ヘッドごとの特徴がならされて読み取りにくくなります。" : "");
+  }
+  onAll("data-h", function (v) { hi = +v; draw2(); }); draw2();
+
+  var si = 4;
+  BD.search.forEach(function (q, i) { var b = document.createElement("button"); b.type = "button"; b.textContent = q.q; b.setAttribute("data-q", i); $("sq").appendChild(b); });
+  function chars(s) { return (s.match(/[\u4E00-\u9FFF\u30A0-\u30FF]/g) || []).filter(function (c, i, a) { return a.indexOf(c) === i; }); }
+  function draw3() {
+    press("data-q", si); var Q = BD.search[si], c = chars(Q.q); clear($("t3"));
+    Q.r.forEach(function (r) { var d = BD.docs[r[0]], k = chars(d[1]).filter(function (x) { return c.indexOf(x) >= 0; }); row($("t3"), ["［" + SH[d[0]] + "］" + d[1], r[1].toFixed(2), k.length ? k.join("、") : "なし"]); });
+    $("e3").textContent = ["「会計を早く」という要望に対して、「支払いが早い」という満足の声が1番に来ました。話題は近くても、要望と満足の違いは区別できていません。見つかった文は必ず読みます。", "「落ち着いて作業できる」という言葉はなくても、「静か」「集中」「課題」の回答が見つかりました。4番目のように、あまり関係のない文も混ざります。", "「節約」という言葉はありませんが、「安い」「無料」の回答が見つかりました。3番目からは、関係が薄くなっています。", "「品ぞろえ」という言葉はなくても、「種類を増やして」「売り切れが多い」が見つかりました。3番目の「席の数」は、「増やしてほしい」という言い方が似ているためかもしれません。", "「混雑」という言葉を使わずにたずねて、混雑と席不足の回答が上位に並びました。単語の一致で探す方法では、見つけにくい回答です。"][si];
+  }
+  onAll("data-q", function (v) { si = +v; draw3(); }); draw3();
+})();
+</script>
+</body>
+</html>

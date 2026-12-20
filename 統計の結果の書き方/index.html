@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>統計の結果の書き方：方法・向き・大きさ・確かさ・人数を、文と表で伝える</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、卒業論文で統計分析の結果を本文と表に書く方法を説明する解説ページです。t検定、カイ二乗検定、相関、重回帰分析の4つの例で、方法の名前、記述統計と人数、向きと大きさ、信頼区間、検定統計量と自由度と p値、図表番号を入れたり外したりして結果の文がどう変わるかを確かめられます。回帰分析の結果を、ソフトの出力のまま貼るのではなく、係数と標準誤差を並べた論文の表に作り直す図もあります。APA（アメリカ心理学会）の書き方と経済学の慣習の違い、数値の桁と記号の書き方、よくある誤りを説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .93rem; margin: 6px 0 10px; }
+  .checks label { white-space: nowrap; cursor: pointer; }
+  .sentence { background: #fff; border: 2px solid var(--accent); border-radius: 6px; padding: 12px 14px; font-size: 1rem; }
+  .sentence i, .tbl i { font-family: "Times New Roman", serif; }
+  .explain { min-height: 3em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .explain ul { margin: 4px 0 0; padding-left: 1.2em; }
+  .readout { font-size: .92rem; margin-top: 8px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.08rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.tbl { border: none; font-variant-numeric: tabular-nums; }
+  table.tbl th, table.tbl td { border: none; padding: 3px 10px; text-align: center; font-weight: 400; background: none; white-space: nowrap; }
+  table.tbl td:first-child, table.tbl th:first-child { text-align: left; white-space: normal; min-width: 7.5em; }
+  table.tbl thead tr:first-child th { border-top: 2px solid var(--ink); }
+  table.tbl thead tr:last-child th { border-bottom: 1px solid var(--ink); }
+  table.tbl tr.sep td { border-top: 1px solid var(--ink); }
+  table.tbl tr.last td { border-bottom: 2px solid var(--ink); }
+  table.tbl td.se { color: var(--sub); font-size: .88rem; padding-top: 0; }
+  .tcap { font-weight: 600; font-size: .95rem; margin-top: 4px; }
+  .tnote { font-size: .82rem; color: var(--sub); margin: 2px 0 0; }
+  pre.raw { font-size: .78rem; line-height: 1.45; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 推定・検定の基本</nav>
+<h1>統計の結果の書き方：方法・向き・大きさ・確かさ・人数を、文と表で伝える</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>結果の文には、<b>どの方法で</b>、<b>何人のデータから</b>、<b>どちらの向きに</b>、<b>どれくらいの大きさ</b>の差や関係が、<b>どれくらいの確かさで</b>見られたかを書き、それを示す<b>図表の番号</b>を添えます。「有意だった」だけでは、読み手はこのほとんどが分かりません。</p>
+  <p>書式（記号や桁の書き方）は分野ごとに慣習があります。心理学などでは APA（アメリカ心理学会）の書き方が、経済学では回帰の結果を係数と標準誤差の表で示す書き方が標準です。どちらでも、<b>何を書くか</b>はほぼ同じです。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る</h2>
+
+<h3>図1：結果の文に、何を入れるか</h3>
+<p>分析の種類を選び、文に入れる要素のチェックを付けたり外したりしてください。数値はすべて<b>作った仮のデータ</b>から、このページの中で計算しています。初めは「p値などの検定の結果」だけが入った、卒業論文でよく見る形です。</p>
+<div class="fig">
+  <div class="steps" id="anaBtns">
+    <button type="button" data-ana="t" aria-pressed="true">2つのグループの平均（t検定）</button>
+    <button type="button" data-ana="chi" aria-pressed="false">割合の違い（カイ二乗検定）</button>
+    <button type="button" data-ana="r" aria-pressed="false">2つの数値の関係（相関）</button>
+    <button type="button" data-ana="reg" aria-pressed="false">ほかの要因をそろえた関係（重回帰）</button>
+  </div>
+  <p class="note" id="anaSetting"></p>
+  <div class="checks" id="elChecks"></div>
+  <div class="steps">
+    <button type="button" id="allOn">全部入れる</button>
+    <button type="button" id="onlyP">検定の結果だけにもどす</button>
+  </div>
+  <div class="sentence" id="sentence" aria-live="polite"></div>
+  <div class="readout" id="elCount"></div>
+  <div class="explain" id="missing"></div>
+</div>
+
+<h3>図2：回帰分析の結果は、ソフトの出力を貼らずに表に作り直す</h3>
+<p>図1の重回帰と同じ<b>作った仮のデータ</b>（80人）です。ボタンで、ソフトの出力のままの形と、論文の表に作り直した形を見比べてください。</p>
+<div class="fig">
+  <div class="steps" id="tblBtns">
+    <button type="button" data-tbl="raw" aria-pressed="true">ソフトの出力（を模した例）</button>
+    <button type="button" data-tbl="se" aria-pressed="false">論文の表（係数と標準誤差）</button>
+    <button type="button" data-tbl="ci" aria-pressed="false">論文の表（係数と信頼区間）</button>
+  </div>
+  <div class="checks"><label><input type="checkbox" id="stars"> 有意水準の印（*）を付ける</label></div>
+  <div id="tblOut"></div>
+  <div class="explain" id="tblMsg"></div>
+</div>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+
+<h3>結果の文に入れる6つの要素</h3>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>要素</th><th>書くこと</th><th>ないと読み手が分からないこと</th></tr></thead>
+  <tbody>
+    <tr><td>方法</td><td>検定やモデルの名前（Welch の t検定、最小二乗法による重回帰など）、標準誤差の種類</td><td>どの計算をしたか。同じデータでも方法が違えば p値は変わります</td></tr>
+    <tr><td>記述統計と人数</td><td>グループごとの平均・標準偏差・人数、割合とその分母</td><td>もとのデータの姿と、何人から言えることか</td></tr>
+    <tr><td>向きと大きさ</td><td>どちらが高いか、元の単位でどれくらいか（点、%、円）、必要なら<a href="../効果量/index.html">効果量</a></td><td>差や関係が、実際に意味のある大きさか</td></tr>
+    <tr><td>確かさ（不確実性）</td><td><a href="../信頼区間/index.html">信頼区間</a>、回帰では標準誤差</td><td>推定がどれくらいぶれうるか</td></tr>
+    <tr><td>検定の結果</td><td>検定統計量、<a href="../自由度/index.html">自由度</a>、<a href="../p値と統計的に有意/index.html">p値</a>（できるだけ具体的な値）</td><td>偶然でも出る程度の差や関係か</td></tr>
+    <tr><td>図表番号</td><td>「表2」「図3のモデル(2)」</td><td>どの図表を見れば確かめられるか</td></tr>
+  </tbody>
+</table>
+</div>
+<p>検定の結果は6つのうちの1つにすぎません。「有意だった」を中心にせず、<b>向きと大きさ</b>を主語にして書き、確かさと検定の結果を括弧に入れる形が読みやすくなります。分析の名前を書くのは、研究手法の章でくわしく書いた方法と、結果のどの数値が対応するかを示すためです。</p>
+<p>6つは書き漏れを防ぐための点検項目で、すべてを1文に詰め込む必要はありません。記述統計は表に回してもよく、検定をしない分析では検定の結果は要りません。</p>
+
+<h3>分析ごとの書き方の型</h3>
+<p>記号は斜体（<i>t</i>、<i>p</i>、<i>r</i>、<i>M</i>、<i>SD</i>、<i>N</i>）で書くのが一般的です。ギリシャ文字（χ、η、β など）は斜体にしません。日本語の文の中でも、記号と数値は半角で書きます。</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>分析</th><th>括弧の中に書く例</th></tr></thead>
+  <tbody>
+    <tr><td>t検定</td><td><i>t</i>(57.6) = 3.27、<i>p</i> = 0.002、差の95%信頼区間 3.9〜16.1点、<i>d</i> = 0.82（Welch の t検定では、自由度が整数にならないことがあります）</td></tr>
+    <tr><td>分散分析</td><td><i>F</i>(2, 87) = 4.21、<i>p</i> = 0.018、η² = 0.09（一元配置分散分析では、グループ間の自由度、グループ内の自由度の順）</td></tr>
+    <tr><td>カイ二乗検定</td><td>χ²(2, <i>N</i> = 200) = 13.65、<i>p</i> = 0.001、Cramér の <i>V</i> = 0.26</td></tr>
+    <tr><td>Mann–Whitney の U 検定</td><td><i>U</i> = 312、<i>p</i> = 0.024、各グループの中央値と人数、効果量 <i>r</i></td></tr>
+    <tr><td>相関</td><td><i>r</i> = 0.51、95%信頼区間 0.24〜0.71、<i>p</i> &lt; 0.001、<i>n</i> = 40</td></tr>
+    <tr><td>回帰</td><td>係数 1.6（標準誤差 0.32、95%信頼区間 1.0〜2.2）、<i>p</i> &lt; 0.001。本文では主な係数だけを書き、全体は表で示します</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">表の数値は書き方の例です。t検定・カイ二乗検定・相関・回帰の値は図1の初めの状態のデータから計算した値で、分散分析と U 検定の値は形を示すための仮の数値です。</p>
+
+<h3>数値の書き方</h3>
+<ul>
+  <li><b>桁をそろえる</b>：元のデータの精度と、読み手に必要な細かさで決めます。平均や係数は小数第1〜2位、相関係数や効果量は小数第2位が目安です。同じ種類の数値は、本文と表で同じ桁にします。ソフトが出す 8桁の小数をそのまま写しません。</li>
+  <li><b>p値</b>：小数第2〜3位までの具体的な値で書き（<i>p</i> = 0.037）、0.001 より小さいときは <i>p</i> &lt; 0.001 と書きます。<i>p</i> = 0.000 とは書きません（p値は 0 にはなりません）。「<i>p</i> &lt; 0.05」だけで済ませるより、値を書く方が情報が多くなります。</li>
+  <li><b>丸める前の値で判定する</b>：有意かどうかは、丸める前の p値で決めます。0.0496 と 0.0504 はどちらも小数第3位では 0.050 になるので、境目では桁を増やして書きます。</li>
+  <li><b>先頭の 0</b>：APA では、絶対値が 1 を超えない値（<i>p</i>、<i>r</i> など）だけ先頭の 0 を省き「<i>p</i> = .037」「<i>r</i> = −.45」と書きます。1 を超えうる値（<i>d</i>、<i>SD</i>、係数）には 0 を付けます（<i>d</i> = 0.82）。日本語の卒業論文ではどれにも 0 を付けることが多く、どちらでもよいので論文の中で統一します。</li>
+  <li><b>マイナスの符号</b>：負の係数や相関を書くとき、符号を落とさないようにします。符号の意味（順位は小さいほど上位、など）も添えます。</li>
+  <li><b>単位</b>：「1.6点」「1時間あたり」のように単位を付けます。対数を使ったモデルでは、どの変数を対数にしたかで係数の読み方（%で読むか、元の単位で読むか）が変わるので、読み方を書きます。</li>
+</ul>
+
+<h3>表と図</h3>
+<ul>
+  <li>表は番号とタイトルを<b>上</b>に、図は番号とタイトルを<b>下</b>に置くのが、ゼミの執筆ガイダンスと日本語の論文でよく見る形です（APA 第7版では、図も番号とタイトルを上に置きます）。どちらの場合も、本文から「表2に示す」と番号で参照します。</li>
+  <li>ソフトの出力をそのまま貼りません（図2）。読み手が比べたい数値だけを並べ、桁をそろえ、変数名をプログラムの名前（<code>study_h</code>）ではなく言葉（勉強時間（時間/週））にします。</li>
+  <li>表の下の注に、標準誤差の種類、星の意味（使う場合）、データの出所を書きます。</li>
+  <li>回帰の表には、観測数（<i>N</i>）、決定係数か<a href="../自由度調整済み決定係数/index.html">自由度調整済み決定係数</a>、固定効果やほかの変数を入れたかどうかを、各モデルの列の下に書きます。</li>
+</ul>
+
+<h3>APA の書き方と、経済学の慣習</h3>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>項目</th><th>心理学・教育学でよく見る書き方（APA）</th><th>経済学（実証研究）でよく見る書き方</th></tr></thead>
+  <tbody>
+    <tr><td>よく使われる分析の例</td><td>グループの比較（t検定、分散分析）、相関、尺度得点</td><td>回帰分析（パネルデータ、固定効果、操作変数など）</td></tr>
+    <tr><td>大きさの示し方</td><td>効果量（<i>d</i>、η²、<i>r</i>）と信頼区間</td><td>係数を元の単位で読む。弾力性（説明変数が1%増えたときの目的変数の変化率）で示すこともある。標準化した効果量はあまり使わない</td></tr>
+    <tr><td>確かさの示し方</td><td>信頼区間と p値を本文に書く</td><td>表で係数の下の括弧に標準誤差（頑健な標準誤差や<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>）。種類を注に書く</td></tr>
+    <tr><td>有意の印（*）</td><td>本文では p値を書く。表では印を使うこともある</td><td>表で使うことが多い。ただし雑誌によっては印を付けず、標準誤差だけを示すよう求める</td></tr>
+    <tr><td>書式</td><td>英字の記号は斜体、1を超えない値の先頭の 0 を省く、など細かい決まりがある</td><td>雑誌ごとの規程に従う</td></tr>
+  </tbody>
+</table>
+</div>
+<p>アンケートや実験でグループを比べる論文は APA の書き方がよく合い、回帰が中心の論文は経済学の表の形が自然です。どちらの場合も、ゼミの執筆ガイダンスに書式の決まりがあればそれを優先し、なければ、自分の分野の先行研究の書き方に合わせて論文の中で統一します。日本語で心理学に近い分野の書き方を確かめたいときは、日本心理学会の「執筆・投稿の手びき」が参考になります。</p>
+</section>
+
+<section>
+<h2>4. 読み違い・書き違い</h2>
+<div class="ng">有意差が認められた（<i>p</i> = 0.000）。</div>
+<div class="ok">新しい教材の学生は、従来の教材の学生より平均点が 10.0点高かった（差の95%信頼区間 3.9〜16.1点、Welch の t検定 <i>t</i>(57.6) = 3.27、<i>p</i> = 0.002、Cohen の <i>d</i> = 0.82、表1）。</div>
+<div class="ng">有意差がなかったので、2つの教材の効果は同じである。</div>
+<div class="ok">平均点の差は 1.8点で、統計的に有意ではなかった（95%信頼区間 −3.9〜7.5点、<i>p</i> = 0.53）。信頼区間が広いので、効果がないとも、大きな効果があるとも言えない。</div>
+<div class="ng">勉強時間と得点に有意な相関があったので、勉強時間を増やすと得点が上がることが証明された。</div>
+<div class="ok">勉強時間が長い学生ほど得点が高い傾向があった（<i>r</i> = 0.51、<i>p</i> &lt; 0.001）。観察データの相関なので、勉強時間が得点を上げたとは断定できない。</div>
+<div class="ng">勉強時間の係数は 1.59794240 で、*** が付いた。</div>
+<div class="ok">教材とアルバイト時間をそろえたうえで、勉強時間が1時間長いと、得点は平均 1.6点高かった（頑健な標準誤差 0.32、<i>p</i> &lt; 0.001、表3のモデル(2)）。</div>
+<div class="ng">決定係数が 0.42 と低いので、この分析には意味がない。</div>
+<div class="ok">決定係数はモデル全体で得点のばらつきをどれだけ説明できたかで、個々の係数の推定の精度とは別のものである。勉強時間の係数は 1.60（95%信頼区間 0.96〜2.24）で、モデル全体の当てはまりと、係数の推定の精度は分けて評価する。</div>
+<p class="note">ここの数値は書き方を示すためのものです。1つ目の誤りの例の <i>p</i> = 0.000 と、2つ目の例は仮の数値で、それ以外は図1・図2のデータから計算した値です。</p>
+</section>
+
+<section>
+<h2>5. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>標準偏差と標準誤差</td><td>標準偏差（<i>SD</i>）はデータ1つ1つのばらつき。標準誤差（<i>SE</i>）は平均や係数などの推定値のぶれ。記述統計には標準偏差、推定の確かさには標準誤差か信頼区間を書きます</td></tr>
+    <tr><td>p値と有意水準</td><td>p値は、差や関連がないという仮説（帰無仮説）と検定の前提が正しいとしたとき、今回と同じかそれ以上に極端な結果が出る確率で、帰無仮説が正しい確率ではありません。有意水準（0.05 など）は分析の前に決める判定の基準です。両方を区別して書きます</td></tr>
+    <tr><td>統計的に有意と実質的に重要</td><td>前者は偶然では説明しにくいこと、後者は差や関係が実際に意味のある大きさであること。人数が多いと、ごく小さな差でも有意になります</td></tr>
+    <tr><td>決定係数と係数の有意性</td><td>前者はモデル全体の当てはまり、後者はその係数が 0 だという仮説とデータが合うかどうか。係数の推定の精度は、標準誤差や信頼区間の幅で確かめます。それぞれ別々に説明します</td></tr>
+    <tr><td>関連と因果</td><td>関連は、一方の値や区分によって、他方の値の分布が違うこと（正の関連も負の関連もある）。因果は「一方を変えると他方が変わる」。観察データでは、関連までしか言えないことが多くあります（<a href="../交絡/index.html">交絡</a>）</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>6. 注意点（提出前の点検）</h2>
+<ul>
+  <li>研究手法の章に書いた分析と、結果の章の数値が1対1で対応しているか。手法の章にない分析の結果を書いていないか。</li>
+  <li>主な結果ごとに、方法・人数・向きと大きさ・確かさ・検定の結果・図表番号があるか（図1）。</li>
+  <li>本文・表・要旨で同じ数値が一致しているか。合計・割合・符号・単位まで検算したか。</li>
+  <li>桁がそろっているか。<i>p</i> = 0.000 や、ソフトの出力の長い小数が残っていないか。</li>
+  <li>「証明された」「影響を与えた」など、分析で言える範囲を超える言葉を使っていないか。「有意でない」を「差がない」と書いていないか。</li>
+  <li>結果の章に、自分の解釈や感想を混ぜていないか（解釈は考察の章で、どの図表の数値を見ているかを示して書く）。</li>
+  <li>表を作り直したか、変数名を言葉にしたか、表の注に標準誤差の種類と出所を書いたか（図2）。</li>
+  <li>何を1件として数えたか（人、企業、企業×年など）を書いたか。欠損値などで分析対象が減った場合、その理由とモデルごとの観測数を書いたか。</li>
+  <li>たくさんの検定をした場合、そのことと補正の有無を書いたか（<a href="../多重比較/index.html">多重比較</a>）。</li>
+</ul>
+</section>
+
+<section>
+<h2>7. 分析ソフトでの書き方</h2>
+<p class="note">手元のデータに合わせて使うコードの例です（図の t検定と回帰は別々の仮のデータなので、このコードで図の数値が再現されるわけではありません）。ソフトの出力から必要な数値を取り出し、桁をそろえて文と表にします。表を出したあとは、変数名、桁、表題、標準誤差の種類、データの出所を確かめます。列の名前は score（得点）、study_h（勉強時間）、new_mat（新しい教材 = 1）、job_h（アルバイト時間）、group（教材の種類）とします。</p>
+<h3>R</h3>
+<pre><code>d$group &lt;- factor(d$group, levels = c("新しい教材", "従来の教材"))   # 差の向きを決める
+tt &lt;- t.test(score ~ group, data = d)            # Welch の t検定（R の初期設定）
+p_text &lt;- if (tt$p.value &lt; 0.001) "p &lt; 0.001" else sprintf("p = %.3f", tt$p.value)
+sprintf("t(%.1f) = %.2f, %s", tt$parameter, tt$statistic, p_text)
+tt$conf.int                                        # 差（新しい教材 − 従来の教材）の95%信頼区間
+
+m1 &lt;- lm(score ~ study_h, data = d)
+m2 &lt;- lm(score ~ study_h + new_mat + job_h, data = d)
+# 論文の形の表（modelsummary パッケージ）。vcov = "HC1" で頑健な標準誤差
+modelsummary::modelsummary(list("(1)" = m1, "(2)" = m2), vcov = "HC1",
+  coef_rename = c(study_h = "勉強時間（時間/週）", new_mat = "新しい教材（=1）", job_h = "アルバイト時間（時間/週）"),
+  gof_map = c("nobs", "r.squared", "adj.r.squared"), fmt = 2)</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import statsmodels.formula.api as smf
+from statsmodels.iolib.summary2 import summary_col
+
+m1 = smf.ols("score ~ study_h", data=d).fit(cov_type="HC1", use_t=True)   # 頑健な標準誤差、t分布で検定
+m2 = smf.ols("score ~ study_h + new_mat + job_h", data=d).fit(cov_type="HC1", use_t=True)
+tbl = summary_col([m1, m2], model_names=["(1)", "(2)"], stars=False, float_format="%.2f",
+                  info_dict={"観測数": lambda m: f"{int(m.nobs)}"})   # 決定係数は初めから表に入る
+print(tbl)                                         # 変数名を言葉に直してから論文に載せる
+print(m2.conf_int().round(2))                      # 係数の95%信頼区間</code></pre>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<details>
+  <summary>APA の書き方に合わせないといけませんか？</summary>
+  <p>合わせなくてかまいません。ゼミの執筆ガイダンスに書式の決まりがあればそれを優先し、なければ自分の分野の先行研究の書き方に合わせ、論文の中で統一します。ただし、何を書くか（方法、人数、向きと大きさ、確かさ、検定の結果、図表番号）は分野によらず大切なので、APA はその点検表として使えます。</p>
+</details>
+<details>
+  <summary>p値は「<i>p</i> &lt; 0.05」と書けば十分ですか？</summary>
+  <p>具体的な値（<i>p</i> = 0.037）を書く方がよいです。<i>p</i> = 0.049 と <i>p</i> = 0.001 は、どちらも「<i>p</i> &lt; 0.05」ですが、読み手に伝わる情報が違います。回帰の表で星を使う場合も、本文の主な結果には値を書きます。</p>
+</details>
+<details>
+  <summary>回帰分析でも効果量を書く必要がありますか？</summary>
+  <p>ふつうの線形回帰の係数は、それ自体が「ほかの説明変数を一定としたとき、その説明変数が1単位違うと、目的変数が平均でどれだけ違うか」という大きさなので（交差項や二乗の項があるモデルでは読み方が変わります）、単位に意味があれば係数を元の単位で読めば十分です。単位の違う変数どうしの係数を比べたいときは、<a href="../標準化係数/index.html">標準化係数</a>を添えます。</p>
+</details>
+<details>
+  <summary>有意でなかった結果も書くのですか？</summary>
+  <p>書きます。研究手法の章で予定した分析の結果は、有意かどうかに関係なく報告します。有意な結果だけを選んで書くと、読み手は「たくさん試して、たまたま有意になったもの」と区別できません。有意でなかったときは、差や係数の大きさと信頼区間を書き、「差がないとは言えないが、あるとも言えない」のか、「あるとしても小さい」のかを示します。</p>
+</details>
+<details>
+  <summary>英語で書くときに気をつけることは？</summary>
+  <p>記号の斜体、記号と等号の前後の空白（<i>p</i> = .037）、小数点にピリオドを使うことは日本語と同じです。APA に合わせる場合は、1 を超えない値だけ先頭の 0 を省きます（<i>p</i> = .037、<i>r</i> = .45。<i>d</i> = 0.82 には付けます）。“significant” だけでは統計的な意味か一般の意味か紛らわしいので、“statistically significant” と書くと確実です。</p>
+</details>
+</section>
+
+<section>
+<h2>9. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../記述統計の基本/index.html">記述統計の基本</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../効果量/index.html">効果量</a>
+  <a href="../検定の選び方/index.html">検定の選び方</a>
+  <a href="../自由度/index.html">自由度</a>
+  <a href="../標準化係数/index.html">標準化係数</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+</p>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-16：作成。結果の文に入れる6つの要素を4つの分析で入れたり外したりする図、回帰の結果をソフトの出力から論文の表に作り直す図、分析ごとの書き方の型、数値の書き方、APA と経済学の違い、提出前の点検を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の補助 ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                                                     // 正則化不完全ベータ関数
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return Math.min(1, ibeta(df / (df + t * t), df / 2, 0.5)); }   // t分布の両側 p値
+  function qt975(df) {                                                          // t分布の上側2.5%点（二分法）
+    var lo = 0, hi = 50;
+    for (var i = 0; i < 100; i++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sd(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function f(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && +s !== 0 ? "−" : "") + s; }
+  function fp(p) { return p < 0.001 ? "<i>p</i> &lt; 0.001" : "<i>p</i> = " + p.toFixed(3); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // ---- 作った仮のデータ ----
+  var r1 = rng(2026);
+  var A = [], B = [];                                                          // A：従来の教材、B：新しい教材
+  for (var i = 0; i < 30; i++) A.push(clamp(Math.round(62 + 12 * randn(r1)), 0, 100));
+  for (i = 0; i < 32; i++) B.push(clamp(Math.round(68 + 11 * randn(r1)), 0, 100));
+  var tt = (function () {
+    var ma = mean(A), mb = mean(B), sa = sd(A), sb = sd(B), na = A.length, nb = B.length;
+    var va = sa * sa / na, vb = sb * sb / nb, se = Math.sqrt(va + vb), t = (mb - ma) / se;
+    var df = (va + vb) * (va + vb) / (va * va / (na - 1) + vb * vb / (nb - 1));
+    var q = qt975(df), sp = Math.sqrt(((na - 1) * sa * sa + (nb - 1) * sb * sb) / (na + nb - 2));
+    return { ma: ma, mb: mb, sa: sa, sb: sb, na: na, nb: nb, diff: mb - ma, t: t, df: df, p: pT2(t, df),
+             lo: mb - ma - q * se, hi: mb - ma + q * se, d: (mb - ma) / sp };
+  })();
+
+  var CT = [[72, 30, 18], [28, 26, 26]];                                        // 住まい × 朝食（アンケート分析の基本の図2と同じ）
+  var chi = (function () {
+    var rs = CT.map(function (r) { return r[0] + r[1] + r[2]; }), cs = [0, 1, 2].map(function (j) { return CT[0][j] + CT[1][j]; });
+    var N = rs[0] + rs[1], x2 = 0;
+    CT.forEach(function (r, i) { r.forEach(function (v, j) { var e = rs[i] * cs[j] / N; x2 += (v - e) * (v - e) / e; }); });
+    var p1 = CT[0][0] / rs[0], p2 = CT[1][0] / rs[1], se = Math.sqrt(p1 * (1 - p1) / rs[0] + p2 * (1 - p2) / rs[1]);
+    return { N: N, rs: rs, x2: x2, p: Math.exp(-x2 / 2), V: Math.sqrt(x2 / N), p1: p1, p2: p2,
+             diff: p2 - p1, lo: p2 - p1 - 1.96 * se, hi: p2 - p1 + 1.96 * se };
+  })();
+
+  var r2 = rng(77), H = [], S = [];                                             // 勉強時間と得点（40人）
+  for (i = 0; i < 40; i++) {
+    var hh = clamp(Math.round((7 + 3 * randn(r2)) * 2) / 2, 0, 15);
+    H.push(hh); S.push(clamp(Math.round(50 + 2 * hh + 11 * randn(r2)), 0, 100));
+  }
+  var cor = (function () {
+    var mh = mean(H), ms = mean(S), sxy = 0, sxx = 0, syy = 0;
+    for (var k = 0; k < H.length; k++) { sxy += (H[k] - mh) * (S[k] - ms); sxx += (H[k] - mh) * (H[k] - mh); syy += (S[k] - ms) * (S[k] - ms); }
+    var r = sxy / Math.sqrt(sxx * syy), n = H.length, t = r * Math.sqrt(n - 2) / Math.sqrt(1 - r * r);
+    var z = 0.5 * Math.log((1 + r) / (1 - r)), w = 1.96 / Math.sqrt(n - 3);
+    return { n: n, mh: mh, sh: sd(H), ms: ms, ss: sd(S), r: r, t: t, df: n - 2, p: pT2(t, n - 2), lo: Math.tanh(z - w), hi: Math.tanh(z + w) };
+  })();
+
+  // 重回帰（80人）：得点 = 勉強時間 + 新しい教材 + アルバイト時間
+  var r3 = rng(4242), REG = [];
+  for (i = 0; i < 80; i++) {
+    var sh = clamp(Math.round((7 + 3.2 * randn(r3)) * 2) / 2, 0, 15), nm = r3() < 0.5 ? 1 : 0, jh = Math.round(r3() * 20);
+    REG.push({ y: clamp(Math.round(48 + 2 * sh + 5 * nm - 0.3 * jh + 10 * randn(r3)), 0, 100), x: [1, sh, nm, jh] });
+  }
+  function inv(M) {                                                             // 逆行列（ガウス・ジョルダン法）
+    var n = M.length, A2 = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var c = 0; c < n; c++) {
+      var piv = c; for (var r = c + 1; r < n; r++) if (Math.abs(A2[r][c]) > Math.abs(A2[piv][c])) piv = r;
+      var tmp = A2[c]; A2[c] = A2[piv]; A2[piv] = tmp;
+      var pv = A2[c][c]; for (var j = 0; j < 2 * n; j++) A2[c][j] /= pv;
+      for (r = 0; r < n; r++) if (r !== c) { var fct = A2[r][c]; for (j = 0; j < 2 * n; j++) A2[r][j] -= fct * A2[c][j]; }
+    }
+    return A2.map(function (r) { return r.slice(n); });
+  }
+  function ols(cols) {                                                          // cols：使う説明変数の番号（0 は定数項）
+    var X = REG.map(function (o) { return cols.map(function (c) { return o.x[c]; }); }), y = REG.map(function (o) { return o.y; });
+    var n = X.length, k = cols.length, XtX = [], Xty = [];
+    for (var a = 0; a < k; a++) { XtX.push([]); Xty.push(0); for (var b = 0; b < k; b++) XtX[a].push(0); }
+    for (var i2 = 0; i2 < n; i2++) for (a = 0; a < k; a++) { Xty[a] += X[i2][a] * y[i2]; for (b = 0; b < k; b++) XtX[a][b] += X[i2][a] * X[i2][b]; }
+    var Inv = inv(XtX), beta = Inv.map(function (r) { return r.reduce(function (s, v, j) { return s + v * Xty[j]; }, 0); });
+    var e = y.map(function (yy, i3) { return yy - X[i3].reduce(function (s, v, j) { return s + v * beta[j]; }, 0); });
+    var my = mean(y), sst = y.reduce(function (s, v) { return s + (v - my) * (v - my); }, 0), sse = e.reduce(function (s, v) { return s + v * v; }, 0);
+    var Mid = []; for (a = 0; a < k; a++) { Mid.push([]); for (b = 0; b < k; b++) Mid[a].push(0); }
+    for (i2 = 0; i2 < n; i2++) for (a = 0; a < k; a++) for (b = 0; b < k; b++) Mid[a][b] += e[i2] * e[i2] * X[i2][a] * X[i2][b];
+    var Vr = [], sc = n / (n - k);                                              // HC1：(X'X)^-1 X' diag(e²) X (X'X)^-1 × n/(n−k)
+    for (a = 0; a < k; a++) { Vr.push([]); for (b = 0; b < k; b++) { var s2 = 0; for (var c2 = 0; c2 < k; c2++) for (var d2 = 0; d2 < k; d2++) s2 += Inv[a][c2] * Mid[c2][d2] * Inv[d2][b]; Vr[a].push(s2 * sc); } }
+    var df = n - k, q = qt975(df);
+    var rows = cols.map(function (c, j) {
+      var se = Math.sqrt(Vr[j][j]), t = beta[j] / se;
+      return { c: c, b: beta[j], se: se, t: t, p: pT2(t, df), lo: beta[j] - q * se, hi: beta[j] + q * se };
+    });
+    return { n: n, k: k, df: df, rows: rows, r2: 1 - sse / sst, ar2: 1 - (sse / (n - k)) / (sst / (n - 1)), my: my, sy: sd(y) };
+  }
+  var M1 = ols([0, 1]), M2 = ols([0, 1, 2, 3]);
+  var reg = M2.rows[1];
+  window.__rep = { tt: tt, chi: chi, cor: cor, M1: M1, M2: M2, data: { A: A, B: B, H: H, S: S, REG: REG } };
+
+  // ---- 図1 ----
+  var EL = [["method", "方法の名前"], ["desc", "記述統計と人数"], ["size", "向きと大きさ"], ["ci", "信頼区間"], ["test", "検定の結果（統計量・自由度・p値）"], ["fig", "図表番号"]];
+  var MISS = {
+    method: "どの方法で計算したかが分からない（同じデータでも、方法が違えば p値も変わる）",
+    desc: "もとのデータの平均・ばらつき・人数が分からない",
+    size: "どちらの向きに、どれくらいの大きさなのかが分からない（実際に意味のある大きさか判断できない）",
+    ci: "推定がどれくらいぶれうるかが分からない",
+    test: "偶然でも出る程度の差や関係なのかが分からない",
+    fig: "どの図表を見れば確かめられるかが分からない"
+  };
+  var ANA = {
+    t: {
+      setting: "設定：新しい教材で学んだ学生 " + tt.nb + "人と、従来の教材で学んだ学生 " + tt.na + "人の小テストの得点（100点満点）。Cohen の d は、平均点の差を、2つのグループの標準偏差を人数に応じてまとめた値（プールした標準偏差）で割ったものです。",
+      method: "Welch の t検定",
+      desc: "小テストの平均点は、新しい教材の学生が " + f(tt.mb, 1) + "点（<i>SD</i> = " + f(tt.sb, 1) + "、<i>n</i> = " + tt.nb + "）、従来の教材の学生が " + f(tt.ma, 1) + "点（<i>SD</i> = " + f(tt.sa, 1) + "、<i>n</i> = " + tt.na + "）だった。",
+      size: "新しい教材の学生は、従来の教材の学生より平均点が " + f(tt.diff, 1) + "点高かった",
+      es: "Cohen の <i>d</i> = " + f(tt.d, 2),
+      vague: function (testOn) { return "新しい教材と従来の教材の学生で、平均点に" + (testOn ? (tt.p < 0.05 ? "統計的に有意な差があった" : "統計的に有意な差はなかった") : "差があった"); },
+      ci: "差の95%信頼区間 " + f(tt.lo, 1) + "〜" + f(tt.hi, 1) + "点",
+      test: "<i>t</i>(" + f(tt.df, 1) + ") = " + f(tt.t, 2) + "、" + fp(tt.p),
+      fig: "表1"
+    },
+    chi: {
+      setting: "設定：学生 " + chi.N + "人の住まい（自宅・一人暮らし）と、朝食を食べる頻度（毎日・ときどき・ほとんど食べない）。アンケート分析の基本の図2と同じデータです。カイ二乗検定と Cramér の V は2×3の表全体の関連を、信頼区間は「毎日食べる」割合の差だけを表すので、文ではそれぞれ何についての値かを書き分けます。",
+      method: "表全体についての独立性のカイ二乗検定",
+      desc: "朝食を毎日食べる学生の割合は、自宅の学生で " + f(chi.p1 * 100, 1) + "%（" + CT[0][0] + "/" + chi.rs[0] + "人）、一人暮らしの学生で " + f(chi.p2 * 100, 1) + "%（" + CT[1][0] + "/" + chi.rs[1] + "人）だった。",
+      size: "一人暮らしの学生は、自宅の学生より朝食を毎日食べる割合が " + f(-chi.diff * 100, 1) + "ポイント低かった",
+      es: "表全体の関連の強さ Cramér の <i>V</i> = " + f(chi.V, 2),
+      vague: function (testOn) { return "住まいと朝食の頻度には" + (testOn ? (chi.p < 0.05 ? "統計的に有意な関連があった" : "統計的に有意な関連はなかった") : "関連があった"); },
+      ci: "毎日食べる割合の差の95%信頼区間 " + f(chi.lo * 100, 1) + "〜" + f(chi.hi * 100, 1) + "ポイント",
+      test: "χ²(2, <i>N</i> = " + chi.N + ") = " + f(chi.x2, 2) + "、" + fp(chi.p),
+      fig: "表2"
+    },
+    r: {
+      setting: "設定：学生 " + cor.n + "人の、1週間の勉強時間と小テストの得点。",
+      method: "ピアソンの積率相関係数と無相関の検定",
+      desc: "1週間の勉強時間は平均 " + f(cor.mh, 1) + "時間（<i>SD</i> = " + f(cor.sh, 1) + "）、小テストの得点は平均 " + f(cor.ms, 1) + "点（<i>SD</i> = " + f(cor.ss, 1) + "）だった（<i>n</i> = " + cor.n + "）。",
+      size: "勉強時間が長い学生ほど、得点が高い傾向があった",
+      es: "<i>r</i> = " + f(cor.r, 2),
+      vague: function (testOn) { return "勉強時間と得点には" + (testOn ? (cor.p < 0.05 ? "統計的に有意な相関があった" : "統計的に有意な相関はなかった") : "相関があった"); },
+      ci: "<i>r</i> の95%信頼区間 " + f(cor.lo, 2) + "〜" + f(cor.hi, 2),
+      test: "<i>t</i>(" + cor.df + ") = " + f(cor.t, 2) + "、" + fp(cor.p),
+      fig: "図3"
+    },
+    reg: {
+      setting: "設定：学生 " + M2.n + "人の小テストの得点を、1週間の勉強時間、新しい教材を使ったか、1週間のアルバイト時間で説明する重回帰分析。",
+      method: "最小二乗法による重回帰分析、不均一分散に頑健な標準誤差（HC1）",
+      desc: "分析に使った " + M2.n + "人の得点の平均は " + f(M2.my, 1) + "点（<i>SD</i> = " + f(M2.sy, 1) + "）だった。",
+      size: "教材とアルバイト時間をそろえたうえで、勉強時間が1時間長いと、得点は平均 " + f(reg.b, 1) + "点高かった",
+      vague: function (testOn) { return "勉強時間の係数は" + (testOn ? (reg.p < 0.05 ? "統計的に有意だった" : "統計的に有意ではなかった") : "正だった"); },
+      ci: "標準誤差 " + f(reg.se, 2) + "、係数の95%信頼区間 " + f(reg.lo, 1) + "〜" + f(reg.hi, 1) + "点",
+      test: "<i>t</i>(" + M2.df + ") = " + f(reg.t, 2) + "、" + fp(reg.p),
+      fig: "表3のモデル(2)"
+    }
+  };
+  var st = { ana: "t", on: { method: false, desc: false, size: false, ci: false, test: true, fig: false } };
+  var box = document.getElementById("elChecks");
+  EL.forEach(function (e) {
+    var lab = document.createElement("label"), cb = document.createElement("input");
+    cb.type = "checkbox"; cb.id = "el_" + e[0]; cb.checked = st.on[e[0]];
+    cb.addEventListener("change", function () { st.on[e[0]] = cb.checked; drawSentence(); });
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(" " + e[1])); box.appendChild(lab);
+  });
+  function setAll(obj) { EL.forEach(function (e) { st.on[e[0]] = obj[e[0]]; document.getElementById("el_" + e[0]).checked = obj[e[0]]; }); drawSentence(); }
+  document.getElementById("allOn").addEventListener("click", function () { setAll({ method: true, desc: true, size: true, ci: true, test: true, fig: true }); });
+  document.getElementById("onlyP").addEventListener("click", function () { setAll({ method: false, desc: false, size: false, ci: false, test: true, fig: false }); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ana]"), function (b) {
+    b.addEventListener("click", function () {
+      st.ana = b.getAttribute("data-ana");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-ana]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      drawSentence();
+    });
+  });
+  function drawSentence() {
+    var a = ANA[st.ana], on = st.on, s = "";
+    document.getElementById("anaSetting").textContent = a.setting;
+    if (on.desc) s += a.desc;
+    s += on.size ? a.size : a.vague(on.test);
+    var parts = [];
+    if (on.size && a.es) parts.push(a.es);
+    if (on.ci) parts.push(a.ci);
+    if (on.method) parts.push(a.method);
+    if (on.test) parts.push(a.test);
+    if (on.fig) parts.push(a.fig);
+    if (parts.length) s += "（" + parts.join("、") + "）";
+    s += "。";
+    document.getElementById("sentence").innerHTML = s;                         // 中身はこのページで組み立てた文だけ
+    var miss = EL.filter(function (e) { return !on[e[0]]; });
+    document.getElementById("elCount").innerHTML = "入っている要素：<b>" + (EL.length - miss.length) + " / " + EL.length + "</b>";
+    var box2 = document.getElementById("missing");
+    while (box2.firstChild) box2.removeChild(box2.firstChild);
+    if (!miss.length) {
+      box2.textContent = "6つの要素がすべて入りました。読み手は、何をどう比べ、どれくらいの差や関係が、どれくらい確かに見られたかを、この1文と図表から確かめられます。長くなる場合は、記述統計を表に回し、本文では向きと大きさを中心に書いてもかまいません。";
+      return;
+    }
+    var p = document.createElement("div");
+    p.textContent = on.size ? "この文では、次のことが読み手に分かりません。" : "「向きと大きさ」がないと、文は「差があった」「有意だった」だけになります。この文では、次のことが読み手に分かりません。";
+    box2.appendChild(p);
+    var ul = document.createElement("ul");
+    miss.forEach(function (e) { var li = document.createElement("li"); li.textContent = e[1] + "：" + MISS[e[0]]; ul.appendChild(li); });
+    box2.appendChild(ul);
+  }
+  drawSentence();
+
+  // ---- 図2 ----
+  var VN = { 0: ["const", "定数項"], 1: ["study_h", "勉強時間（時間/週）"], 2: ["new_mat", "新しい教材（=1）"], 3: ["job_h", "アルバイト時間（時間/週）"] };
+  var tb = { mode: "raw" };
+  function stars(p) { return p < 0.001 ? "***" : p < 0.01 ? "**" : p < 0.05 ? "*" : ""; }
+  function pad(s, n) { s = String(s); while (s.length < n) s = " " + s; return s; }
+  function drawTbl() {
+    var out = document.getElementById("tblOut"), useStar = document.getElementById("stars").checked;
+    while (out.firstChild) out.removeChild(out.firstChild);
+    document.getElementById("stars").disabled = tb.mode === "raw";
+    if (tb.mode === "raw") {
+      var lines = ["OLS Regression Results   Dep. Variable: score   No. Observations: " + M2.n,
+                   "R-squared: " + M2.r2.toFixed(6) + "   Adj. R-squared: " + M2.ar2.toFixed(6) + "   Covariance Type: HC1",
+                   "=====================================================================================",
+                   pad("", 10) + pad("coef", 14) + pad("std err", 14) + pad("t", 12) + pad("P>|t|", 12) + pad("[0.025", 12) + pad("0.975]", 12),
+                   "-------------------------------------------------------------------------------------"];
+      M2.rows.forEach(function (r) {
+        lines.push(pad(VN[r.c][0], 10).replace(/^ +/, function (m) { return m; }) + pad(r.b.toFixed(8), 14) + pad(r.se.toFixed(8), 14) + pad(r.t.toFixed(6), 12) + pad(r.p.toFixed(6), 12) + pad(r.lo.toFixed(6), 12) + pad(r.hi.toFixed(6), 12));
+      });
+      lines.push("=====================================================================================");
+      var pre = document.createElement("pre"); pre.className = "raw"; pre.textContent = lines.join("\n"); out.appendChild(pre);
+      document.getElementById("tblMsg").textContent = "これはソフトの出力を模した例です。出力のままでは、変数名がプログラムの名前（study_h など）で、小数が6〜8桁あり、読み手がどの数値を見ればよいか分かりません。勉強時間だけのモデルと比べることもできません。論文の表に作り直してみてください。";
+      return;
+    }
+    var cap = document.createElement("div"); cap.className = "tcap";
+    cap.textContent = "表3　小テストの得点の回帰分析の結果（作った仮のデータ）"; out.appendChild(cap);
+    var wrap = document.createElement("div"); wrap.className = "tablewrap"; out.appendChild(wrap);
+    var t = document.createElement("table"); t.className = "tbl"; wrap.appendChild(t);
+    var th = t.createTHead(), hr = th.insertRow();
+    ["", "(1)", "(2)"].forEach(function (x) { var c = document.createElement("th"); c.textContent = x; hr.appendChild(c); });
+    var hr2 = th.insertRow();
+    ["目的変数", "得点（点）", "得点（点）"].forEach(function (x) { var c = document.createElement("th"); c.textContent = x; hr2.appendChild(c); });
+    var body = t.createTBody();
+    [1, 2, 3, 0].forEach(function (c) {
+      var r1x = body.insertRow(), r2x = body.insertRow();
+      r1x.insertCell().textContent = VN[c][1]; r2x.insertCell().textContent = "";
+      [M1, M2].forEach(function (m) {
+        var row = m.rows.filter(function (q) { return q.c === c; })[0];
+        var a = r1x.insertCell(), b = r2x.insertCell(); b.className = "se";
+        if (!row) { a.textContent = ""; b.textContent = ""; return; }
+        a.textContent = f(row.b, 2) + (useStar ? stars(row.p) : "");
+        b.textContent = tb.mode === "se" ? "(" + f(row.se, 2) + ")" : "[" + f(row.lo, 2) + ", " + f(row.hi, 2) + "]";
+      });
+    });
+    [["観測数", function (m) { return String(m.n); }], ["決定係数", function (m) { return f(m.r2, 2); }], ["自由度調整済み決定係数", function (m) { return f(m.ar2, 2); }]].forEach(function (g, gi, arr) {
+      var r = body.insertRow(); if (gi === 0) r.className = "sep"; if (gi === arr.length - 1) r.className = "last";
+      r.insertCell().textContent = g[0]; r.insertCell().textContent = g[1](M1); r.insertCell().textContent = g[1](M2);
+    });
+    var note = document.createElement("p"); note.className = "tnote";
+    note.textContent = "注：最小二乗法による推定。" + (tb.mode === "se" ? "括弧内は不均一分散に頑健な標準誤差（HC1）。" : "角括弧内は、不均一分散に頑健な標準誤差（HC1）による95%信頼区間。") +
+      (useStar ? "* p < 0.05、** p < 0.01、*** p < 0.001。" : "") + "検定と95%信頼区間には残差の自由度の t分布を使った。データは説明のために作った仮のもの。";
+    out.appendChild(note);
+    var msg = "変数名を言葉にし、桁を小数第2位にそろえ、勉強時間だけのモデル(1)と、ほかの要因を加えたモデル(2)を並べました。勉強時間の係数は " + f(M1.rows[1].b, 2) + " から " + f(M2.rows[1].b, 2) + " に変わり、ほかの要因をそろえても大きさがほぼ保たれることが一目で分かります。";
+    msg += tb.mode === "se" ? "経済学では、係数の下の括弧に標準誤差を書く形が一般的です。注に標準誤差の種類を必ず書きます。" : "信頼区間を並べると、係数の大きさの幅をそのまま読めます。どちらの形にするかは分野の慣習に合わせ、論文の中で統一します。";
+    msg += useStar ? "印（*）は見やすい一方、p値の連続的な情報を3段階に丸めてしまいます。使う場合は注に意味を書き、本文の主な結果には値を書きます。" : "";
+    document.getElementById("tblMsg").textContent = msg;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tbl]"), function (b) {
+    b.addEventListener("click", function () {
+      tb.mode = b.getAttribute("data-tbl");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-tbl]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      drawTbl();
+    });
+  });
+  document.getElementById("stars").addEventListener("change", drawTbl);
+  drawTbl();
+})();
+</script>
+</body>
+</html>

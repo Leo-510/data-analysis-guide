@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>リッカート尺度・尺度得点：逆転項目を直してから、いくつかの質問をまとめて1つの得点にする</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、リッカート尺度（「とてもそう思う〜まったくそう思わない」の5段階の質問）と尺度得点を説明する解説ページです。アルバイトの満足度の仮の質問5つで、逆転項目の直し方と合計点・平均点の出し方を操作で確かめ、200人の仮の回答で、逆転項目を直し忘れると信頼性係数（α）が下がること、全体の満足が高いと得点が上限に張り付く天井効果を見られます。順序尺度として扱うか間隔尺度とみなすかの議論も説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  #items td:first-child { white-space: normal; font-weight: 400; }
+  #items select { font: inherit; font-size: .9rem; max-width: 100%; }
+  #items td.num { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.rev td { background: #fdf3e1; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 測定・尺度</nav>
+<h1>リッカート尺度・尺度得点：逆転項目を直してから、いくつかの質問をまとめて1つの得点にする</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p>「とてもそう思う」から「まったくそう思わない」までの段階（5段階や7段階）で答えてもらう質問を<b>リッカート型の項目</b>と言い、同じものを測るいくつかの項目をまとめて得点にする仕組みを<b>リッカート尺度</b>と言います。アンケートで最もよく使われる形です。</p>
+  <p>「満足度」のような目に見えないものは、1つの質問ではぶれが大きいので、同じものを測るいくつかの質問（<b>項目</b>）の点をまとめて<b>尺度得点</b>（合計点や平均点）にします。体重を1回だけでなく何回か量って平均するのと同じ考え方です。</p>
+  <p>まとめる前に、反対の向きにたずねた質問（<b>逆転項目</b>）の点を、ほかの質問と向きがそろうように直します。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る</h2>
+<h3>(1) 1人の回答から尺度得点を出す</h3>
+<p>アルバイトの満足度を5つの質問でたずねる、<b>作った仮のアンケート</b>です。回答を選ぶと、逆転項目の直した点と、合計点・平均点が変わります。4番目の「できればすぐに辞めたい」は、「そう思う」ほど満足が<b>低い</b>ので逆転項目です。</p>
+<div class="fig">
+  <div class="tablewrap">
+  <table id="items">
+    <thead><tr><th>質問</th><th>回答</th><th>回答の点</th><th>集計に使う点</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+  <div class="readout">
+    <span>合計点（5〜25点）：<b id="rSum"></b></span>
+    <span>平均点（1〜5点）：<b id="rMean"></b></span>
+    <span>逆転項目を直さずに足すと：<b id="rWrong"></b></span>
+  </div>
+  <div class="explain" id="explain1"></div>
+</div>
+
+<h3>(2) 200人の回答をまとめる</h3>
+<p>同じ5つの質問に200人が答えた、<b>乱数で作った仮の回答</b>です。つまみで回答者全体の満足の高さを変え、ボタンで逆転項目を直すか直し忘れるかを選んでください。棒グラフは200人の平均点（5項目の平均）の分布です。</p>
+<div class="fig">
+  <div class="slider">
+    <label for="mu">回答者全体の満足の高さ：<b id="muVal"></b></label><br>
+    <input type="range" id="mu" min="0" max="6" step="1" value="2">
+  </div>
+  <div class="steps" style="margin-top:12px">
+    <button type="button" id="revOn" aria-pressed="true">逆転項目を直す（正しい集計）</button>
+    <button type="button" id="revOff" aria-pressed="false">逆転項目を直し忘れる（誤った集計）</button>
+    <button type="button" id="redraw">回答を取り直す</button>
+  </div>
+  <svg id="hist" viewBox="0 0 640 260" role="img" aria-label="200人の平均点の分布"></svg>
+  <div class="legend"><span style="--c:#0072B2">逆転項目を直した平均点</span><span style="--c:#E69F00">直し忘れた平均点</span></div>
+  <div class="readout">
+    <span>平均点の平均：<b id="rAvg"></b></span>
+    <span>標準偏差：<b id="rSd"></b></span>
+    <span>上限（5.0点）の人：<b id="rTop"></b></span>
+    <span>信頼性係数 α：<b id="rAlpha"></b></span>
+  </div>
+  <div class="explain" id="explain2"></div>
+</div>
+
+<p>試してほしいのは次の3つです。</p>
+<ul>
+  <li><b>逆転項目を直し忘れる</b>：信頼性係数 α（5つの質問が同じ方向にそろって答えられているかの目安、3節）が大きく下がります。直し忘れると、満足している人ほど4番目で低い点を足すことになり、項目どうしの情報が一部打ち消し合って、満足の違いを捉えにくくなります。</li>
+  <li><b>逆転項目を直した状態で、満足の高さを一番上にする</b>：多くの人が上限の5.0点に集まります（<b>天井効果</b>）。上限の人どうしは、本当は満足の高さに違いがあっても区別できません。</li>
+  <li><b>満足の高さを真ん中あたりにする</b>：得点が上限や下限から離れていれば、違いを見分けやすくなります。</li>
+</ul>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<h3>逆転項目の直し方</h3>
+<p>5段階（1〜5点）なら、逆転項目の点を次のように直します。7段階なら 8 − 回答の点です。</p>
+<div class="eq">直した点 = 6 − 回答の点　（5→1、4→2、3→3、2→4、1→5）</div>
+<p>逆転項目は、何も考えずに全部「そう思う」と答える回答者を見つけたり、そうした答え方の偏りを打ち消したりするために入れます。</p>
+
+<h3>合計点と平均点</h3>
+<p>直したあとの点を足したものが<b>合計点</b>、項目の数で割ったものが<b>平均点</b>です。平均点は元の1〜5の目盛りで読めるので、目安として理解しやすくなります（ただし、項目の中身が違う尺度どうしの平均点を、そのまま比べられるわけではありません）。全員が同じ項目すべてに答えていれば、どちらを使っても人の並び順や相関係数は同じです。</p>
+
+<h3>まとめてよいかの確かめ方：信頼性係数 α</h3>
+<p>いくつかの質問が同じものを測っているなら、ある質問に高く答えた人は、ほかの質問にも高く答えるはずです。その度合いの目安が、<b>クロンバックの α（アルファ）</b>です。</p>
+<div class="eq"><i>α</i> = { <i>k</i> ÷ (<i>k</i> − 1) } × { 1 − （各項目の分散の合計） ÷ （合計点の分散） }</div>
+<p><i>k</i> は項目の数です。項目どうしがよく連動していると、合計点の分散が各項目の分散の合計より大きくなり、<i>α</i> は 1 に近づきます。0.7〜0.8 以上をひとつの目安にすることが多いですが、絶対の基準ではありません。項目どうしの相関が同じくらいなら、項目の数が多いほど <i>α</i> は高くなりやすいので、「<i>α</i> が高い＝よい尺度」とは限りません。</p>
+
+<details>
+  <summary>順序尺度か、間隔尺度か</summary>
+  <p>「とてもそう思う（5）」と「ややそう思う（4）」の間の差が、「ややそう思う（4）」と「どちらとも言えない（3）」の間の差と同じ大きさだという保証はありません。厳密には、1つの質問の回答は<b>順序尺度</b>（並び順だけに意味がある）です。そう考えると、平均ではなく中央値や割合で示し、<a href="../Mann-Whitney検定/index.html">Mann-Whitney検定</a>や<a href="../順位相関/index.html">順位相関</a>のような順位を使う方法を選ぶことになります。</p>
+  <p>一方で、いくつかの項目を足した尺度得点は段階が細かくなり、分布もなめらかになるので、<b>間隔尺度とみなして</b>平均や t検定、回帰分析を使うことが社会科学では広く行われています。どちらの立場にも議論があるので、卒業論文では「どう扱ったか」とその理由を書き、1つの項目だけを分析するときは順序の方法も検討するのが無難です。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た用語との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>用語</th><th>何を表すか</th></tr></thead>
+  <tbody>
+    <tr><td>項目</td><td>1つ1つの質問とその回答（1〜5点など）</td></tr>
+    <tr><td>尺度</td><td>同じものを測るための項目のまとまり（例：アルバイト満足度尺度の5項目）</td></tr>
+    <tr><td>尺度得点</td><td>尺度の項目の点を、逆転項目を直したうえで足したり平均したりした値</td></tr>
+    <tr><td>信頼性（α）</td><td>項目どうしが同じ方向にそろって答えられているかの目安。測ろうとしたものを測れているか（妥当性）とは別</td></tr>
+    <tr><td>天井効果・床効果</td><td>得点が上限（天井）や下限（床）に集まり、違いを見分けられなくなること</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>逆転項目を直したかを、必ず書きます。</b>直したあとで、各項目と「その項目を除いた残りの合計点」との相関がマイナスになっていないかを確かめると、直し忘れに気づけます。</li>
+  <li><b>既存の尺度を使うなら、元の論文の項目・段階・逆転項目をそのまま使います。</b>使ってよい条件（許可や利用料が要る尺度もあります）を先に確かめます。勝手に項目を減らしたり言葉を変えたりした場合は、そう書き、αを自分のデータで計算します。</li>
+  <li><b>天井効果がないか、分布を見ます。</b>多くの人が上限に集まっていると、平均の差や相関が小さく出やすくなります。</li>
+  <li><b>「どちらとも言えない」には、迷った人と、答えたくない人や分からない人が混ざります。</b>中間の選択肢を置くかどうかは、たずねる内容に合わせて決めます。</li>
+  <li><b>欠けた回答の扱いを決めておきます。</b>1つでも欠けたら得点を出さないのか、残りの項目の平均で出すのかで、合計点と平均点の結果が変わることがあります。</li>
+</ul>
+<div class="ng">5項目の合計点を満足度とした（α = 0.45）。4番目の項目は質問文が逆向きだが、そのまま足した。</div>
+<div class="ok">4番目の項目（「できればすぐに辞めたい」）は逆転項目として 6 − 回答 で直したうえで、5項目の平均点を満足度の尺度得点とした（クロンバックの α = 0.82）。</div>
+<p class="note">上の例の α の値は、書き方を示すための仮の数値です。</p>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は q1〜q5 で、q4 が逆転項目、回答は1〜5点とします。</p>
+<h3>R</h3>
+<pre><code>d$q4r &lt;- 6 - d$q4                                     # 逆転項目を直す
+items &lt;- d[, c("q1", "q2", "q3", "q4r", "q5")]
+d$満足度 &lt;- rowMeans(items)                            # 平均点（1つでも欠けると NA）
+psych::alpha(items)                                   # クロンバックの α（psych パッケージ）
+hist(d$満足度)                                         # 天井効果がないか分布を見る</code></pre>
+<h3>Python（pandas）</h3>
+<pre><code>df["q4r"] = 6 - df["q4"]                              # 逆転項目を直す
+items = df[["q1", "q2", "q3", "q4r", "q5"]].dropna()  # 5項目すべてに答えた人だけにそろえる
+df.loc[items.index, "satisfaction"] = items.mean(axis=1)   # 平均点（欠けた人は NaN のまま）
+k = items.shape[1]
+alpha = k / (k - 1) * (1 - items.var(ddof=1).sum() / items.sum(axis=1).var(ddof=1))
+print(alpha)                                          # クロンバックの α</code></pre>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../妥当性と標本の偏り/index.html">妥当性と標本の偏り</a>
+  <a href="../因子分析/index.html">因子分析とクロンバックの α</a>
+  <a href="../順序ロジットと多項ロジット/index.html">順序ロジットと多項ロジット</a>
+  <a href="../BWS/index.html">BWS（優先順位）</a>
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../順位相関/index.html">順位相関</a>
+  <a href="../Mann-Whitney検定/index.html">Mann-Whitney検定</a>
+  <a href="../標準化/index.html">標準化</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../相関行列/index.html">相関行列</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-21：既存の尺度を使うときは、使ってよい条件を先に確かめることを足した。</li>
+  <li>2026-12-15：作成。統計用語集の1語として、1人の回答から逆転項目を直して得点を出す表と、200人の仮の回答で逆転項目の直し忘れと天井効果を見る図を作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function variance(a) { var m = mean(a); return a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1); }
+  function cronbach(rows) {                                                        // rows: 人 × 項目
+    var k = rows[0].length, itemVar = 0;
+    for (var j = 0; j < k; j++) itemVar += variance(rows.map(function (r) { return r[j]; }));
+    var tot = variance(rows.map(function (r) { return r.reduce(function (s, v) { return s + v; }, 0); }));
+    return k / (k - 1) * (1 - itemVar / tot);
+  }
+  function num(v, d) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  window.__stat = { cronbach: cronbach };
+  window.__lik = {};
+
+  // ---- (1) 1人の回答 ----
+  var ITEMS = [
+    { q: "1. 今のアルバイトに満足している", rev: false },
+    { q: "2. 職場の人間関係はよい", rev: false },
+    { q: "3. 仕事にやりがいを感じる", rev: false },
+    { q: "4. できればすぐに辞めたい（逆転項目）", rev: true },
+    { q: "5. 友人にこのアルバイトをすすめたい", rev: false }
+  ];
+  var LABELS = ["1 まったくそう思わない", "2 あまりそう思わない", "3 どちらとも言えない", "4 ややそう思う", "5 とてもそう思う"];
+  var ans = [4, 4, 5, 2, 4];
+  var tb = document.querySelector("#items tbody");
+  var cells = [];
+  ITEMS.forEach(function (it, i) {
+    var tr = document.createElement("tr"); if (it.rev) tr.className = "rev";
+    var td1 = document.createElement("td"); td1.textContent = it.q; tr.appendChild(td1);
+    var td2 = document.createElement("td"); var sel = document.createElement("select");
+    sel.setAttribute("aria-label", it.q + " の回答");
+    LABELS.forEach(function (lb, k) { var o = document.createElement("option"); o.value = String(k + 1); o.textContent = lb; if (k + 1 === ans[i]) o.selected = true; sel.appendChild(o); });
+    sel.addEventListener("change", function (e) { ans[i] = Number(e.target.value); update1(); });
+    td2.appendChild(sel); tr.appendChild(td2);
+    var td3 = document.createElement("td"); td3.className = "num"; tr.appendChild(td3);
+    var td4 = document.createElement("td"); td4.className = "num"; tr.appendChild(td4);
+    tb.appendChild(tr); cells.push([td3, td4]);
+  });
+  function update1() {
+    var used = ans.map(function (a, i) { return ITEMS[i].rev ? 6 - a : a; });
+    ans.forEach(function (a, i) {
+      cells[i][0].textContent = a;
+      cells[i][1].textContent = ITEMS[i].rev ? used[i] + "（6 − " + a + "）" : used[i];
+    });
+    var s = used.reduce(function (x, y) { return x + y; }, 0), w = ans.reduce(function (x, y) { return x + y; }, 0);
+    document.getElementById("rSum").textContent = s + " 点";
+    document.getElementById("rMean").textContent = (s / 5).toFixed(1) + " 点";
+    document.getElementById("rWrong").textContent = "合計 " + w + " 点、平均 " + (w / 5).toFixed(1) + " 点";
+    var msg = "4番目に「" + LABELS[ans[3] - 1].slice(2) + "」と答えたので、集計に使う点は 6 − " + ans[3] + " = " + used[3] + "点です。";
+    if (s !== w) msg += "直さずに足すと合計は " + w + "点になり、正しい " + s + "点から " + Math.abs(s - w) + "点ずれます。";
+    else msg += "4番目に「どちらとも言えない」と答えたときだけ、直しても直さなくても点は同じです。";
+    document.getElementById("explain1").textContent = msg;
+  }
+  update1();
+
+  // ---- (2) 200人の回答 ----
+  var MUS = [-1, -0.5, 0, 0.5, 1, 1.5, 2], MUNAME = ["とても低い", "低い", "ふつう", "やや高い", "高い", "かなり高い", "とても高い"];
+  var CUT = [-1.5, -0.5, 0.5, 1.5], NP = 200;
+  var muIdx = 2, fixRev = true, seed = 1;
+  function cat(v) { var c = 1; for (var k = 0; k < CUT.length; k++) if (v > CUT[k]) c++; return c; }
+  function gen() {
+    var r = rng(seed * 7919 + 17), raw = [];
+    for (var i = 0; i < NP; i++) {
+      var th = MUS[muIdx] + randn(r), row = [];
+      for (var j = 0; j < 5; j++) { var c = cat(th + 0.7 * randn(r)); row.push(ITEMS[j].rev ? 6 - c : c); }
+      raw.push(row);
+    }
+    return raw;                                                                     // 回答の点（4番目は逆向きのまま）
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function update2() {
+    var raw = gen();
+    var rows = raw.map(function (row) { return row.map(function (v, j) { return (fixRev && ITEMS[j].rev) ? 6 - v : v; }); });
+    var means = rows.map(function (r) { return r.reduce(function (s, v) { return s + v; }, 0) / 5; });
+    var alpha = cronbach(rows), avg = mean(means), sd = Math.sqrt(variance(means));
+    var top = means.filter(function (m) { return Math.abs(m - 5) < 1e-9; }).length;
+    var bottom = means.filter(function (m) { return Math.abs(m - 1) < 1e-9; }).length;
+    var counts = []; for (var b = 0; b <= 20; b++) counts.push(0);
+    means.forEach(function (m) { counts[Math.round((m - 1) * 5)]++; });
+    var svg = document.getElementById("hist"); clear(svg);
+    var L = 46, R = 620, T = 14, B = 210, maxc = Math.max(10, Math.max.apply(null, counts));
+    var bw = (R - L) / 21;
+    var sy = function (v) { return B - v / maxc * (B - T); };
+    var g = el(svg, "g", { "font-size": "11", fill: "#57606a" });
+    var st = maxc > 60 ? 20 : maxc > 30 ? 10 : 5;
+    for (var y = 0; y <= maxc; y += st) { el(svg, "line", { x1: L, x2: R, y1: sy(y), y2: sy(y), stroke: "#eef1f4" }, g); el(svg, "text", { x: L - 5, y: sy(y) + 4, "text-anchor": "end" }, g).textContent = y; }
+    var col = fixRev ? "#0072B2" : "#E69F00";
+    counts.forEach(function (c, k) {
+      var x = L + k * bw;
+      el(svg, "rect", { x: x + 1, y: sy(c), width: bw - 2, height: B - sy(c), fill: col, "fill-opacity": k === 20 ? 1 : 0.75 });
+      if (k % 5 === 0) el(svg, "text", { x: x + bw / 2, y: B + 15, "text-anchor": "middle" }, g).textContent = (1 + k / 5).toFixed(1);
+    });
+    el(svg, "text", { x: (L + R) / 2, y: B + 36, "text-anchor": "middle", "font-size": "12", fill: "#1f2328" }).textContent = "1人の平均点（5項目の平均、0.2点きざみ）";
+    el(svg, "text", { x: 12, y: (T + B) / 2, "text-anchor": "middle", "font-size": "12", fill: "#1f2328", transform: "rotate(-90 12 " + ((T + B) / 2) + ")" }).textContent = "人数";
+    if (top > 0) el(svg, "text", { x: R - bw / 2, y: sy(counts[20]) - 4, "text-anchor": "middle", "font-size": "11", fill: "#1f2328" }).textContent = top + "人";
+
+    document.getElementById("rAvg").textContent = avg.toFixed(2) + " 点";
+    document.getElementById("rSd").textContent = sd.toFixed(2) + " 点";
+    document.getElementById("rTop").textContent = top + " 人（" + Math.round(top / NP * 100) + "%）";
+    document.getElementById("rAlpha").textContent = num(alpha, 2);
+    window.__lik[muIdx + (fixRev ? "f" : "w")] = { alpha: alpha, top: top, sd: sd, avg: avg };
+    var msg;
+    if (!fixRev) {
+      msg = "逆転項目を直し忘れると、α は " + num(alpha, 2) + " です。満足している人ほど4番目に低い点を付けるので、その点を足すと得点の一部が打ち消し合い、5つの質問が同じものを測っていないように見えます。";
+    } else if (top / NP >= 0.15) {
+      msg = "200人のうち " + top + "人（" + Math.round(top / NP * 100) + "%）が上限の5.0点です（天井効果）。この人たちの満足の高さの違いは、このアンケートでは区別できません。得点の標準偏差（" + sd.toFixed(2) + "点）も小さくなり、ほかの変数との相関が弱く出やすくなります。";
+    } else {
+      msg = "逆転項目を直すと、α は " + num(alpha, 2) + " で、5つの質問は同じ方向にそろって答えられています（ただし、同じものを測っているかは α だけでは判断できません）。上限の5.0点の人は " + top + "人、下限の1.0点の人は " + bottom + "人" + ((top + bottom) / NP < 0.15 ? "で、得点は上下に余裕をもって分布しています。" : "です。");
+    }
+    document.getElementById("explain2").textContent = msg;
+  }
+  function syncMu() { document.getElementById("muVal").textContent = MUNAME[muIdx]; }
+  document.getElementById("mu").addEventListener("input", function (e) { muIdx = Number(e.target.value); syncMu(); update2(); });
+  function setRev(v) {
+    fixRev = v;
+    document.getElementById("revOn").setAttribute("aria-pressed", v ? "true" : "false");
+    document.getElementById("revOff").setAttribute("aria-pressed", v ? "false" : "true");
+    update2();
+  }
+  document.getElementById("revOn").addEventListener("click", function () { setRev(true); });
+  document.getElementById("revOff").addEventListener("click", function () { setRev(false); });
+  document.getElementById("redraw").addEventListener("click", function () { seed++; update2(); });
+  syncMu(); update2();
+})();
+</script>
+</body>
+</html>

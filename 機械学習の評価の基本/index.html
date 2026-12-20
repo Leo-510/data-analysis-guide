@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>機械学習の評価の基本：知らないデータで当たるかを、正しく測る</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、機械学習の評価の基本を説明する解説ページです。過学習と正則化、交差検証、情報漏洩（リーク）、ランダムフォレスト、SHAP（シャープレイ値）を、動かせる図で確かめられます。学習データとテストデータの分け方、評価の指標、乱数の種、予測と因果の違い、論文での書き方、R・Python の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 機械学習・予測</nav>
+<h1>機械学習の評価の基本：知らないデータで当たるかを、正しく測る</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。過学習、交差検証、リーク、ランダムフォレスト、SHAP</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">過学習：覚えすぎると、外れる</a></li>
+  <li><a href="#s3">データの分け方と、交差検証</a></li>
+  <li><a href="#s4">リーク：答えが漏れると、成績がよく見える</a></li>
+  <li><a href="#s5">評価の指標</a></li>
+  <li><a href="#s6">ランダムフォレスト</a></li>
+  <li><a href="#s7">予測の理由を見る：変数重要度と SHAP</a></li>
+  <li><a href="#s8">分析の手順</a></li>
+  <li><a href="#s9">注意点と論文での書き方</a></li>
+  <li><a href="#s10">分析ソフトでの書き方</a></li>
+  <li><a href="#s11">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p>機械学習の目的は、多くの場合、<b>まだ見ていないデータを当てること</b>です。学習に使ったデータで当たっても、それは答えを覚えただけかもしれません。</p>
+  <p>そこで、データを<b>学習に使う分</b>と<b>最後の評価だけに使う分</b>（テストデータ）に分けます。テストデータは、最後まで学習にも調整にも使いません。</p>
+  <p>たとえるなら、過去問の答えを丸暗記した人の実力は、過去問では測れません。<b>初めて見る問題</b>で測ります。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 過学習：覚えすぎると、外れる</h2>
+<p>15個の点（<b>作った仮のデータ</b>）に、曲線を当てはめます。<b>曲線の複雑さ</b>を上げると、どうなるでしょうか。</p>
+<div class="fig">
+  <div class="slider"><label for="dg">曲線の複雑さ（多項式の次数）：<b id="dgv"></b></label><br><input type="range" id="dg" min="1" max="12" step="1" value="3"></div>
+  <div class="slider"><label for="lm">正則化の強さ：<b id="lmv"></b></label><br><input type="range" id="lm" min="0" max="5" step="1" value="0"></div>
+  <svg id="f1" viewBox="0 0 460 250" role="img" aria-label="学習データの点と、当てはめた曲線"></svg>
+  <svg id="f1b" viewBox="0 0 460 210" role="img" aria-label="複雑さごとの、学習データと評価データの誤差"></svg>
+  <div class="legend"><span style="--c:#0072B2">学習データでの誤差</span><span style="--c:#D55E00">初めて見るデータ（300個）での誤差</span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>過学習</b>：学習データの偶然のでこぼこまで覚えてしまい、新しいデータで外れる状態です。正則化をしないとき、学習データの誤差は<b>複雑にするほど小さくなり、増えることはない</b>ので、それだけを見ていると気づけません。</li>
+  <li><b>学習不足</b>（未学習）：単純すぎて、学習データにも合わない状態です。</li>
+  <li><b>正則化</b>：係数が大きくなりすぎないように<b>罰</b>を加えて、極端な曲線を防ぐ方法です。リッジ回帰、ラッソ回帰などがあります。強すぎると、逆に学習不足になります。上の図では、高い次数の係数ほど強く罰しています。</li>
+  <li>図の「初めて見るデータ」で一番よい次数を選ぶなら、その300個は<b>検証データ</b>（3節）の役目をしています。</li>
+  <li>次数や正則化の強さのように、学習の前に人が決める値を<b>ハイパーパラメータ</b>と呼びます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s3">3. データの分け方と、交差検証</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>データ</th><th>使いみち</th><th>たとえ</th></tr></thead>
+  <tbody>
+    <tr><td>学習データ</td><td>モデルを作る</td><td>教科書と問題集</td></tr>
+    <tr><td>検証データ</td><td>モデルやハイパーパラメータを選ぶ</td><td>模擬試験</td></tr>
+    <tr><td>テストデータ</td><td>最後に<b>1回だけ</b>、実力を測る</td><td>本番の試験</td></tr>
+  </tbody>
+</table>
+</div>
+<p>検証データの成績を見て一番よいモデルを選ぶと、その成績は<b>少しよく見えすぎます</b>。だから、選ぶのに使っていないテストデータが別に要ります。</p>
+<h3>交差検証：少ないデータを、順番に使う</h3>
+<p><b>k 分割交差検証</b>は、データを k 個に分け、1つを評価、残りを学習に使うことを、k 回くり返して、誤差をまとめます。どのデータも1回ずつ評価に使えるので、1回だけ分ける方法（<b>ホールドアウト</b>）より、<b>分け方の運に左右されにくく</b>なります。下は、60個の<b>作った仮のデータ</b>で、分け方を変えて100回ずつ誤差を測った結果です。</p>
+<div class="fig">
+  <div class="slider"><label for="kf">分ける数 k：<b id="kfv"></b></label><br><input type="range" id="kf" min="3" max="10" step="1" value="5"></div>
+  <svg id="f2" viewBox="0 0 460 320" role="img" aria-label="交差検証の分け方の図と、100回の誤差のばらつき"></svg>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>同じ人や同じ店のデータは、まとめて同じ側に入れます。</b>学習側にもいる人を評価に使うと、成績がよく見えます（グループ分割）。新しい人を予測したい場合の話で、今いる人の将来を予測したいなら、次の時間による分け方を使います。</li>
+  <li><b>時間の順番があるデータは、過去で学習し、未来で評価します。</b>無作為に分けると、未来を知って過去を当てることになります。</li>
+  <li><b>めずらしい区分があるときは、各区分の割合をそろえて分けます</b>（層化抽出）。</li>
+  <li><b>乱数の種（シード）</b>を決めておくと、同じ分け方を再現できます。種を変えると結果は少し変わるので、<b>よい種を探して選ぶのは、答えを選んでいるのと同じ</b>です。いくつかの種で試し、幅を書きます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">4. リーク：答えが漏れると、成績がよく見える</h2>
+<p><b>リーク</b>（情報漏洩）は、予測するときには<b>手に入らないはずの情報</b>が、学習に混ざることです。次の図は、<b>まったくでたらめなデータ</b>（100人、でたらめな特徴が1,000個、答えもでたらめ）での実験です。当たる確率は、本当は50%しかありません。</p>
+<div class="fig">
+  <div class="steps"><button type="button" id="lk" class="primary">別のでたらめなデータで試す</button></div>
+  <svg id="f3" viewBox="0 0 460 150" role="img" aria-label="2つの手順での正解率"></svg>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+<p>どちらも5分割交差検証をしていますが、違うのは<b>特徴を選ぶ時期</b>です。全員のデータを見て「答えと関係の強い20個」を選ぶと、その時点で<b>評価に使う人の答えを見てしまっています</b>。特徴の選択も、学習の一部です。</p>
+<div class="tablewrap">
+<table class="wide pick">
+  <thead><tr><th>よくあるリーク</th><th>直し方</th></tr></thead>
+  <tbody>
+    <tr><td>全部のデータで、特徴の選択、標準化、欠損値の補完をしてから分ける</td><td>先に分け、<b>学習データだけで</b>計算した値を、評価データに当てはめる</td></tr>
+    <tr><td>結果の後に決まる変数を入れる（解約の予測に「解約の手続き日」）</td><td>「予測する時点で、その値を知っているか」を変数ごとに確かめる</td></tr>
+    <tr><td>同じ人の記録や、ほとんど同じ文章が、両方に入る</td><td>人や文書の単位で分ける。重複を先に除く</td></tr>
+    <tr><td>テストデータの成績を見ながら、モデルを直す</td><td>調整は検証データか交差検証で行い、テストは最後に1回だけ</td></tr>
+  </tbody>
+</table>
+</div>
+<p><b>成績がよすぎるとき</b>（正解率99%など）は、喜ぶ前にリークを疑います。</p>
+</section>
+
+<section>
+<h2 id="s5">5. 評価の指標</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>予測するもの</th><th>指標</th><th>読み方と注意</th></tr></thead>
+  <tbody>
+    <tr><td>数値</td><td>RMSE</td><td>誤差の2乗の平均の平方根。元のデータと同じ単位。大きな外れに厳しい</td></tr>
+    <tr><td>数値</td><td>MAE</td><td>誤差の大きさの平均。「平均して○円ずれる」と読める</td></tr>
+    <tr><td>数値</td><td>偏り（Bias）</td><td>「予測 − 実際」の平均。いつも高め・低めに外していないか</td></tr>
+    <tr><td>はい・いいえ</td><td>正解率</td><td>片方の区分が多いと、役に立たないモデルでも高くなる</td></tr>
+    <tr><td>はい・いいえ</td><td>適合率、再現率、F1</td><td>適合率は「はい」と予測したうち当たった割合、再現率は本当の「はい」のうち見つけた割合。F1 は2つの調和平均</td></tr>
+    <tr><td>はい・いいえ</td><td><a href="../AUCとROC/index.html">AUC</a>（ROC 曲線の下の面積）</td><td>境目の決め方によらない、順位付けの正しさ。0.5は、でたらめに順位を付けたときと同じ値</td></tr>
+  </tbody>
+</table>
+</div>
+<p><b>必ず、簡単な方法と比べます。</b>数値なら「学習データの平均をいつも答える」、時系列なら「去年の同じ月の値を答える」、区分なら「一番多い区分を答える」、そして<a href="../回帰分析の基本/index.html">重回帰</a>や<a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>です。これに勝てなければ、複雑なモデルを使う理由がありません。</p>
+</section>
+
+<section>
+<h2 id="s6">6. ランダムフォレスト</h2>
+<p><b>決定木</b>は、「床面積が80m²以上か」「電気暖房か」のような質問をくり返して、予測を出す方法です。分かりやすい反面、<b>データが少し変わるだけで形が大きく変わり</b>、過学習しやすい弱点があります。<b>ランダムフォレスト</b>は、少しずつ違う木をたくさん作り、その予測を<b>平均</b>（区分なら多数決など）して、この弱点をおさえます。</p>
+<div class="fig">
+  <div class="slider"><label for="nt">木の数：<b id="ntv"></b></label><br><input type="range" id="nt" min="0" max="7" step="1" value="0"></div>
+  <svg id="f4" viewBox="0 0 460 250" role="img" aria-label="木の数を変えたときの予測の線"></svg>
+  <div class="legend"><span style="--c:#8c959f">学習データ（80個）</span><span style="--c:#1f2328">本当の関係（点線）</span><span style="--c:#009E73">木の予測の平均</span></div>
+  <div class="explain" id="e4" aria-live="polite"></div>
+</div>
+<p>木を少しずつ違うものにする工夫は、2つあります。</p>
+<ol>
+  <li><b>データを変える</b>：元のデータから、重なりを許して同じ数だけ取り直したデータで、木を1本ずつ作る（<a href="../ブートストラップ/index.html">ブートストラップ</a>）。</li>
+  <li><b>質問の候補を変える</b>：枝分かれのたびに、無作為に選んだ一部の変数だけから質問を選ぶ。強い変数ばかりが使われて、木が似てしまうことを防ぎます（上の図は変数が1つなので、1だけを使っています）。</li>
+</ol>
+<p>木の数を増やしても、過学習がひどくなることはふつうなく、あるところから変わらなくなります。<a href="../勾配ブースティング/index.html">勾配ブースティング</a>は、木を<b>順番に</b>足して前の外れを直していく方法で、こちらは木を増やしすぎると過学習することがあります。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 予測の理由を見る：変数重要度と SHAP</h2>
+<p><b>変数重要度</b>は、モデル全体で、どの変数が予測に役立ったかを表します。評価データで、ある変数の値を<b>人の間で混ぜて</b>、成績がどれだけ下がるかを見る方法（<b>並べ替え重要度</b>）が分かりやすく、すすめられます。似た変数が2つあると、片方を混ぜてももう片方で補えるので、どちらも低く出ることがあります。</p>
+<p><b>SHAP</b>は、1件ごとの予測を、<b>変数ごとの足し算</b>に分けます。考え方は、協力して得た成果を、公平に分ける方法（シャープレイ値）です。下は、世帯の電気使用量を予測する、<b>作った仮のモデル</b>です。条件を選んでください。</p>
+<div class="fig">
+  <div class="steps"><label><input type="checkbox" id="h0" checked> 4人以上</label><label><input type="checkbox" id="h1" checked> 電気暖房</label><label><input type="checkbox" id="h2"> 太陽光パネル</label></div>
+  <svg id="f5" viewBox="0 0 460 220" role="img" aria-label="基準の値から、変数ごとの寄与を足して予測になる図"></svg>
+  <div class="explain" id="e5" aria-live="polite"></div>
+</div>
+<p>このモデルでは、「4人以上」で +80、「電気暖房」で +120、「太陽光」で −90、<b>4人以上と電気暖房の両方があると、さらに +60</b> になります。この +60 をだれの分とするかは、足す順番で変わります。SHAP は、<b>すべての順番で計算して平均</b>し、半分ずつに分けます。</p>
+<ul>
+  <li>ここでは「3つとも当てはまらない世帯」を基準にしています。実際の SHAP では、<b>基準として選んだデータ（学習データなど）での、予測の平均</b>を使うのがふつうです。どのデータを基準にしたかで値が変わります。</li>
+  <li><b>SHAP が説明するのは「モデルの予測」で、「世の中の原因」ではありません。</b>SHAP の値が大きい変数を変えても、結果が変わるとは限りません（<a href="../交絡/index.html">交絡</a>）。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s8">8. 分析の手順</h2>
+<ol>
+  <li><b>何を、いつの時点で予測するかを、1文で書く。</b>使ってよい変数が決まります。</li>
+  <li><b>テストデータを先に分けて、しまっておく。</b>（目安は2割ほど。件数が少なくて分けられないときは、<b>入れ子の交差検証</b>を使います。内側で設定を選び、外側で成績を測る方法です。1回の交差検証で設定を選び、その同じ成績を報告すると、よく見えすぎます）</li>
+  <li><b>簡単な方法の成績を出す。</b></li>
+  <li><b>前処理からモデルまでを1つの流れ（パイプライン）にして、交差検証で選ぶ。</b></li>
+  <li><b>選んだ設定で、学習データ全体を使って学習し直し、テストデータで1回だけ評価する。</b></li>
+  <li><b>どんな場合に外れるかを見て、変数重要度や SHAP で予測の理由を調べる。</b></li>
+</ol>
+</section>
+
+<section>
+<h2 id="s9">9. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>予測と、原因の説明は、別の目的です。</b>「アイスの売上から水難事故を予測する」ことはできますが、アイスを減らしても事故は減りません。効果を知りたいなら、<a href="../交絡/index.html">交絡</a>への対処や、比べる相手の選び方を考えた別の設計（<a href="../差の差法/index.html">差の差法</a>など）が要ります。</li>
+  <li><b>件数が少ないと、複雑なモデルは向きません。</b>数百件なら、重回帰などの簡単な方法と成績が変わらないことも多くあります。</li>
+  <li><b>学習データの成績だけを書かない。</b>どのデータでの成績かを、必ず書きます。</li>
+  <li><b>テストデータの成績にも、ぶれがあります。</b>件数を書き、できれば信頼区間（<a href="../ブートストラップ/index.html">ブートストラップ</a>など）を付けます。同じ世帯の記録が何件もあるときは、世帯ごとに取り直します。</li>
+</ul>
+<div class="ng">ランダムフォレストで予測したところ、決定係数は0.98で、非常に高い精度が得られた。（学習データでの値）</div>
+<div class="ok">データを世帯の単位で学習用（○件）とテスト用（○件）に分けた。ハイパーパラメータは学習用データの5分割交差検証で選び、標準化と特徴の選択は、各分割の学習側だけで行った。テスト用データでの RMSE は○ kWh で、重回帰（○ kWh）や平均値による予測（○ kWh）より小さかった。乱数の種を5通り変えても、RMSE は○〜○ kWh の範囲だった。</div>
+<p class="note">○には実際の値を入れます。</p>
+</section>
+
+<section>
+<h2 id="s10">10. 分析ソフトでの書き方</h2>
+<h3>Python（scikit-learn）</h3>
+<pre><code>import numpy as np
+from sklearn.model_selection import train_test_split, GridSearchCV, KFold
+from sklearn.pipeline import make_pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.dummy import DummyRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import root_mean_squared_error, mean_absolute_error
+from sklearn.inspection import permutation_importance
+
+X, y = d[features], d["use"]                    # features は、使う変数名のリスト
+Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=0)
+cv = KFold(5, shuffle=True, random_state=0)     # 同じ世帯が何度も出るときは、下の注を見る
+
+# 前処理もパイプラインに入れると、各分割の学習側だけで計算される
+pipe = make_pipeline(SimpleImputer(strategy="median"), RandomForestRegressor(n_estimators=300, random_state=0))
+grid = GridSearchCV(pipe, {"randomforestregressor__min_samples_leaf": [1, 3, 10],
+                           "randomforestregressor__max_features": [0.3, 0.6, 1.0]},
+                    cv=cv, scoring="neg_root_mean_squared_error")
+grid.fit(Xtr, ytr)                              # 選んだ設定で、学習データ全体を使って学習し直す
+
+for name, m in [("平均", DummyRegressor()), ("重回帰", make_pipeline(SimpleImputer(), LinearRegression()))]:
+    print(name, root_mean_squared_error(yte, m.fit(Xtr, ytr).predict(Xte)))
+p = grid.predict(Xte)
+print("森", grid.best_params_, root_mean_squared_error(yte, p), mean_absolute_error(yte, p), np.mean(p - yte))
+
+imp = permutation_importance(grid, Xte, yte, n_repeats=20, random_state=0)   # 並べ替え重要度
+print(sorted(zip(imp.importances_mean, features), reverse=True))
+
+# SHAP（pip install shap）
+# import shap
+# Z = grid.best_estimator_[0].transform(Xte)
+# shap.summary_plot(shap.TreeExplainer(grid.best_estimator_[-1]).shap_values(Z), Z, feature_names=features)</code></pre>
+<h3>R（ranger）</h3>
+<pre><code>library(ranger)
+set.seed(0)
+te &lt;- sample(nrow(d), round(0.2 * nrow(d)))      # テストデータの行番号
+fit &lt;- ranger(use ~ size + area + inc, data = d[-te, ],   # 予測の時点で分かる変数だけを書く
+              num.trees = 500, importance = "permutation")
+p &lt;- predict(fit, d[te, ])$predictions
+sqrt(mean((p - d$use[te])^2))                    # RMSE
+sqrt(mean((mean(d$use[-te]) - d$use[te])^2))     # 平均で予測したときの RMSE
+sort(fit$variable.importance, decreasing = TRUE)   # 各木が学習に使わなかったデータで計算した重要度</code></pre>
+<p class="note">この例は、1行が別々の世帯の場合です。同じ世帯が何度も出るときは、最初の分割も <code>GroupShuffleSplit</code> で世帯ごとに分け、交差検証には <code>GroupKFold</code> を使って、<code>grid.fit(Xtr, ytr, groups=...)</code> に学習データの世帯番号を渡します。<code>root_mean_squared_error</code> は scikit-learn 1.4 以降にあります。交差検証と前処理をまとめて行うには、R では <code>tidymodels</code> が便利です。</p>
+</section>
+
+<section>
+<h2 id="s11">11. よくある質問</h2>
+<details>
+  <summary>統計の回帰分析でも、データを分けるのですか？</summary>
+  <p>目的が「要因との関係を説明すること」なら、ふつうは全部のデータを使い、標準誤差や信頼区間で確かさを示します。分けるのは、「知らないデータを当てられるか」を主張するときです。どちらの目的かを、論文の最初に決めておきます。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>12. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
+  <a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>
+  <a href="../勾配ブースティング/index.html">勾配ブースティング</a>
+  <a href="../AUCとROC/index.html">AUC・ROC</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../TransformerとBERT/index.html">Transformer と BERT</a>
+  <a href="../頑健性の確認/index.html">頑健性の確認</a>
+</p>
+<ul class="note">
+  <li>Breiman, L. (2001). Random forests. <i>Machine Learning</i>, 45(1), 5–32.</li>
+  <li>Hastie, T., Tibshirani, R., &amp; Friedman, J. (2009). <i>The Elements of Statistical Learning</i> (2nd ed.). Springer.（4節の図と同じ考え方の例がある）</li>
+  <li>Kapoor, S., &amp; Narayanan, A. (2023). Leakage and the reproducibility crisis in machine-learning-based science. <i>Patterns</i>, 4(9), 100804.</li>
+  <li>Lundberg, S. M., &amp; Lee, S.-I. (2017). A unified approach to interpreting model predictions. <i>Advances in Neural Information Processing Systems</i>, 30, 4765–4774.（SHAP）</li>
+</ul>
+</section>
+
+<section>
+<h2>13. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-19：作成。過学習と正則化の図、交差検証の図、リークの図、ランダムフォレストの図、SHAP の計算の図を入れた。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function mean(a) { return sum(a) / a.length; }
+  function rmse(a, b) { return Math.sqrt(mean(a.map(function (v, i) { return (v - b[i]) * (v - b[i]); }))); }
+  function truth(x) { return 1.2 * Math.sin(3.6 * x); }
+  function gen(seed, n, s) { var r = rng(seed), a = []; for (var i = 0; i < n; i++) { var x = -1 + 2 * r(); a.push([x, truth(x) + s * randn(r)]); } return a; }
+  function leg(x, d) { var p = [1, x]; for (var k = 2; k <= d; k++) p.push(((2 * k - 1) * x * p[k - 1] - (k - 1) * p[k - 2]) / k); return p.slice(0, d + 1); }   // 計算を安定させるため、ルジャンドル多項式で表す（当てはまりは、ふつうの多項式と同じ）
+  function poly(D, d, lam) {
+    var A = [], g = [], i, j, X = D.map(function (p) { return leg(p[0], d); }); for (i = 0; i <= d; i++) { A.push([]); g.push(0); for (j = 0; j <= d; j++) A[i].push(i === j && i > 0 ? lam * i * i : 0); }
+    X.forEach(function (x, r) { for (i = 0; i <= d; i++) { g[i] += x[i] * D[r][1]; for (j = 0; j <= d; j++) A[i][j] += x[i] * x[j]; } }); var b = mv(inv(A), g); return function (x) { return dot(leg(x, d), b); };
+  }
+  function err(f, D) { return rmse(D.map(function (p) { return f(p[0]); }), D.map(function (p) { return p[1]; })); }
+  // ---- 図1：過学習と正則化 ----
+  function grid(seed, n, s) { var r = rng(seed), a = []; for (var i = 0; i < n; i++) { var x = -0.98 + 1.96 * (i + 0.6 * (i > 0 && i < n - 1 ? r() - 0.5 : 0)) / (n - 1); a.push([x, truth(x) + s * randn(r)]); } return a; }
+  var TR = grid(10, 15, 0.35), TE = gen(901, 300, 0.35), LAM = [0, 0.0003, 0.003, 0.03, 0.3, 3], LN = ["なし", "とても弱い", "弱い", "ほどほど", "強い", "とても強い"];
+  function draw1() {
+    var d = +$("dg").value, l = +$("lm").value, f = poly(TR, d, LAM[l]), svg = $("f1"), sx = function (v) { return 14 + (v + 1) / 2 * 432; }, sy = function (v) { return 125 - Math.max(-2.6, Math.min(2.6, v)) * 46; }; clear(svg); $("dgv").textContent = d; $("lmv").textContent = LN[l];
+    var P = function (h) { var s = ""; for (var x = -1; x <= 1.0001; x += 0.01) s += (s ? "L" : "M") + sx(x).toFixed(1) + " " + sy(h(x)).toFixed(1); return s; };
+    el(svg, "path", { d: P(truth), fill: "none", stroke: "#8c959f", "stroke-width": 2, "stroke-dasharray": "6 4" }); el(svg, "path", { d: P(f), fill: "none", stroke: "#E69F00", "stroke-width": 3 }); TR.forEach(function (p) { el(svg, "circle", { cx: sx(p[0]), cy: sy(p[1]), r: 5, fill: "#0072B2" }); }); el(svg, "text", { x: 230, y: 246, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "青い点：学習データ　橙の線：当てはめた曲線　点線：本当の関係");
+    var E = []; for (var k = 1; k <= 12; k++) { var h = poly(TR, k, LAM[l]); E.push([err(h, TR), err(h, TE)]); }
+    var g = $("f1b"), gx = function (k) { return 50 + (k - 1) / 11 * 390; }, gy = function (v) { return 165 - Math.min(1.5, v) / 1.5 * 150; }; clear(g); [0, 0.5, 1, 1.5].forEach(function (v) { el(g, "line", { x1: 44, x2: 446, y1: gy(v), y2: gy(v), stroke: "#eef1f4" }); el(g, "text", { x: 38, y: gy(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v === 1.5 ? "1.5+" : v); });
+    for (k = 1; k <= 12; k++) el(g, "text", { x: gx(k), y: 184, "text-anchor": "middle", "font-size": 13, "font-weight": k === d ? 700 : 400, fill: k === d ? "#1f2328" : "#57606a" }, k); el(g, "text", { x: 245, y: 205, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "複雑さ（横）　縦は誤差（RMSE）"); el(g, "line", { x1: gx(d), x2: gx(d), y1: 12, y2: 168, stroke: "#8c959f", "stroke-dasharray": "4 3" });
+    [["#0072B2", 0], ["#D55E00", 1]].forEach(function (q) { el(g, "path", { d: E.map(function (e, i) { return (i ? "L" : "M") + gx(i + 1) + " " + gy(e[q[1]]); }).join(""), fill: "none", stroke: q[0], "stroke-width": 2.5 }); E.forEach(function (e, i) { el(g, "circle", { cx: gx(i + 1), cy: gy(e[q[1]]), r: i + 1 === d ? 6 : 3.5, fill: q[0] }); }); });
+    var e = E[d - 1], best = 0; E.forEach(function (v, i) { if (v[1] < E[best][1]) best = i; });
+    $("e1").textContent = "次数 " + d + "、正則化「" + LN[l] + "」のとき、誤差は学習データで " + e[0].toFixed(2) + "、初めて見るデータで " + (e[1] > 99 ? "99以上" : e[1].toFixed(2)) + " です。" + (e[1] > e[0] + 0.2 ? "学習データにはよく合っていますが、初めて見るデータでは大きく外れます。この例では、過学習の傾向が出ています。" : e[0] > 0.5 ? "学習データにもあまり合っていません。この例では、単純すぎる（学習不足の）傾向です。" : "2つの誤差の差は、大きくありません。") + "この正則化の強さで、初めて見るデータの誤差が一番小さいのは次数 " + (best + 1) + "（" + E[best][1].toFixed(2) + "）です。";
+  }
+  ["dg", "lm"].forEach(function (i) { $(i).addEventListener("input", draw1); }); draw1();
+
+  // ---- 図2：ホールドアウトと交差検証 ----
+  var CVD = gen(77, 60, 0.35);
+  function shuffle(n, r) { var a = []; for (var i = 0; i < n; i++) a.push(i); for (i = n - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function cvOnce(D, k, r, deg) { var I = shuffle(D.length, r), F = []; for (var f = 0; f < k; f++) { var te = [], tr = []; I.forEach(function (i, q) { (q % k === f ? te : tr).push(D[i]); }); F.push([err(poly(tr, deg, 0), te), te.length]); } return F; }
+  var CV = {};
+  function cvAll(k) { if (CV[k]) return CV[k]; var r = rng(31), H = [], C = []; for (var b = 0; b < 100; b++) { var F = cvOnce(CVD, k, r, 4); H.push(F[0][0]); C.push(Math.sqrt(sum(F.map(function (v) { return v[0] * v[0] * v[1]; })) / CVD.length));   // 60個すべての誤差の2乗を合わせて平均する
+    } return CV[k] = { H: H, C: C }; }
+  function sd(a) { var m = mean(a); return Math.sqrt(sum(a.map(function (v) { return (v - m) * (v - m); })) / (a.length - 1)); }
+  function draw2() {
+    var k = +$("kf").value, R = cvAll(k), svg = $("f2"), bw = 330 / k, h = 172 / k - 3; clear(svg); $("kfv").textContent = k;
+    for (var f = 0; f < k; f++) { el(svg, "text", { x: 82, y: 10 + f * (h + 3) + h / 2 + 4, "text-anchor": "end", "font-size": 12, style: "font-size:12px", fill: "#57606a" }, (f + 1) + "回目"); for (var j = 0; j < k; j++) el(svg, "rect", { x: 90 + j * bw, y: 10 + f * (h + 3), width: bw - 2, height: h, fill: j === f ? "#D55E00" : "#9CC9E8" }); }
+    el(svg, "text", { x: 255, y: 208, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, "濃い橙：評価に使う分　水色：学習に使う分");
+    var sx = function (v) { return 110 + (Math.max(0.1, Math.min(0.8, v)) - 0.1) / 0.7 * 336; }, r = rng(3); [[R.H, "1回だけ", "#8c959f", 236], [R.C, "交差検証", "#0072B2", 268]].forEach(function (q) { el(svg, "text", { x: 4, y: q[3] + 5, "font-size": 14, fill: "#1f2328" }, q[1]); q[0].forEach(function (v) { el(svg, "circle", { cx: sx(v), cy: q[3] + (r() - 0.5) * 18, r: 3, fill: q[2], "fill-opacity": 0.5 }); }); });
+    [0.2, 0.4, 0.6, 0.8].forEach(function (v) { el(svg, "text", { x: sx(v), y: 296, "text-anchor": v === 0.8 ? "end" : "middle", "font-size": 13, fill: "#57606a" }, v.toFixed(1)); }); el(svg, "text", { x: 278, y: 316, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "誤差（RMSE）。点は分け方を変えた100回");
+    $("e2").textContent = "分け方を変えたときの誤差のばらつき（標準偏差）は、データの 1/" + k + " を1回だけ評価に使うと " + sd(R.H).toFixed(3) + "、" + k + "分割交差検証なら " + sd(R.C).toFixed(3) + " でした。1回だけの評価は、" + Math.min.apply(null, R.H).toFixed(2) + " から " + Math.max.apply(null, R.H).toFixed(2) + " まで動いています。同じデータ、同じモデルでも、分け方の運に左右されます。";
+  }
+  $("kf").addEventListener("input", draw2); draw2();
+
+  // ---- 図3：リーク ----
+  function leak(seed) {
+    var r = rng(seed), N = 100, P = 1000, Y = shuffle(N, r).map(function (i) { return i < N / 2 ? 1 : 0; }), X = []; for (var i = 0; i < N; i++) { var x = new Float64Array(P); for (var j = 0; j < P; j++) x[j] = randn(r); X.push(x); }
+    function pick(I) { var S = [], n1 = 0; I.forEach(function (i) { n1 += Y[i]; }); for (var j = 0; j < P; j++) { var a = 0, b = 0; for (var q = 0; q < I.length; q++) { if (Y[I[q]]) a += X[I[q]][j]; else b += X[I[q]][j]; } S.push([Math.abs(a / n1 - b / (I.length - n1)), j]); } return S.sort(function (a, b) { return b[0] - a[0]; }).slice(0, 20).map(function (s) { return s[1]; }); }
+    function acc(wrong) {
+      var rr = rng(seed + 1), I = shuffle(N, rr), all = pick(I), ok = 0;
+      for (var f = 0; f < 5; f++) { var te = [], tr = []; I.forEach(function (i, q) { (q % 5 === f ? te : tr).push(i); }); var S = wrong ? all : pick(tr), n1 = 0, c = [S.map(function () { return 0; }), S.map(function () { return 0; })]; tr.forEach(function (i) { n1 += Y[i]; S.forEach(function (j, q) { c[Y[i]][q] += X[i][j]; }); }); c[1] = c[1].map(function (v) { return v / n1; }); c[0] = c[0].map(function (v) { return v / (tr.length - n1); });
+        te.forEach(function (i) { var d = [0, 0]; S.forEach(function (j, q) { [0, 1].forEach(function (g) { d[g] += (X[i][j] - c[g][q]) * (X[i][j] - c[g][q]); }); }); if ((d[1] < d[0] ? 1 : 0) === Y[i]) ok++; }); }
+      return ok / N;
+    }
+    return [acc(true), acc(false)];
+  }
+  var ls = 1;
+  function draw3() {
+    var R = leak(ls * 17), svg = $("f3"); clear(svg); [["全員のデータで20個選んでから、交差検証", R[0], "#D55E00"], ["交差検証の中で、学習側だけで20個選ぶ", R[1], "#009E73"]].forEach(function (q, i) { var y = 4 + i * 60; el(svg, "text", { x: 2, y: y + 14, "font-size": 14, fill: "#1f2328" }, (i ? "正しい手順：" : "まちがい：") + q[0]); el(svg, "rect", { x: 2, y: y + 21, width: 380, height: 26, fill: "#eef1f4" }); el(svg, "rect", { x: 2, y: y + 21, width: 380 * q[1], height: 26, fill: q[2], "fill-opacity": 0.85 }); el(svg, "text", { x: 390, y: y + 40, "font-size": 16, "font-weight": 700, fill: "#1f2328" }, pct(q[1], 0)); });
+    el(svg, "line", { x1: 192, x2: 192, y1: 20, y2: 130, stroke: "#1f2328", "stroke-dasharray": "5 3" }); el(svg, "text", { x: 192, y: 146, "text-anchor": "middle", "font-size": 13, fill: "#1f2328" }, "50%（でたらめ）");
+    $("e3").textContent = "データはすべてでたらめなのに、先に全員のデータで特徴を選ぶと、正解率は " + pct(R[0], 0) + " に見えます。特徴の選択も交差検証の中で行うと、今回の正解率は " + pct(R[1], 0) + " でした。100人だけなので1回ごとにぶれますが、何度もくり返すと、平均はほぼ50%になります。";
+  }
+  $("lk").addEventListener("click", function () { ls++; draw3(); }); draw3();
+
+  // ---- 図4：決定木と平均 ----
+  var RD = gen(222, 80, 0.45), RT = gen(223, 400, 0.45), NT = [1, 2, 3, 5, 10, 25, 50, 100];
+  function tree(D) {                                     // 1変数の回帰木（葉は3個以上）
+    if (D.length < 6) return mean(D.map(function (p) { return p[1]; })); var S = D.slice().sort(function (a, b) { return a[0] - b[0]; }), n = S.length, T = sum(S.map(function (p) { return p[1]; })), L = 0, b = null;
+    for (var i = 0; i < n - 1; i++) { L += S[i][1]; if (i + 1 < 3 || n - i - 1 < 3 || S[i][0] === S[i + 1][0]) continue; var g = L * L / (i + 1) + (T - L) * (T - L) / (n - i - 1); if (!b || g > b.g) b = { g: g, i: i }; }
+    if (!b) return T / n; return { c: (S[b.i][0] + S[b.i + 1][0]) / 2, l: tree(S.slice(0, b.i + 1)), r: tree(S.slice(b.i + 1)) };
+  }
+  function tp(t, x) { while (typeof t === "object") t = x < t.c ? t.l : t.r; return t; }
+  var FO = (function () { var r = rng(808), F = []; for (var b = 0; b < 100; b++) { var S = []; for (var i = 0; i < 80; i++) S.push(RD[Math.floor(r() * 80)]); F.push(tree(S)); } return F; })();
+  function forest(n) { return function (x) { var s = 0; for (var i = 0; i < n; i++) s += tp(FO[i], x); return s / n; }; }
+  function draw4() {
+    var n = NT[+$("nt").value], f = forest(n), svg = $("f4"), sx = function (v) { return 14 + (v + 1) / 2 * 432; }, sy = function (v) { return 125 - Math.max(-2.6, Math.min(2.6, v)) * 46; }; clear(svg); $("ntv").textContent = n + "本";
+    RD.forEach(function (p) { el(svg, "circle", { cx: sx(p[0]), cy: sy(p[1]), r: 3.4, fill: "#8c959f", "fill-opacity": 0.6 }); }); var P = function (h, s) { var d = ""; for (var x = -1; x <= 1.0001; x += s) d += (d ? "L" : "M") + sx(x).toFixed(1) + " " + sy(h(x)).toFixed(1); return d; };
+    el(svg, "path", { d: P(truth, 0.02), fill: "none", stroke: "#1f2328", "stroke-width": 2, "stroke-dasharray": "6 4" }); el(svg, "path", { d: P(f, 0.004), fill: "none", stroke: "#009E73", "stroke-width": 2.5 });
+    $("e4").textContent = "木が " + n + "本のとき、初めて見るデータでの誤差（RMSE）は " + err(f, RT).toFixed(3) + " です。1本だけなら " + err(forest(1), RT).toFixed(3) + "、100本なら " + err(forest(100), RT).toFixed(3) + " です。" + (n === 1 ? "1本の木は段が激しく、学習データの偶然のぶれを追いかけています。" : n < 25 ? "平均すると、段がなめらかになってきました。" : "本数を増やしても、予測はもうほとんど変わりません。") + "データのばらつきのため、本当の関係を知っていても、このデータでの誤差は " + err(truth, RT).toFixed(3) + " です。これが、よい予測の限界の目安になります。";
+  }
+  $("nt").addEventListener("input", draw4); draw4();
+
+  // ---- 図5：シャープレイ値 ----
+  var HN = ["4人以上", "電気暖房", "太陽光パネル"]; function mdl(v) { return 300 + 80 * v[0] + 120 * v[1] - 90 * v[2] + 60 * v[0] * v[1]; }
+  function shap(x) { var O = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], s = [0, 0, 0]; O.forEach(function (o) { var v = [0, 0, 0]; o.forEach(function (k) { var a = mdl(v); v[k] = x[k]; s[k] += (mdl(v) - a) / 6; }); }); return s; }
+  function draw5() {
+    var x = [0, 1, 2].map(function (k) { return $("h" + k).checked ? 1 : 0; }), s = shap(x), svg = $("f5"), sx = function (v) { return 110 + (v - 150) / 450 * 300; }, c = 300; clear(svg);
+    [[ "基準の世帯", 150, 300, "#8c959f", "300"]].concat(HN.map(function (n, k) { var a = c; c += s[k]; return [n, a, c, s[k] >= 0 ? "#D55E00" : "#0072B2", sg(s[k], 0)]; }), [["予測", 150, mdl(x), "#1f2328", String(Math.round(mdl(x)))]]).forEach(function (q, i) { var y = 6 + i * 42, a = Math.min(q[1], q[2]), b = Math.max(q[1], q[2]); el(svg, "text", { x: 102, y: y + 20, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, q[0]); el(svg, "rect", { x: sx(a), y: y + 2, width: Math.max(1.5, sx(b) - sx(a)), height: 26, fill: q[3], "fill-opacity": 0.85 }); el(svg, "text", { x: sx(b) + 6, y: y + 20, "font-size": 14, "font-weight": 700, fill: "#1f2328" }, q[4]); });
+    $("e5").textContent = "基準の 300 kWh に、" + HN.map(function (n, k) { return n + " " + (s[k] ? sg(s[k], 0) : "0"); }).join("、") + " を足すと、予測の " + Math.round(mdl(x)) + " kWh になります。" + (x[0] && x[1] ? "4人以上は単独なら +80、電気暖房は +120 ですが、両方そろったときの +60 を30ずつ分けて、+110 と +150 になっています。" : "当てはまらない変数の寄与は0です。");
+  }
+  ["h0", "h1", "h2"].forEach(function (i) { $(i).addEventListener("change", draw5); }); draw5();
+  window.__d = { grid: grid, TR: TR, TE: TE, poly: poly, err: err, LAM: LAM, cvAll: cvAll, sd: sd, leak: leak, RD: RD, RT: RT, forest: forest, tree: tree, truth: truth, shap: shap };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wilcoxon の符号順位検定：同じ人の前後の差を、符号と順位で調べる</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、Wilcoxon の符号順位検定を説明する解説ページです。10人の学生が新しい勉強法を使う前と後の小テストの点の仮のデータで、差をとる、差の大きさに順位をつける、符号をつける、プラスの順位を足す、という手順をボタンで1つずつ確かめられます。対応のある t検定や符号検定との違い、差が0の人や同順位の扱いも説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .slider { margin-top: 10px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 360px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; background: var(--c); vertical-align: 0; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 検定の種類</nav>
+<h1>Wilcoxon の符号順位検定：同じ人の前後の差を、符号と順位で調べる</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>Wilcoxon の符号順位検定</b>は、同じ人の「前」と「後」のように<b>対応のある</b>2つの測定で、差がプラス（上がった）とマイナス（下がった）のどちらかに偏っているかを調べる検定です。差の<b>符号</b>（プラスかマイナスか）と、差の大きさの<b>順位</b>を使います。</p>
+  <p>たとえるなら、10人の「上がった・下がった」を数えるだけでなく、大きく動いた人ほど重い票を持たせて多数決をとるようなものです。票の重さは何点動いたかではなく順位なので、1人だけ極端に動いた人がいても、その人の票が重くなりすぎません。</p>
+</div>
+</section>
+
+<section>
+<h2>2. 図で見る：4つの手順をボタンで進める</h2>
+<p>10人の学生が、新しい勉強法を使う前と後に受けた小テストの点（<b>作った仮のデータ</b>）です。ボタンを左から順に押してください。</p>
+
+<div class="fig">
+  <div class="steps">
+    <button type="button" id="s1">① 差をとる</button>
+    <button type="button" id="s2">② 差の大きさに順位をつける</button>
+    <button type="button" id="s3">③ 順位に符号をつける</button>
+    <button type="button" id="s4">④ プラスの順位を足して p値を出す</button>
+    <button type="button" id="sOut" aria-pressed="false">4人目の差を +40点にする</button>
+  </div>
+  <svg id="plot" viewBox="0 0 640 400" role="img" aria-label="10人の前後の差と順位"></svg>
+  <div class="legend"><span style="--c:#E69F00">上がった人（差がプラス）</span><span style="--c:#0072B2">下がった人（差がマイナス）</span><span style="--c:#8c959f">まだ符号をつけていない</span></div>
+  <div class="readout">
+    <span>プラスの順位の合計 <i>V</i>：<b id="rV"></b></span>
+    <span>マイナスの順位の合計：<b id="rVm"></b></span>
+    <span>符号順位検定の p値（正確な分布）：<b id="rP"></b></span>
+  </div>
+  <div class="readout">
+    <span>参考：対応のある t検定の p値：<b id="rT"></b></span>
+    <span>参考：符号検定の p値：<b id="rS"></b></span>
+  </div>
+  <div class="explain" id="explain">「① 差をとる」から押してください。</div>
+</div>
+<p>④まで進めたら、「4人目の差を +40点にする」を押してみてください。4人目の差が +11点から +40点に変わります（どちらでも、差の大きさは10人の中で最大です）。上がり方がもっと大きくなったのに、対応のある t検定は、差の平均だけでなく差のばらつき（標準偏差）も大きくなるため、p値が大きくなります。符号順位検定では、4人目は +11点でも +40点でも差の大きさが最大（10位）なので、順位は変わらず、p値も変わりません。</p>
+</section>
+
+<section>
+<h2>3. 考え方</h2>
+<ol>
+  <li><b>差をとる</b>：1人ずつ「後 − 前」を計算します。比べるのはこの差だけです。</li>
+  <li><b>差の大きさ（符号を無視した値）に順位をつける</b>：小さい方から1位、2位…とします。</li>
+  <li><b>符号をつける</b>：差がプラスの人の順位にはプラス、マイナスの人にはマイナスをつけます。</li>
+  <li><b>プラスの順位を足す</b>：その合計が <i>V</i> です（R はこの値を出します）。</li>
+</ol>
+<p>「前と後で違いはない」、つまり一人ひとりの差が互いに独立で、0を中心に左右対称に散らばるとしたら、どの順位にプラスとマイナスがつくかは五分五分です。10人なら順位の合計は 1 + 2 + … + 10 = 55 なので、<i>V</i> は 55 ÷ 2 = 27.5 のまわりにばらつくはずです。p値は、10個の順位それぞれにプラスかマイナスを五分五分でつける 2<sup>10</sup> = 1,024通りすべてを数え、<i>V</i> が今回と同じかそれ以上に27.5から離れる割合として求めます。</p>
+<details>
+  <summary>差が0の人、差の大きさが同じ人がいるとき</summary>
+  <p>差がちょうど0の人は、上がったとも下がったとも言えないので、ふつうは検定から外します。ただし、外す前に順位をつけるか後につけるかなど、細かい扱いはソフトや版によって違います。差の大きさが同じ人がいれば、順位の平均をつけます。こうした場合は上の1,024通りの数え方がそのままでは使えないので、ソフトは同順位を考えた正確な計算か、正規分布による近似に切りかえます（ソフト、版、人数によって違います）。テストの点のように整数のデータではよく起こることなので、R の警告が出ても慌てず、どの方法で計算されたかを出力で確かめて書きます。</p>
+</details>
+</section>
+
+<section>
+<h2>4. 似た手法との違い</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>手法</th><th>差のどこを使うか</th><th>特徴</th></tr></thead>
+  <tbody>
+    <tr><td>Wilcoxon の符号順位検定</td><td>符号と、大きさの順位</td><td>外れ値に強い。差の分布が左右対称に近いことを前提にする</td></tr>
+    <tr><td>対応のある <a href="../t検定/index.html">t検定</a></td><td>差の値そのもの（平均）</td><td>差の平均が知りたいとき。外れ値に弱い</td></tr>
+    <tr><td>符号検定</td><td>符号だけ（上がった人の数）</td><td>前提が最も少ないが、差を見分ける力は弱い</td></tr>
+    <tr><td><a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a></td><td>2グループをまとめた順位</td><td><b>対応のない</b>2グループ用。前後のデータには使わない</td></tr>
+    <tr><td><a href="../置換検定/index.html">置換検定</a></td><td>1人ずつ「前」「後」の名札を入れかえる</td><td>差の値のまま、分布の仮定を少なくできる</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>5. 注意点</h2>
+<ul>
+  <li><b>前と後を別々のグループとして検定しません。</b>同じ人のデータを対応のない検定（Mann–Whitney や普通の t検定）にかけると、人による違い（もともと点が高い人・低い人）がばらつきに入り、差を見分けにくくなります。</li>
+  <li><b>「前と後で中央値が違う」とは書かない方が安全です。</b>この検定が調べるのは、差が0を中心に対称に散らばっているかどうかです。差の分布が左右対称と考えてよければ「差の中央値が0か」の検定と読めますが、前の中央値と後の中央値の比較ではありません。</li>
+  <li><b>前後の比較だけでは、勉強法の効果とは言い切れません。</b>2回目のテストに慣れた、時期が違う、などでも点は上がります。比べるグループ（使わなかった人）があると、<a href="../差の差法/index.html">差の差法</a>のような比べ方ができます。</li>
+  <li><b>報告では、人数、<i>V</i>、p値、差の中央値（と四分位範囲）をそえます。</b></li>
+</ul>
+<div class="ng">10人の点を、前のグループと後のグループとして Mann–Whitney の U 検定で比べた。</div>
+<p class="note">次の「よい書き方」の数値は、初期のデータ（4人目の差が +11点）から計算しています。</p>
+<div class="ok">新しい勉強法の前後で小テストの点を比べた（10人、Wilcoxon の符号順位検定、<i>V</i> = <span id="okV"></span>、p = <span id="okP"></span>）。差の中央値は +<span id="okM"></span>点で、10人中<span id="okN"></span>人の点が上がった。</div>
+</section>
+
+<section>
+<h2>6. 分析ソフトでの書き方</h2>
+<p class="note">列の名前は、R の例では日本語（前、後）、Python の例では英語（before, after）にしています。1行が1人です。</p>
+<h3>R</h3>
+<pre><code>wilcox.test(d$後, d$前, paired = TRUE)   # V は「後 − 前」がプラスの人の順位の合計
+t.test(d$後, d$前, paired = TRUE)        # 参考：対応のある t検定</code></pre>
+<h3>Python（scipy）</h3>
+<pre><code>from scipy import stats
+res = stats.wilcoxon(df["after"], df["before"])   # 差 after − before について検定
+print(res.statistic, res.pvalue)</code></pre>
+<p class="note">Python（scipy）の両側検定の statistic は、プラスとマイナスの順位の合計のうち<b>小さい方</b>です。R の <i>V</i>（プラスの順位の合計）とは値が違うことがあります。この例のように差が0の人も同じ大きさの差もなければ、p値は同じになります。差が0の人や同順位があると、ソフトの初期設定の違いで p値が少し違うことがあります。</p>
+<h3 id="default">指定しないとどうなるか</h3>
+<p>p値は、正確法か近似法か、連続性の補正があるか、差が0の人をどう扱うかで変わります。<b>R（4.6 以降）</b>は、50人未満なら正確法で、差が0の人にも順位を付けてから除きます。<b>R（4.5 まで）</b>は、同点か差0があると、連続性の補正ありの近似法です。<b>Python</b> は、差が0の人を先に除き、差の大きさに同点があるか、差0があれば13人以下だけ正確法（並べ替え）、それより多ければ<b>補正なし</b>の近似法です。同点も差0もなければ、R は50人未満、Python は50人以下なら正確法です。<a href="../ソフトの初期設定/index.html#s2">設定だけで p値が変わる例</a>があります。</p>
+<div class="ok">Wilcoxon の符号順位検定（<b>正確法、両側</b>）を行った。（差が0の人がいれば）差が0の○人は、先に除いた。</div>
+<p class="note">ほかの分析の初期設定は、<a href="../ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a>にまとめています。</p>
+</section>
+
+<section>
+<h2>7. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連する用語</h2>
+<p class="related">
+  <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
+  <a href="../t検定/index.html">t検定</a>
+  <a href="../Mann-Whitney検定/index.html">Mann–Whitney の U 検定</a>
+  <a href="../置換検定/index.html">置換検定</a>
+  <a href="../差の差法/index.html">差の差法</a>
+  <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
+</p>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
+  <li>2026-12-15：作成（統計用語集の1語）。差をとる・順位をつける・符号をつける・足す、の4つの手順をボタンで進める図と、1人の外れ値で t検定と比べる切りかえを作った。</li>
+</ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+    var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; var del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }          // t分布の両側 p値
+  function tCrit(df) {                                                             // 両側5%の境目
+    var lo = 0, hi = 50;
+    for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (pT2(mid, df) > 0.05) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  function erfc(x) {                                                               // 相補誤差関数（数値計算の近似式）
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pZ2(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }                       // 正規分布の両側 p値
+  function rng(seed) {                                                             // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return (s === "0.050") ? p.toFixed(4) : s; }   // 境目の近くは桁を増やす（判定は丸める前の値で行う）
+  function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d); }
+  function num(v, d) { if (Math.abs(v) < 0.05 && v !== 0) d = Math.max(d, 2); return (v < 0 ? "−" : "") + Math.abs(v).toFixed(d); }
+  function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }      // 組み合わせの数の対数
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function mean(a) { return sum(a) / a.length; }
+  function sdev(a) { var m = mean(a); return Math.sqrt(a.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (a.length - 1)); }
+  function quant(sorted, p) { var h = (sorted.length - 1) * p, i = Math.floor(h); return i + 1 < sorted.length ? sorted[i] + (h - i) * (sorted[i + 1] - sorted[i]) : sorted[i]; }   // R の quantile（type 7）と同じ
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function $(id) { return document.getElementById(id); }
+
+// ---- 仮のデータ（10人の前後の点） ----
+  var BEFORE = [62, 55, 70, 48, 66, 59, 71, 64, 52, 60];
+  var DBASE = [5, 8, -2, 11, 3, -4, 7, -1, 6, 9];
+  var step = 0, outOn = false;
+  function signedRank(d) {   // 差0は除き、同順位は平均順位（ここの例では起こらない）
+    var nz = d.filter(function (v) { return v !== 0; }), n = nz.length;
+    var idx = nz.map(function (v, i) { return i; }).sort(function (a, b) { return Math.abs(nz[a]) - Math.abs(nz[b]); });
+    var rk = new Array(n), i = 0;
+    while (i < n) { var j = i; while (j + 1 < n && Math.abs(nz[idx[j + 1]]) === Math.abs(nz[idx[i]])) j++; for (var k = i; k <= j; k++) rk[idx[k]] = (i + j) / 2 + 1; i = j + 1; }
+    var V = 0, Vm = 0; nz.forEach(function (v, i) { if (v > 0) V += rk[i]; else Vm += rk[i]; });
+    // 正確な分布：実際の順位それぞれにプラスかマイナスを五分五分でつけたときの V
+    // 平均順位は 0.5 刻みなので、2倍して整数にして数える（同順位がなければ 1〜n の順位と同じ）
+    var r2 = rk.map(function (x) { return Math.round(2 * x); }), tot = sum(r2), cnt = [1]; for (var s = 1; s <= tot; s++) cnt.push(0);
+    r2.forEach(function (w) { for (var s2 = tot; s2 >= w; s2--) cnt[s2] += cnt[s2 - w]; });
+    var all = Math.pow(2, n), lo = 0, hi = 0, V2 = 2 * V;
+    for (var v = 0; v <= tot; v++) { if (v <= V2 + 1e-9) lo += cnt[v]; if (v >= V2 - 1e-9) hi += cnt[v]; }
+    return { rk: rk, V: V, Vm: Vm, n: n, p: Math.min(1, 2 * Math.min(lo, hi) / all) };
+  }
+  function pairedT(d) { var m = mean(d), se = sdev(d) / Math.sqrt(d.length), t = m / se; return { t: t, p: pT2(t, d.length - 1) }; }
+  function signTest(d) {   // 二項分布（確率 1/2）で両側
+    var nz = d.filter(function (v) { return v !== 0; }), n = nz.length, k = nz.filter(function (v) { return v > 0; }).length, lo = 0, hi = 0;
+    for (var x = 0; x <= n; x++) { var p = Math.exp(lchoose(n, x) - n * Math.LN2); if (x <= k) lo += p; if (x >= k) hi += p; }
+    return Math.min(1, 2 * Math.min(lo, hi));
+  }
+  function median(a) { return quant(a.slice().sort(function (p, q) { return p - q; }), 0.5); }
+  window.__page = { signedRank: signedRank, pairedT: pairedT, signTest: signTest };
+  function diffs() { var d = DBASE.slice(); if (outOn) d[3] = 40; return d; }
+
+  function draw() {
+    var svg = $("plot"); clear(svg);
+    var d = diffs(), sr = signedRank(d);
+    var L = 250, R = 470, T = 34, rowH = 34;
+    var lo = Math.min(-12, Math.min.apply(null, d)), hi = Math.max(12, Math.max.apply(null, d));
+    var sx = function (v) { return L + (v - lo) / (hi - lo) * (R - L); };
+    var hd = el(svg, "g", { "font-size": "12", fill: "#57606a" });
+    el(svg, "text", { x: 8, y: 18 }, hd).textContent = "学生";
+    el(svg, "text", { x: 60, y: 18 }, hd).textContent = "前 → 後";
+    el(svg, "text", { x: (L + R) / 2, y: 18, "text-anchor": "middle" }, hd).textContent = step >= 1 ? "差（後 − 前、点）" : "";
+    el(svg, "text", { x: 530, y: 18, "text-anchor": "middle" }, hd).textContent = step >= 2 ? (step >= 3 ? "符号つきの順位" : "大きさの順位") : "";
+    if (step >= 1) {
+      el(svg, "line", { x1: sx(0), x2: sx(0), y1: T - 6, y2: T + rowH * 10 - 8, stroke: "#57606a" });
+      [lo, 0, hi].forEach(function (v) { el(svg, "text", { x: sx(v), y: T + rowH * 10 + 8, "text-anchor": "middle", "font-size": "11", fill: "#57606a" }).textContent = v > 0 ? "+" + v : v < 0 ? "−" + (-v) : "0"; });
+    }
+    d.forEach(function (v, i) {
+      var y = T + i * rowH + 10, col = step >= 3 ? (v > 0 ? "#E69F00" : "#0072B2") : "#8c959f";
+      el(svg, "text", { x: 8, y: y + 4, "font-size": "13", fill: "#1f2328" }).textContent = (i + 1) + "人目";
+      el(svg, "text", { x: 60, y: y + 4, "font-size": "13", fill: "#1f2328" }).textContent = BEFORE[i] + " → " + (BEFORE[i] + v);
+      if (step >= 1) {
+        el(svg, "rect", { x: Math.min(sx(0), sx(v)), y: y - 8, width: Math.abs(sx(v) - sx(0)), height: 16, fill: col, "fill-opacity": 0.85 });
+        el(svg, "text", { x: v >= 0 ? sx(v) + 5 : sx(v) - 5, y: y + 4, "text-anchor": v >= 0 ? "start" : "end", "font-size": "12", fill: "#1f2328" }).textContent = (v > 0 ? "+" : "−") + Math.abs(v);
+      }
+      if (step >= 2) {
+        var rk = sr.rk[i], txtR = step >= 3 ? (v > 0 ? "+" : "−") + rk : String(rk);
+        el(svg, "circle", { cx: 530, cy: y, r: 13, fill: step >= 3 ? col : "#fff", stroke: step >= 3 ? col : "#57606a", "stroke-width": 1.5 });
+        el(svg, "text", { x: 530, y: y + 4, "text-anchor": "middle", "font-size": "12", fill: step >= 3 ? "#fff" : "#1f2328", "font-weight": "700" }).textContent = txtR;
+      }
+    });
+    return { d: d, sr: sr };
+  }
+
+  function update() {
+    var o = draw(), d = o.d, sr = o.sr, msg;
+    ["s1", "s2", "s3", "s4"].forEach(function (id, i) { $(id).setAttribute("aria-pressed", step === i + 1); });
+    $("sOut").setAttribute("aria-pressed", outOn);
+    var show4 = step >= 4;
+    $("rV").textContent = show4 ? sr.V : "—"; $("rVm").textContent = show4 ? sr.Vm : "—"; $("rP").textContent = show4 ? fmtP(sr.p) : "—";
+    var pt = pairedT(d), ps = signTest(d);
+    $("rT").textContent = show4 ? fmtP(pt.p) : "—"; $("rS").textContent = show4 ? fmtP(ps) : "—";
+    var npos = d.filter(function (v) { return v > 0; }).length;
+    if (step === 0) msg = "「① 差をとる」から押してください。";
+    else if (step === 1) msg = "1人ずつ「後 − 前」を計算しました。" + npos + "人が上がり、" + (d.length - npos) + "人が下がっています。比べるのはこの差だけです。";
+    else if (step === 2) msg = "符号を無視した差の大きさで、小さい方から1位〜" + sr.n + "位をつけました。差が" + Math.max.apply(null, d.map(Math.abs)) + "点の人が" + sr.n + "位です。";
+    else if (step === 3) msg = "上がった人の順位にプラス、下がった人の順位にマイナスをつけました。下がった人の順位（青）が小さい数字ばかりなら、下がった人は少しだけ下がった、ということです。";
+    else msg = "プラスの順位の合計は V = " + sr.V + "、マイナスは " + sr.Vm + " です。違いがなければ V は " + (sr.n * (sr.n + 1) / 4) + " くらいになるはずです。1,024通りの符号のつけ方のうち、今回と同じかそれ以上に偏る割合が p値 " + fmtP(sr.p) + " です。" +
+      (outOn ? "4人目の差を +40点にしても、順位は10位のままなので、符号順位検定の p値は変わりません。対応のある t検定の p値は " + fmtP(pt.p) + "（" + (pt.p < 0.05 ? "有意" : "有意でない") + "）で、差の平均は " + num(mean(d), 1) + "点に上がったのに、ばらつき（標準偏差 " + num(sdev(d), 1) + "点）も大きくなったため、p値は大きくなりました。" : "対応のある t検定の p値は " + fmtP(pt.p) + "（差の平均 " + num(mean(d), 1) + "点、標準偏差 " + num(sdev(d), 1) + "点）です。");
+    $("explain").textContent = msg;
+  }
+  ["s1", "s2", "s3", "s4"].forEach(function (id, i) { $(id).addEventListener("click", function () { step = i + 1; update(); }); });
+  $("sOut").addEventListener("click", function () { outOn = !outOn; if (step < 4) step = 4; update(); });
+  update();
+  (function () {   // 本文の「よい書き方」の数値
+    var sr = signedRank(DBASE);
+    $("okV").textContent = sr.V; $("okP").textContent = fmtP(sr.p); $("okM").textContent = median(DBASE).toFixed(1);
+    $("okN").textContent = DBASE.filter(function (v) { return v > 0; }).length;
+    window.__page.ok = { V: sr.V, p: sr.p, med: median(DBASE) };
+  })();
+})();
+</script>
+</body>
+</html>
