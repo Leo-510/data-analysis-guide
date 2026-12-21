@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>対数尤度比（LLR）と特徴語：グループごとに多く出る言葉を見つける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、対数尤度比（LLR、G²）でグループごとの特徴語を見つける方法を説明する解説ページです。3つの町の仮の自由回答の語の数から、町ごとの特徴語の表を計算し、符号の付け方、1件の回答での繰り返し、データの量で値が変わる様子を確かめられます。2×2の表と期待度数による計算、log ratio との読み分け、TF-IDF・ジャカード係数との違い、多重比較、論文での書き方、Python・R の例もあります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  .lo td { color: #8a4b00; } .lo td:nth-child(2)::after { content: "▼"; margin-left: 3px; font-size: .8em; }
+  #f1t { min-width: 480px; } #f1t td:nth-child(2) { white-space: nowrap; }
+  #t1 tr { cursor: pointer; } #t1 tr.sel td { background: #e6f1f8; }
+  .c22 td, .c22 th { text-align: center; } .c22 td:first-child, .c22 th:first-child { text-align: left; }</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 自然言語処理・テキスト分析</nav>
+<h1>対数尤度比（LLR）と特徴語：グループごとに多く出る言葉を見つける</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../頻度分析とTF-IDF/index.html">頻度分析とTF-IDF</a>を読むと分かりやすくなります</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>特徴語</b>は、あるグループの文章で、ほかのグループと比べて多く出る言葉です。<b>対数尤度比</b>（LLR。<b>G²</b> とも書きます）は、その言葉の回数と、それぞれのグループの総語数から、「この差は、グループの文章の量の違いだけで説明できるか」を測る値です。</p>
+  <p>たとえば、回答の多い町では、どの言葉もたくさん出て当然です。文章の量（総語数）を割り引いたうえで、それでも多いかを見ます。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：町ごとの特徴語</h2>
+<p>3つの町の住民が、地域のバスについて自由回答を書いた、という<b>作った仮のデータ</b>です。回答を単語に分け、言葉ごとの回数と、その言葉が出てきた回答の数を数えたところから始めます。それぞれの町を「ほかの2つの町の合計」と比べて、LLR を計算しています。</p>
+<div class="fig">
+  <div class="steps" id="gb"><span class="lab">町：</span></div>
+  <div class="steps"><span class="lab">並べ方：</span><button type="button" data-sg="1">符号付きの LLR の大きい順</button><button type="button" data-sg="0">符号を外した G² の大きい順</button></div>
+  <div class="steps"><span class="lab">データの量：</span><button type="button" class="k" data-m="1">×1</button><button type="button" class="k" data-m="3">×3</button><button type="button" class="k" data-m="10">×10</button></div>
+  <div class="slider"><label for="kk">C町の<b>1件の回答だけ</b>で「工事」が出る回数：<b id="kv"></b></label><br><input type="range" id="kk" min="0" max="15" step="1" value="0"></div>
+  <svg id="f1" viewBox="0 0 460 300" role="img" aria-label="上位10語の LLR の棒グラフ。右向きはこの町で多い語、左向きは少ない語"></svg>
+  <div class="legend"><span style="--c:#0072B2">この町で多い語（プラス）</span><span style="--c:#E69F00">この町で少ない語（マイナス、▼）</span></div>
+  <div class="tablewrap"><table class="num tight" id="f1t"><thead><tr><th>順位</th><th>言葉</th><th>回数</th><th>出た回答の数</th><th>1,000語あたり<br>（この町／ほか）</th><th id="hG">LLR</th><th>log ratio</th></tr></thead><tbody id="t1"></tbody></table></div>
+  <div class="readout"><span>この町の総語数：<b id="n1"></b></span><span>ほかの町の総語数：<b id="n2"></b></span><span>この町の回答の数：<b id="n3"></b></span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p class="note">表の行を押すと、その言葉の計算が3節の表に出ます。log ratio は4節で説明します。</p>
+<ul>
+  <li><b>「符号を外した G² の大きい順」にすると、▼の付いた語が上位に混ざります。</b>これは、この町で<b>少ない</b>語です。多く出る語の表に混ぜると、読み違えます。</li>
+  <li><b>C町を選び、符号付きで並べて、つまみを右に動かすと、「工事」が上位に上がります。</b>出てきた回答は1件のままです（データの量 ×1 のとき）。1人が何度も書いた言葉でも、LLR は大きくなります。</li>
+  <li><b>データの量を増やすと、どの語の LLR も同じ倍率で大きくなります。</b>割合は同じなので、両方の側で1回以上出た語の log ratio は変わりません。「×3」は、同じ割合の回答が別の人から3倍集まった、と仮に考えた計算です。同じ回答をコピーして増やしても、確かな証拠が増えたことにはなりません。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s3">3. 考え方：2×2の表と期待度数</h2>
+<p>1つの言葉について、次の2×2の表を作ります。下の数字は、2節の表で選んだ言葉のものです。</p>
+<div class="fig">
+  <div class="tablewrap"><table class="num c22"><thead><tr><th id="cw"></th><th>この町</th><th>ほかの町</th><th>合計</th></tr></thead><tbody id="t2"></tbody></table></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>観測度数</b>（O）：実際に数えた回数です。「ほかの言葉」の欄は、総語数からその言葉の回数を引いたものです。</li>
+  <li><b>期待度数</b>（E）：その言葉が、どの町でも同じ割合で使われていたら出るはずの回数です。<b>行の合計 × 列の合計 ÷ 全体の語数</b>で計算します。この町の総語数が全体の3分の1なら、その言葉の回数の3分の1が期待度数です。<b>総語数が分母になる</b>ので、文章の量の違いが割り引かれます。</li>
+</ul>
+<div class="eq">G² = 2 × Σ O × ln( O ÷ E )　（4つのマスについて足す。ln は自然対数。Dunning 1993）</div>
+<p>O と E が等しければ ln(1) = 0 なので、G² は0です。O が E から離れるほど大きくなります。厳密には、G² は対数尤度比を2倍した値ですが、コーパス言語学の習慣に従って、このページでは G² を LLR と呼びます。</p>
+<p>G² は、どの町でも割合が同じなら、自由度1の<a href="../カイ二乗検定/index.html">カイ二乗分布</a>に近い分布に従います。そのため、3.84 を超えると p &lt; 0.05、10.83 を超えると p &lt; 0.001 に当たります。ただし、これは<b>期待度数がある程度大きく、言葉の1回1回が独立に出ている</b>ときの近似です。期待度数の小さいマス（目安として5未満）があると近似は粗くなり、p値は目安にとどまります。また、1つの言葉だけを調べた場合の値です（6節の多重比較も見てください）。表の計算には、丸める前の期待度数を使っています。</p>
+<h3>符号付きの LLR</h3>
+<p>G² は、この町で<b>多い</b>ときも<b>少ない</b>ときも、プラスの値になります。そこで、この町での割合がほかより小さいときに<b>マイナスを付けて</b>表す習慣があります（符号付きの LLR）。この習慣に従った表では、<b>マイナスの値の語は「この町で少ない語」</b>で、このページでは特徴語に含めません。符号を付けない表では、値の大きさだけでは多いか少ないかが分からないので、1,000語あたりの回数を並べて確かめます。</p>
+<details>
+  <summary>もう少し詳しく：ソフトによる計算の違いと、0のマス</summary>
+  <ul>
+    <li>4つのマスのうち、言葉の回数の2マスだけを足す式を使うソフトもあります（Rayson と Garside の論文の式）。言葉の回数が総語数よりずっと小さいときは、4マスの値とほぼ同じになりますが、少し違います。論文では、使ったソフトを書きます。</li>
+    <li>O が0のマスは、0 × ln(0) を0として計算します。G² は計算できますが、log ratio は分母か分子が0になり、計算できません。このページでは、0を0.5に置き換えています。これは補正の一つの方法です。0を0.5に置き換えた語の log ratio は、データの量で変わります。</li>
+    <li>このページは「この町」と「ほかの2町の合計」を比べています（1対残り）。町を2つずつ比べる方法もあり、どちらで比べたかを書きます。</li>
+  </ul>
+</details>
+</section>
+
+<section>
+<h2 id="s4">4. 読み違えやすい3つの点</h2>
+<h3>(1) マイナスの値は、多く出る語ではない</h3>
+<p>このページでは、<b>多く出る語</b>を特徴語と呼びます。符号付きの LLR で並べた表の下の方には、マイナスの語が並びます。これは「この町では、あまり話題にならなかった語」です。少ない語を「負の特徴語」として分析する研究もありますが、そのときは多い語とは別の表にし、そう説明します。符号を外した値で並べた表に、少ない語が混ざっていないかも確かめます。</p>
+<h3>(2) 少ない回答での繰り返し</h3>
+<p>LLR は<b>回数</b>から計算するので、1人が同じ言葉を何度も書くと値が大きくなります。2節のつまみの「工事」がその例です。次のように確かめます。</p>
+<ul>
+  <li>表に<b>出てきた回答の数</b>（文書頻度）を並べる。回数が多いのに回答の数が1〜2件なら、町全体の特徴より、少数の回答者の影響を強く受けている可能性があります。</li>
+  <li>先に基準を決めて、少ない回答にしか出ない語を除く（例：3件以上の回答に出た語だけにする）。基準は論文に書きます。</li>
+  <li>回数ではなく<b>出てきた回答の数</b>で2×2の表を作る（その言葉を使った回答・使わなかった回答 × この町・ほかの町）。1人1件ずつ答えている場合は、「何人がその言葉を使ったか」を比べる形になります。</li>
+</ul>
+<h3>(3) データの量で値が大きくなる</h3>
+<p>LLR は、差が偶然かを調べる<b>検定の統計量</b>です。両方の側の割合と総語数の比を保ったまま、すべての度数を同じ倍率にすると、G² も同じ倍率になります。2節で「×10」を押すと、どの語の値も10倍になります。そのため、次の2つを分けて読みます。</p>
+<ul>
+  <li><b>差が偶然とは言いにくいか</b>：LLR（とその p値）</li>
+  <li><b>差がどのくらい大きいか</b>（<a href="../効果量/index.html">効果量</a>）：1,000語あたりの回数の差や、<b>log ratio</b></li>
+</ul>
+<div class="eq">log ratio = log<sub>2</sub>( この町の1,000語あたりの回数 ÷ ほかの町の1,000語あたりの回数 )</div>
+<p>log ratio が1なら2倍、2なら4倍、−1なら半分です。割合が同じなら、データの量を変えても変わりません（0を置き換えた語は除く）。総語数の大きく違うグループどうしで特徴語の表を比べるとき、LLR の大きさだけで「どちらの特徴が強いか」は言えません。LLR は、比べる両方の側の総語数にも左右されるからです。差の大きさは log ratio などで比べます。</p>
+</section>
+
+<section>
+<h2 id="s5">5. 似た方法との違い</h2>
+<div class="tablewrap"><table class="w7">
+  <thead><tr><th>方法</th><th>何を比べるか</th><th>マイナスの値</th><th>向いている使い方</th></tr></thead>
+  <tbody>
+    <tr><td>対数尤度比（LLR、G²）</td><td>グループどうし。ある言葉の回数を、総語数を割り引いて比べる</td><td>符号付きで表すときだけある（少ない語）</td><td>グループの特徴語を探す。差が偶然かの目安</td></tr>
+    <tr><td>カイ二乗値</td><td>LLR と同じ2×2の表</td><td>符号付きで表すときだけある</td><td>度数が十分で割合の差が小さい語では LLR と近い値になる。期待度数の小さい語では、ずれが大きくなる</td></tr>
+    <tr><td>log ratio、1,000語あたりの差</td><td>グループどうしの割合の比・差</td><td>ある（少ない語）</td><td>差の大きさ。LLR と並べて使う</td></tr>
+    <tr><td><a href="../頻度分析とTF-IDF/index.html">TF-IDF</a></td><td>文書の中の回数と、その言葉が出る文書の少なさ</td><td>ない（0以上）</td><td>文書ごとの特徴的な言葉の候補。差が偶然かは示さない</td></tr>
+    <tr><td><a href="../共起分析/index.html">ジャカード係数</a></td><td>2つの言葉が同じ文書に出る度合い。または、その言葉が出た文書の集まりと、そのグループの文書の集まりの重なり</td><td>ない（0〜1）</td><td>共起ネットワーク。グループと言葉の結び付きの強さ</td></tr>
+  </tbody>
+</table></div>
+</section>
+
+<section>
+<h2 id="s6">6. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>たくさんの言葉で同時に計算しています。</b>LLR から求めた p値で有意かを判断するなら、偶然に大きな値が出る語が混ざります（<a href="../多重比較/index.html">多重比較</a>）。調べた数は、言葉の数 × 比べた町の数です。<a href="../Bonferroni補正とHolm補正/index.html">Bonferroni 補正</a>（1つでも誤りが出る確率を抑える）や<a href="../BH補正/index.html">BH 補正</a>（有意とした語のうち、誤りが占める割合の期待値を抑える）を使うか、「候補を探すための順位」として使い、p値で結論を言わないかを決めます。</li>
+  <li><b>数える単位を決めます。</b>LLR の計算は、言葉の1回1回が独立に出たとみなしています。実際には、同じ人や同じ回答の中では同じ言葉が繰り返されやすいので、p値は小さく出がちです。同じ人の回答や証言が何件もあるときは、人ごとにまとめる、出てきた人の数で比べる、などを考えます。</li>
+  <li><b>前処理で結果が変わります。</b>品詞の選び方、原形にそろえるか、除いた言葉、同じ意味の言葉をまとめたかを書きます（<a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>）。</li>
+  <li><b>表には、回数、出てきた回答の数、1,000語あたりの回数（両方のグループ）、LLR、log ratio を並べます。</b>LLR だけの表では、読み手が繰り返しやデータの量の影響を確かめられません。</li>
+  <li><b>特徴語の意味は、元の文を読んで確かめます。</b>「本数」が多いのが不満なのか満足なのかは、LLR からは分かりません。</li>
+</ul>
+<div class="ng" id="ngt"></div>
+<div class="ok"><span id="okt"></span></div>
+<p class="note">よい書き方の例の数値は、このページの仮のデータ（データの量 ×1、「工事」0回）から計算しています。誤りの例の値は、つまみを10にしたときの値です。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 分析ソフトでの書き方</h2>
+<h3>Python</h3>
+<p>1つの言葉について、符号付きの LLR と log ratio を計算します。scipy の <code>chi2_contingency</code> でも、符号のない G² と p値を計算できます。</p>
+<pre><code>import math
+from scipy.stats import chi2_contingency
+
+def llr(a, b, n1, n2):
+    """a, b: この町・ほかの町での回数。n1, n2: この町・ほかの町の総語数"""
+    obs = [[a, b], [n1 - a, n2 - b]]
+    tot = n1 + n2
+    g2 = 0.0
+    for row in obs:
+        for o, n in zip(row, (n1, n2)):
+            e = sum(row) * n / tot                 # 期待度数 = 行の合計 × 列の合計 ÷ 全体
+            if o &gt; 0:
+                g2 += o * math.log(o / e)
+    g2 *= 2
+    return g2 if a / n1 &gt;= b / n2 else -g2         # この町で少ない語にはマイナスを付ける
+
+def log_ratio(a, b, n1, n2):
+    a, b = max(a, 0.5), max(b, 0.5)                # 0回のときは0.5に置き換える
+    return math.log2((a / n1) / (b / n2))
+
+print(llr(16, 15, 1000, 4500), log_ratio(16, 15, 1000, 4500))
+g, p, dof, ex = chi2_contingency([[16, 15], [984, 4485]], correction=False,
+                                 lambda_="log-likelihood")
+print(g, p)                                        # 符号のない G² と p値</code></pre>
+<p>たくさんの言葉をまとめて計算し、出てきた回答の数で絞る例です。<code>counts</code> と <code>docs</code> は、行が言葉、列が町の表（回数と、出てきた回答の数）、<code>N</code> は町ごとの総語数の辞書（例：<code>{"A町": 1500, "B町": 3000, "C町": 1000}</code>）です。</p>
+<pre><code>import pandas as pd
+
+total = sum(N.values())
+rows = []
+for g in counts.columns:
+    for w in counts.index:
+        a = counts.at[w, g]
+        b = counts.loc[w].sum() - a
+        rows.append({"町": g, "言葉": w, "回数": a, "回答の数": docs.at[w, g],
+                     "LLR": llr(a, b, N[g], total - N[g]),
+                     "log ratio": log_ratio(a, b, N[g], total - N[g])})
+res = pd.DataFrame(rows)
+top = (res[(res["LLR"] &gt; 0) &amp; (res["回答の数"] &gt;= 3)]      # プラスの語、3件以上の回答に出た語
+       .sort_values(["町", "LLR"], ascending=[True, False])
+       .groupby("町").head(10))
+print(top)</code></pre>
+<h3>R</h3>
+<pre><code>llr &lt;- function(a, b, n1, n2) {
+  o &lt;- c(a, b, n1 - a, n2 - b)
+  r &lt;- c(a + b, a + b, n1 + n2 - a - b, n1 + n2 - a - b)
+  e &lt;- c(n1, n2, n1, n2) * r / (n1 + n2)          # 期待度数
+  g2 &lt;- 2 * sum(ifelse(o &gt; 0, o * log(o / e), 0))
+  ifelse(a / n1 &gt;= b / n2, g2, -g2)
+}
+llr(16, 15, 1000, 4500)</code></pre>
+<h3>KH Coder</h3>
+<p>KH Coder の「外部変数と見出し」にある<b>「特徴語」の一覧は、LLR ではありません</b>。関連語検索と同じ指標（確率差、確率比、Jaccard、Ochiai、頻度）で並べたもので、そのグループで出やすい語だけが表示されます（公式マニュアル）。KH Coder の特徴語を使ったときは、指標の名前を書き、「対数尤度比で選んだ」とは書きません。LLR が必要なら、KH Coder から語ごとの回数を書き出し、上の Python や R で計算します。</p>
+</section>
+
+<section>
+<h2>8. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>9. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../頻度分析とTF-IDF/index.html">頻度分析とTF-IDF</a>
+  <a href="../共起分析/index.html">共起分析</a>
+  <a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>
+  <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
+  <a href="../多重比較/index.html">多重比較</a>
+  <a href="../効果量/index.html">効果量</a>
+  <a href="../感情分析/index.html">辞書による感情分析</a>
+</p>
+<ul class="note" id="refs">
+  <li>Dunning, T. (1993). Accurate methods for the statistics of surprise and coincidence. <i>Computational Linguistics</i>, 19(1), 61–74.</li>
+  <li>Rayson, P., &amp; Garside, R. (2000). Comparing corpora using frequency profiling. In <i>Proceedings of the Workshop on Comparing Corpora</i> (pp. 1–6). Association for Computational Linguistics.（2マスの式）</li>
+  <li>Hardie, A. (2014). Log Ratio – an informal introduction. ESRC Centre for Corpus Approaches to Social Science (CASS) のブログ記事.（log ratio）</li>
+  <li>樋口耕一. KH Coder 3 リファレンス・マニュアル（公式サイト khcoder.net で配布）.（特徴語と関連語検索の指標）</li>
+</ul>
+</section>
+
+<section>
+<h2>10. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-21：作成。3つの町の仮のデータで、符号の付け方、1件の回答での繰り返し、データの量で LLR が変わる様子を確かめる図を作った。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+  // 3つの町の住民が、地域のバスについて書いた自由回答の語の数。作った仮のデータ
+  var G = ["A町", "B町", "C町"];
+  var GN = ["A町（山あい）", "B町（中心部）", "C町（新しい住宅地）"];
+  var N0 = [1500, 3000, 1000];                 // 総語数
+  var R0 = [40, 60, 25];                       // 回答の数
+  // 言葉：A・B・C町での回数、A・B・C町で出てきた回答の数
+  var W0 = [
+    ["バス", 60, 120, 42, 34, 52, 25], ["本数", 28, 20, 10, 20, 15, 8], ["少ない", 24, 14, 8, 18, 12, 7],
+    ["病院", 18, 10, 3, 14, 8, 3], ["通院", 12, 4, 1, 10, 4, 1], ["停留所", 14, 10, 5, 11, 8, 4],
+    ["遠い", 13, 8, 4, 10, 6, 4], ["免許", 9, 3, 1, 7, 3, 1], ["便利", 6, 40, 8, 5, 28, 6],
+    ["駅", 8, 44, 12, 7, 30, 10], ["乗り換え", 3, 24, 4, 3, 17, 4], ["混む", 2, 28, 5, 2, 20, 5],
+    ["遅れる", 5, 20, 7, 4, 15, 6], ["運賃", 10, 22, 8, 8, 16, 7], ["高い", 9, 18, 9, 8, 14, 8],
+    ["通学", 4, 8, 14, 4, 6, 9], ["子ども", 5, 10, 16, 4, 8, 10], ["朝", 6, 14, 12, 5, 11, 9],
+    ["時間", 20, 40, 15, 15, 28, 11], ["買い物", 10, 12, 4, 8, 9, 4]
+  ];
+  var st = { g: 0, sg: 1, m: 1, k: 0, w: null };
+
+  function words(k, m) {                       // 「工事」を足し、量を m 倍にした表
+    var W = W0.concat([["工事", 1, 2, k, 1, 2, k > 0 ? 1 : 0]]);
+    return W.map(function (r) { return [r[0]].concat(r.slice(1).map(function (v) { return v * m; })); });
+  }
+  function cells(a, b, n1, n2) {               // 2×2の表の観測度数と期待度数
+    var T = n1 + n2, R = a + b;
+    var O = [a, b, n1 - a, n2 - b];
+    var E = [n1 * R / T, n2 * R / T, n1 * (T - R) / T, n2 * (T - R) / T];
+    return { O: O, E: E };
+  }
+  function g2(a, b, n1, n2) {
+    var c = cells(a, b, n1, n2), s = 0;
+    for (var i = 0; i < 4; i++) if (c.O[i] > 0) s += c.O[i] * Math.log(c.O[i] / c.E[i]);
+    return 2 * s;
+  }
+  function lratio(a, b, n1, n2) { return Math.log2((Math.max(a, 0.5) / n1) / (Math.max(b, 0.5) / n2)); }
+  function stats(g, k, m) {                    // 町 g を、ほかの2町の合計と比べる
+    var W = words(k, m), n1 = N0[g] * m, n2 = (sum(N0) - N0[g]) * m;
+    return W.map(function (r) {
+      var a = r[1 + g], b = r[1] + r[2] + r[3] - a, G2 = g2(a, b, n1, n2), low = a / n1 < b / n2;
+      return { w: r[0], a: a, b: b, d: r[4 + g], n1: n1, n2: n2, G: G2, S: low ? -G2 : G2, low: low,
+               pa: a / n1 * 1000, pb: b / n2 * 1000, lr: lratio(a, b, n1, n2), p: pz(Math.sqrt(G2)) };
+    });
+  }
+  function ranked(g, sg, k, m) {
+    var R = stats(g, k, m);
+    R.sort(function (x, y) { return sg ? y.S - x.S : y.G - x.G; });
+    return R;
+  }
+  function f1(v) { return v.toFixed(1); }
+
+  function draw() {
+    press("data-g", st.g); press("data-sg", st.sg); press("data-m", st.m);
+    $("kv").textContent = st.k + "回";
+    var R = ranked(st.g, st.sg, st.k, st.m), top = R.slice(0, 10);
+    $("hG").textContent = st.sg ? "LLR（符号付き）" : "G²（符号なし）";
+    var tb = $("t1"); clear(tb);
+    if (!st.w || !R.some(function (r) { return r.w === st.w; })) st.w = top[0].w;
+    if (!top.some(function (r) { return r.w === st.w; })) st.w = top[0].w;
+    top.forEach(function (r, i) {
+      var tr = row(tb, [String(i + 1), r.w, String(r.a), String(r.d), f1(r.pa) + "／" + f1(r.pb),
+                        st.sg ? mi(r.S, 1) : f1(r.G), mi(r.lr, 2)]);
+      if (r.low) tr.className = "lo";
+      if (r.w === st.w) tr.className += " sel";
+      tr.addEventListener("click", function () { st.w = r.w; draw(); });
+    });
+    $("n1").textContent = (N0[st.g] * st.m).toLocaleString() + "語";
+    $("n2").textContent = ((sum(N0) - N0[st.g]) * st.m).toLocaleString() + "語";
+    $("n3").textContent = (R0[st.g] * st.m) + "件";
+    bars(top);
+    // 説明
+    var nlow = top.filter(function (r) { return r.low; }).length, t = "";
+    if (st.sg) {
+      var pos = top.filter(function (r) { return r.S > 0; });
+      t = GN[st.g] + "では、「" + pos.slice(0, 3).map(function (r) { return r.w; }).join("」「") + "」などが、ほかの町より多く出ています。プラスの値の大きい語が特徴語です。";
+    } else {
+      t = "大きさだけで並べると、上位10語のうち " + nlow + " 語は、この町で<b>少ない</b>語（▼）です。" + (nlow ? "このページでは、これらを特徴語に含めません。" : "");
+    }
+    if (st.g === 2 && st.k > 0) {
+      var kj = R.filter(function (r) { return r.w === "工事"; })[0], rk = R.indexOf(kj) + 1;
+      t += "「工事」は" + kj.d + "件の回答にしか出ていませんが、" + (st.sg ? "LLR" : "G²") + " は " + f1(st.sg ? kj.S : kj.G) + " で、" + rk + "位です。";
+    } else if (st.g !== 2 && st.k > 0) {
+      t += "（つまみの「工事」は C町の回答です。町で C町を選ぶと、順位の変化が見えます。）";
+    }
+    if (st.m > 1) t += "データの量を" + st.m + "倍にしたので、どの語の値も" + st.m + "倍になりました。両方の側で1回以上出た語の log ratio は変わりません。";
+    $("e1").innerHTML = t;
+    table22();
+  }
+
+  function bars(top) {
+    var svg = $("f1"); clear(svg);
+    var vals = top.map(function (r) { return st.sg ? r.S : r.G; });
+    var mx = Math.max.apply(null, vals.map(Math.abs)), x0 = st.sg ? 265 : 120, half = st.sg ? 150 : 300;
+    var y0 = 26, h = 26;
+    el(svg, "text", { x: x0, y: 14, "text-anchor": "middle", "font-size": 11, fill: "#57606a" }, "0");
+    el(svg, "line", { x1: x0, x2: x0, y1: 18, y2: y0 + h * top.length, stroke: "#57606a" });
+    top.forEach(function (r, i) {
+      var v = vals[i], w = Math.abs(v) / mx * half, y = y0 + i * h;
+      var neg = st.sg && v < 0, col = r.low ? "#E69F00" : "#0072B2";
+      el(svg, "rect", { x: neg ? x0 - w : x0, y: y + 4, width: Math.max(w, 1), height: h - 9, fill: col });
+      el(svg, "text", { x: 8, y: y + h / 2 + 4, "font-size": 13, fill: "#1f2328" }, r.w + (r.low ? "▼" : ""));
+      var tx = neg ? x0 + 5 : x0 + w + 4, lab = st.sg ? mi(v, 1) : f1(v);
+      if (!neg && tx > 420) { tx = x0 + w - 4; el(svg, "text", { x: tx, y: y + h / 2 + 4, "font-size": 12, "text-anchor": "end", fill: "#fff" }, lab); }
+      else el(svg, "text", { x: tx, y: y + h / 2 + 4, "font-size": 12, fill: col === "#E69F00" ? "#8a4b00" : "#0b4f7c" }, lab);
+    });
+  }
+
+  function table22() {
+    var R = stats(st.g, st.k, st.m), r = R.filter(function (x) { return x.w === st.w; })[0];
+    var c = cells(r.a, r.b, r.n1, r.n2), tb = $("t2"); clear(tb);
+    $("cw").textContent = "O（E）";
+    function oe(i) { return c.O[i].toLocaleString() + "（" + c.E[i].toFixed(1) + "）"; }
+    row(tb, ["「" + r.w + "」", oe(0), oe(1), String(r.a + r.b)]);
+    row(tb, ["ほかの言葉", oe(2), oe(3), String(r.n1 + r.n2 - r.a - r.b)]);
+    row(tb, ["合計（総語数）", String(r.n1), String(r.n2), String(r.n1 + r.n2)]);
+    var t = "G² = 2 × [ " + [0, 1, 2, 3].map(function (i) { return c.O[i] + " × ln(" + c.O[i] + " ÷ " + c.E[i].toFixed(1) + ")"; }).join(" + ") + " ] = <b>" + f1(r.G) + "</b>。";
+    t += r.low ? "この町での回数が期待度数より<b>少ない</b>ので、符号付きでは " + mi(r.S, 1) + " と書きます。" : "この町での回数が期待度数より多いので、符号付きでもプラス（" + f1(r.S) + "）です。";
+    var me = Math.min.apply(null, c.E);
+    t += "1つの言葉だけなら p " + (r.p < 0.001 ? "&lt; 0.001" : "= " + fmtP(r.p)) + " に当たります。";
+    if (me < 5) t += "ただし期待度数が " + me.toFixed(1) + " のマスがあり、カイ二乗分布の近似は粗いので、p値は目安です。";
+    $("e2").innerHTML = t;
+  }
+
+  // ボタン
+  G.forEach(function (g, i) {
+    var b = document.createElement("button"); b.type = "button"; b.setAttribute("data-g", i); b.textContent = GN[i];
+    $("gb").appendChild(b);
+  });
+  onAll("data-g", function (v) { st.g = Number(v); st.w = null; draw(); });
+  onAll("data-sg", function (v) { st.sg = Number(v); draw(); });
+  onAll("data-m", function (v) { st.m = Number(v); draw(); });
+  $("kk").addEventListener("input", function () { st.k = Number(this.value); draw(); });
+  draw();
+
+  // 論文の書き方の例（量 ×1、「工事」0回、C町）
+  (function () {
+    var R = ranked(2, 1, 0, 1), pos = R.filter(function (r) { return r.S > 0; }).slice(0, 2);
+    var K = ranked(2, 1, 10, 1), kj = K.filter(function (r) { return r.w === "工事"; })[0];
+    $("ngt").textContent = "C町の特徴語の上位に「工事」（LLR = " + f1(kj.S) + "）が入ったので、C町の住民は工事に強い関心を持っている。";
+    $("okt").textContent = "C町（総語数 " + N0[2].toLocaleString() + " 語）をほかの2町の合計（" + (sum(N0) - N0[2]).toLocaleString() + " 語）と比べると、特徴語の上位は「" + pos[0].w + "」（" + pos[0].a + "回、" + pos[0].d + "件の回答。1,000語あたり " + f1(pos[0].pa) + "回、ほかの町 " + f1(pos[0].pb) + "回。LLR = " + f1(pos[0].S) + "、log ratio = " + pos[0].lr.toFixed(2) + "）と「" + pos[1].w + "」（" + pos[1].d + "件の回答。LLR = " + f1(pos[1].S) + "）だった。対象は3件以上の回答に出た語とした。該当する回答を読み、内容を分類した（表○）。";
+  })();
+  window.__llr = { W0: W0, N0: N0, stats: stats, ranked: ranked, cells: cells, g2: g2, lratio: lratio };
+})();
+</script>
+</body>
+</html>
