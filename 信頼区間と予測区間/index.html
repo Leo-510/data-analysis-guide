@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信頼区間と予測区間の違いと使い分け：平均の幅か、1つ1つの値の幅か</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、信頼区間と予測区間の違いと使い分けを説明する解説ページです。小学5年生の身長の仮のデータで、人数を増やすと信頼区間だけが狭くなる様子を、部屋の広さと家賃の回帰で、信頼区間を使って1件ずつを判定すると普通の部屋まで外れてしまう様子を、図で確かめられます。使い分けの表、80%・90%・95%の選び方、式を作ったデータ自身を判定するときの注意、論文での書き方、R・Python の例もあります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  #tn td, #tn th, #t3 td, #t3 th { text-align: right; } #tn td:first-child, #tn th:first-child, #t3 td:first-child, #t3 th:first-child { text-align: left; }
+  #t3 { min-width: 520px; }</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 推定・検定の基本</nav>
+<h1>信頼区間と予測区間の違いと使い分け：平均の幅か、1つ1つの値の幅か</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../信頼区間/index.html">信頼区間</a>を読むと分かりやすくなります</div>
+
+<section>
+<h2>1. ひとことで</h2>
+<div class="oneline">
+  <p><b>信頼区間</b>は、<b>「平均」がどこにあるか</b>の幅です。<b>予測区間</b>は、<b>「1つ1つの値」がどこに入るか</b>の幅です。</p>
+  <p>平均や係数、平均の差を知りたいときは信頼区間を使います。次の1件の値を見込みたいときや、ある1件が見込みから外れているかを知りたいときは予測区間を使います。</p>
+  <p>平均の信頼区間と、次の1件の予測区間を、同じデータ・同じ水準（95%など）で比べると、予測区間の方が広くなります。1つ1つの値には、平均の見積もりの誤差に加えて、それぞれの個体差があるからです。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：人数を増やすと、狭くなるのはどちらか</h2>
+<p>小学5年生の身長を測ったら、平均140cm、標準偏差6cmだったとします（<b>作った仮のデータ</b>で、正規分布に近い形にしてあります）。人数を変えても、平均と標準偏差は同じになるようにしました。人数を100人から1万人に増やして、2つの幅を比べてください。</p>
+<div class="fig">
+  <div class="steps"><span class="lab">水準：</span><button type="button" data-lv="0.8">80%</button><button type="button" data-lv="0.9">90%</button><button type="button" data-lv="0.95">95%</button></div>
+  <div class="slider"><label for="nn">測った人数：<b id="nv"></b></label><br><input type="range" id="nn" min="0" max="5" step="1" value="3"></div>
+  <svg id="f1" viewBox="0 0 600 300" role="img" aria-label="身長の分布と、平均の信頼区間、次の1人の予測区間"></svg>
+  <div class="legend"><span style="--c:#8c959f">1人ずつの身長<b id="cap1" style="font-weight:400"></b></span><span style="--c:#0072B2">平均の信頼区間</span><span style="--c:#E69F00">次の1人の予測区間</span></div>
+  <div class="readout"><span>信頼区間：<b id="r1"></b></span><span>予測区間：<b id="r2"></b></span></div>
+  <div class="explain" id="e1"></div>
+</div>
+<div class="tablewrap"><table id="tn"><thead><tr><th>人数</th><th>平均の95%信頼区間（cm）</th><th>次の1人の95%予測区間（cm）</th></tr></thead><tbody id="tnb"></tbody></table></div>
+<p class="note">この表は、水準のボタンを変えても95%のままです。</p>
+<p>信頼区間は、人数を増やすといくらでも狭くなります。平均の見積もりが正確になるからです。予測区間は、少し狭くなった後、ほとんど変わらなくなります。<b>何人測っても、子どもの身長が1人ずつ違うことは変わらない</b>からです。</p>
+</section>
+
+<section>
+<h2 id="s3">3. 幅が違う理由</h2>
+<p>1組のデータの平均と、次の1人の値の場合は、次の式になります。</p>
+<div class="eq">信頼区間：　平均 ± <i>t</i> × <i>s</i> × √( 1/<i>n</i> )</div>
+<div class="eq">予測区間：　平均 ± <i>t</i> × <i>s</i> × √( <b>1</b> + 1/<i>n</i> )</div>
+<ul>
+  <li><b><i>s</i></b> は標準偏差、<b><i>n</i></b> は人数、<b><i>t</i></b> は水準で決まる境目です（自由度 <i>n</i>−1 の t分布。100人の95%なら約1.98）。</li>
+  <li><b>1/<i>n</i></b> は、<b>平均の見積もりの誤差</b>にあたる部分です。誤差の大きさは <i>s</i> ÷ √<i>n</i> で、人数が増えると0に近づきます。</li>
+  <li>予測区間にだけある <b>1</b> は、<b>1人1人のばらつき</b>にあたる部分です。人数を増やしても消えません。人数が多いとき、95%予測区間は「平均 ± 約1.96 × 標準偏差」に近づきます。</li>
+</ul>
+<p>予測区間の「95%」は、<b>「データを集めて区間を作り、次の1人を測る」ことを何度もくり返すと、そのうち約95%で、次の1人が区間に入る</b>、という意味です。</p>
+</section>
+
+<section>
+<h2 id="s4">4. 使い分け</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>知りたいこと</th><th>使う幅</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><td>全体の平均</td><td>信頼区間</td><td>小学5年生の平均身長は、どのあたりか</td></tr>
+    <tr><td>平均の差</td><td>差の信頼区間</td><td>2つの学校の平均身長は、どれくらい違うか</td></tr>
+    <tr><td>回帰の係数</td><td>係数の信頼区間</td><td>部屋が1㎡広いと、家賃は平均していくら高いか</td></tr>
+    <tr><td>条件が同じものの平均</td><td>回帰の信頼区間</td><td>40㎡ の部屋の家賃は、平均していくらか</td></tr>
+    <tr><td>次の1件の値</td><td>予測区間</td><td>これから貸し出す 40㎡ の部屋の家賃は、いくらくらいになりそうか</td></tr>
+    <tr><td>ある1件が、見込みから外れているか</td><td>予測区間</td><td>この部屋の家賃は、広さの割に安すぎないか</td></tr>
+  </tbody>
+</table>
+</div>
+<p>迷ったら、<b>「知りたいのは平均か、1件の値か」</b>を考えます。施策の効果や要因の影響を調べる研究では、多くの場合、信頼区間を使います。</p>
+</section>
+
+<section>
+<h2 id="s5">5. 回帰の例：1件ずつの判定に信頼区間を使うと、どうなるか</h2>
+<p>部屋の広さから家賃を見込む回帰式を作り、<b>式を作るのに使っていない新しい100部屋</b>が、見込みより安すぎるかを判定します（<b>作った仮のデータ</b>です）。新しい100部屋は、式を作った部屋と同じ決まりで作りました。<b>特別に安い部屋は、1つも入れていません。</b></p>
+<div class="fig">
+  <div class="steps"><span class="lab">水準：</span><button type="button" data-l2="0.8">80%</button><button type="button" data-l2="0.9">90%</button><button type="button" data-l2="0.95">95%</button></div>
+  <div class="steps"><span class="lab">式を作る部屋の数：</span><button type="button" data-n2="15">15</button><button type="button" data-n2="40">40</button><button type="button" data-n2="200">200</button></div>
+  <svg id="f2" viewBox="0 0 600 360" role="img" aria-label="広さと家賃の散布図に、回帰直線、信頼区間の帯、予測区間の帯を重ねた図"></svg>
+  <div class="legend"><span style="--c:#0072B2">濃い帯：信頼区間（平均の家賃）</span><span style="--c:#9ccbe6">薄い帯：予測区間（1部屋の家賃）</span></div>
+  <div class="legend"><span style="--c:#8c959f">丸：信頼区間の下限以上</span><span style="--c:#CC79A7">四角：信頼区間の下限だけを下回る</span><span style="--c:#E69F00">三角：予測区間の下限も下回る</span></div>
+  <div class="slider"><label for="xx">広さ：<b id="xv"></b></label><br><input type="range" id="xx" min="20" max="70" step="1" value="40"></div>
+  <div class="readout"><span>平均の家賃の信頼区間：<b id="q1"></b></span><span>1部屋の家賃の予測区間：<b id="q2"></b></span></div>
+  <div class="explain" id="e2"></div>
+  <div class="steps" style="margin-top:12px"><button type="button" id="b1" class="primary">部屋を選び直す</button><button type="button" id="b500">500回くり返す</button></div>
+  <div class="tablewrap"><table id="t3"><thead><tr><th>「安すぎる」と判定された割合</th><th>今回</th><th id="cumh"></th></tr></thead><tbody id="t3b"></tbody></table></div>
+  <p class="note">選び直すたびに、式を作る部屋と新しい100部屋の両方を作り直します。水準や部屋の数を変えると、平均は最初から数え直します。</p>
+</div>
+<ul>
+  <li><b>信頼区間で1件ずつを判定してはいけません。</b>信頼区間は、平均の家賃の幅です。1部屋ずつの家賃は、もともとその外にもたくさんあります。式を作る部屋を増やすと信頼区間は狭くなり、普通の部屋がさらに多く「安すぎる」になります。</li>
+  <li><b>予測区間でも、外れる部屋は出ます。</b>上下に同じ確率を残して作った80%予測区間（ふつうの式）なら、くり返したときの平均で、下に約10%、上に約10%が外れます。特別な部屋がなくても、そうなります。</li>
+  <li><b>予測区間の帯は、端の方で少し広がります。</b>データの中心から離れるほど、直線の見積もりが不確かになるからです。データのない広さ（例：100㎡）には、この幅は当てになりません。</li>
+</ul>
+<details>
+  <summary>回帰での式</summary>
+  <div class="eq">信頼区間：　見込みの値 ± <i>t</i> × <i>s</i> × √<i>h</i>　　　　予測区間：　見込みの値 ± <i>t</i> × <i>s</i> × √( <b>1</b> + <i>h</i> )</div>
+  <p><i>s</i> は残差の標準偏差（残差の標準誤差とも呼びます）です。<i>h</i> は、その条件での直線の見積もりの不確かさを表す値で、説明変数が1つなら 1/<i>n</i> +（その広さ − 広さの平均）² ÷ Σ（広さ − 広さの平均）² です。<i>t</i> の自由度は、件数 − 推定した係数の数（切片を含む）です。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s6">6. 間違えやすい点</h2>
+<h3>間違い1：「データの95%が、信頼区間に入る」</h3>
+<p>平均の95%信頼区間に入る人は、95%よりずっと少ないのがふつうです。2節の図で、100人のときと1万人のときに、信頼区間に入る人の割合を確かめてください。</p>
+<div class="ng"><span id="ng1"></span></div>
+<div class="ok"><span id="ok1"></span></div>
+
+<h3>間違い2：1件が外れているかを、信頼区間で判定する</h3>
+<p>5節の図のとおり、普通の対象の多くが「外れている」ことになります。</p>
+<div class="ng">A室の家賃は、回帰式の95%信頼区間の下限より低いので、広さの割に安すぎる。</div>
+<div class="ok">A室の家賃は、広さから見込んだ家賃の95%予測区間の下限より低かった。安くなる理由（駅からの距離、築年数など）がないかを、個別に確かめた。</div>
+
+<h3>間違い3：平均の差を、予測区間で判断する</h3>
+<p>逆の間違いです。2つのグループの予測区間が大きく重なっていても、平均には、はっきりした差があることがあります。平均の差は、差の信頼区間や検定で調べます。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 予測区間を使うときの注意</h2>
+<h3>水準（80%・90%・95%）を選んだ理由を書く</h3>
+<p>水準は、結果を見る前に、目的に合わせて決めます。将来の値の予測では、80%と95%を並べて示すことがよくあります。<b>外れた対象を探す目的では、80%は緩い基準</b>で、普通の対象も多く拾います。候補を広く拾って後で1件ずつ確かめるなら80%、絞り込みたいなら95%、のように理由を添えます。</p>
+
+<h3>多くを調べれば、偶然に外れるものが出る</h3>
+<p>特別な対象が1つもなくても、下限を下回るものは、平均して次の数だけ出ます（前提が合っていて、上下に同じ確率を残した区間の場合）。</p>
+<div class="tablewrap"><table class="num" id="tk"><thead><tr><th>調べる件数</th><th>80%予測区間</th><th>90%予測区間</th><th>95%予測区間</th></tr></thead><tbody id="tkb"></tbody></table></div>
+<p>「下限を下回ったのだから、問題がある」とは言えません。<b>偶然に出る件数の目安と比べ、外れた対象は、ほかの資料で個別に確かめます</b>（<a href="../多重比較/index.html">多重比較</a>と同じ考え方です）。</p>
+
+<h3>前提を確かめる</h3>
+<ul>
+  <li><b>回帰式の形が合っていること。</b>5節の例なら、広さと平均の家賃の関係が、直線で十分に表せることです。</li>
+  <li><b>正規分布に近いこと。</b>平均の信頼区間は、件数が多ければ、元のデータが正規分布から外れていても、おおむね使えます。予測区間は、<b>件数を増やしても、この問題がなくなりません</b>。1件ずつの値の分布を、そのまま使うからです。回帰で正規分布に近い必要があるのは、家賃そのものではなく、同じ広さの部屋どうしの誤差です。残差のヒストグラムや Q-Q プロットで見ます。</li>
+  <li><b>誤差のばらつきが等しいこと。</b>広い部屋ほど家賃のばらつきが大きい、といった場合、通常の式では、狭い部屋の幅は広すぎ、広い部屋の幅は狭すぎになります。<a href="../不均一分散/index.html">不均一分散</a>に強い標準誤差を使っても、直るのは係数や平均の信頼区間で、予測区間は直りません。</li>
+  <li><b>対象が互いに独立で、同じ集まりから来ていること。</b>時期や地域が変わり、平均やばらつきが変わると、決めた割合では当たらなくなることがあります。</li>
+</ul>
+<p>前提が合わないときは、目的変数を対数にする、分位点回帰を使う、などの方法があります。</p>
+
+<h3>本来は、新しいデータに当てはめる</h3>
+<p>予測区間は、<b>式を作るのに使っていないデータ</b>のための幅です。式を作ったデータ自身を判定すると、直線がその1件の方に引き寄せられているので、ずれが小さめに出て、外れたものを見落としやすくなります。</p>
+<p>手元のデータを判定したいときは、<b>その1件を除いて式を作り直し、その式の予測区間で判定する</b>ことを、1件ずつくり返す方法があります。5節の図で、式を作る部屋を15にして「500回くり返す」を押し、表の下の2行の平均を比べると、違いがよく分かります。</p>
+<details>
+  <summary>1件ずつ除く方法は、作り直さなくても計算できる</summary>
+  <p>通常の最小二乗法の回帰なら、「自分を除いた式の予測区間から外れる」ことと、「<b>外的スチューデント化残差</b>の絶対値が、t分布の境目を超える」ことは、同じ判定になります。この残差は、<i>e</i> ÷ { <i>s</i>′ × √(1 − <i>h</i>) } で計算します（<i>e</i> はふつうの残差、<i>s</i>′ は自分を除いて求めた残差の標準偏差、<i>h</i> は5節の式と同じ値）。R では <code>rstudent()</code> で計算できます。t の自由度は、件数 − 推定した係数の数 − 1 です（自分を除く分だけ、1つ減ります）。</p>
+  <p>特に外れた対象が何件もあると、残りの対象で作った式や、ばらつきの大きさも影響を受け、互いに隠し合うことがあります。</p>
+</details>
+</section>
+
+<section>
+<h2 id="s8">8. 似た用語との違い</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>用語</th><th>何の幅か</th><th>人数を増やすと</th></tr></thead>
+  <tbody>
+    <tr><td>信頼区間</td><td>平均や係数など、集団の決まった値の見積もり</td><td>0に近づく</td></tr>
+    <tr><td>予測区間</td><td>次に取る1件の値</td><td>1件ずつのばらつきの分は残る</td></tr>
+    <tr><td>平均 ± 標準偏差</td><td>手元のデータの広がり。正規分布に近ければ、約68%が入る</td><td>集団のばらつきに近づく</td></tr>
+    <tr><td>許容区間</td><td>集団の決めた割合（例：95%）以上を含む範囲を、決めた信頼水準（例：95%）で作ったもの。割合と信頼水準の2つを決める。製品の品質管理などで使う</td><td>集団の95%が入る範囲に近づく</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">ベイズ統計にも、平均などの幅（信用区間）と、次の1件の幅（事後予測区間）の区別があります。信用区間は<a href="../信頼区間/index.html">信頼区間</a>のページの表を見てください。</p>
+</section>
+
+<section>
+<h2 id="s9">9. 分析ソフトでの書き方</h2>
+<p>どちらの幅かを、引数や列の名前で選びます。<b>名前を取り違えやすいので、広い方が予測区間であることを確かめます。</b></p>
+<h3>R</h3>
+<pre><code>m &lt;- lm(rent ~ area, data = d)
+new &lt;- data.frame(area = c(30, 40, 50))
+predict(m, new, interval = "confidence", level = 0.95)   # 平均の信頼区間
+predict(m, new, interval = "prediction", level = 0.95)   # 1件の予測区間
+
+# 1組のデータの、次の1件の予測区間（説明変数のない回帰にする）
+predict(lm(height ~ 1, data = h), data.frame(row.names = 1), interval = "prediction")
+
+# 手元のデータを、自分を除いた式で判定する（下限を下回るもの。欠測は先に除いておく）
+d[rstudent(m) &lt; qt(0.025, df.residual(m) - 1), ]</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import pandas as pd
+import statsmodels.formula.api as smf
+from scipy import stats
+
+m = smf.ols("rent ~ area", data=d).fit()
+new = pd.DataFrame({"area": [30, 40, 50]})
+f = m.get_prediction(new).summary_frame(alpha=0.05)
+print(f[["mean", "mean_ci_lower", "mean_ci_upper"]])     # 平均の信頼区間
+print(f[["mean", "obs_ci_lower", "obs_ci_upper"]])       # 1件の予測区間
+
+# 手元のデータを、自分を除いた式で判定する（下限を下回るもの。欠測は先に除いておく）
+r = m.get_influence().resid_studentized_external
+print(d[r &lt; stats.t.ppf(0.025, m.df_resid - 1)])</code></pre>
+<p class="note">80%にするときは、R の <code>level</code> を0.8、Python の <code>alpha</code> を0.2にします。下限を下回るものを探すコードの 0.025 は、0.1に変えます。</p>
+</section>
+
+<section>
+<h2>10. 論文での書き方</h2>
+<ul>
+  <li><b>どちらの区間か</b>（信頼区間、予測区間）と、<b>水準</b>（95%など）を書きます。図の帯も同じです。「95%区間」だけでは分かりません。</li>
+  <li><b>水準を選んだ理由</b>と、判定した件数、偶然に外れる件数の目安を書きます。</li>
+  <li><b>何に当てはめたか</b>（新しいデータか、式を作ったデータか、自分を除いた式か）を書きます。</li>
+  <li><b>前提をどう確かめたか</b>（残差の図など）を書きます。</li>
+</ul>
+<div class="ok"><span id="ok2"></span></div>
+<p class="note">例の数値は、5節の図の最初のデータ（95%、40部屋）から計算しています。</p>
+<details>
+  <summary>参考になる文献</summary>
+  <p class="note">
+  Hyndman, R. J., &amp; Athanasopoulos, G. (2021). <i>Forecasting: Principles and Practice</i> (3rd ed.). OTexts.（予測区間の節がある。無料で読める）<br>
+  Meeker, W. Q., Hahn, G. J., &amp; Escobar, L. A. (2017). <i>Statistical Intervals: A Guide for Practitioners and Researchers</i> (2nd ed.). Wiley.（信頼区間・予測区間・許容区間の使い分け）<br>
+  Spence, J. R., &amp; Stanley, D. J. (2016). Prediction interval: What to expect when you're expecting … a replication. <i>PLOS ONE</i>, 11(9), e0162874.（追試で得られる結果の予測区間を扱う）</p>
+</details>
+</section>
+
+<section>
+<h2>11. よくある質問</h2>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>12. 関連する用語</h2>
+<p class="related">
+  <a href="../信頼区間/index.html">信頼区間</a>
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../ラグと時系列の予測/index.html">ラグと時系列の予測</a>
+  <a href="../記述統計の基本/index.html">記述統計の基本</a>
+  <a href="../不均一分散/index.html">不均一分散</a>
+  <a href="../多重比較/index.html">多重比較</a>
+  <a href="../自由度/index.html">自由度</a>
+</p>
+</section>
+
+<section>
+<h2>13. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-23：作成。人数を増やしたときの2つの幅の図、回帰で1件ずつを判定する図、使い分けの表、予測区間を使うときの注意、R・Python の例を入れた。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+  // ---- t分布 ----
+  function lgamma(x) {
+    var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    var y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp); var ser = 1.000000000190015;
+    for (var j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    var F = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < F) d = F; d = 1 / d; var h = d;
+    for (var m = 1; m <= 500; m++) {
+      var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < F) d = F; c = 1 + aa / c; if (Math.abs(c) < F) c = F; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < F) d = F; c = 1 + aa / c; if (Math.abs(c) < F) c = F;
+      d = 1 / d; var del = d * c; h *= del; if (Math.abs(del - 1) < 3e-14) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  var TC = {};
+  function tq(lv, df) {                                  // 中央の確率が lv になる境目（二分法）
+    var key = lv + "_" + df; if (TC[key]) return TC[key];
+    var lo = 0, hi = 100; for (var k = 0; k < 80; k++) { var q = (lo + hi) / 2; if (ibeta(df / (df + q * q), df / 2, 0.5) > 1 - lv) lo = q; else hi = q; }
+    return TC[key] = (lo + hi) / 2;
+  }
+  function zq(p) { var lo = -9, hi = 9; for (var k = 0; k < 60; k++) { var q = (lo + hi) / 2, c = q >= 0 ? 1 - pz(q) / 2 : pz(q) / 2; if (c < p) lo = q; else hi = q; } return (lo + hi) / 2; }
+  function L(lv) { return Math.round(lv * 100) + "%"; }
+
+  // ---- 図1：身長 ----
+  var NS1 = [5, 10, 30, 100, 1000, 10000], M0 = 140, S0 = 6, lv1 = 0.95, HC = {};
+  function heights(n) {                                  // 正規分布の形に並べ、平均と標準偏差をそろえる
+    if (HC[n]) return HC[n];
+    var a = []; for (var i = 0; i < n; i++) a.push(zq((i + 0.5) / n));
+    var m = sum(a) / n, s = Math.sqrt(sum(a.map(function (v) { return (v - m) * (v - m); })) / (n - 1));
+    return HC[n] = a.map(function (v) { return M0 + S0 * (v - m) / s; });
+  }
+  function band(n, lv) { var t = tq(lv, n - 1), c = t * S0 / Math.sqrt(n), p = t * S0 * Math.sqrt(1 + 1 / n); return { c: [M0 - c, M0 + c], p: [M0 - p, M0 + p] }; }
+  function rg(a, d) { return a[0].toFixed(d) + "〜" + a[1].toFixed(d); }
+  function nin(a, b) { return a.filter(function (v) { return v >= b[0] && v <= b[1]; }).length; }
+  function comma(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ","); }
+  function draw1() {
+    var n = NS1[Number($("nn").value)], b = band(n, lv1), H = heights(n), svg = $("f1"); clear(svg); press("data-lv", lv1);
+    $("nv").textContent = comma(n) + "人";
+    var x0 = 116, x1 = 164, sx = function (v) { return 20 + (v - x0) / (x1 - x0) * 560; };
+    for (var v = 120; v <= 160; v += 10) { el(svg, "line", { x1: sx(v), x2: sx(v), y1: 8, y2: 252, stroke: "#eef1f4" }); el(svg, "text", { x: sx(v), y: 270, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v); }
+    el(svg, "text", { x: 300, y: 292, "text-anchor": "middle", "font-size": 13, fill: "#1f2328" }, "身長（cm）");
+    var K = Math.min(n, 300), r = rng(7), D = n > K ? heights(K) : H;
+    D.forEach(function (h) { el(svg, "circle", { cx: sx(h), cy: 20 + r() * 90, r: n <= 30 ? 5 : 3, fill: "#8c959f", "fill-opacity": 0.6 }); });
+    [["c", 150, "#0072B2", "平均の信頼区間"], ["p", 210, "#E69F00", "次の1人の予測区間"]].forEach(function (q) {
+      var a = b[q[0]], w = sx(a[1]) - sx(a[0]);
+      el(svg, "rect", { x: sx(M0) - w / 2, y: q[1], width: w, height: 18, fill: q[2] });
+      el(svg, "text", { x: 300, y: q[1] - 7, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, q[3]);
+    });
+    $("cap1").textContent = n > K ? "（分布の形を" + K + "人分の点で表示）" : "";
+    $("r1").textContent = rg(b.c, 1) + " cm（幅 " + (b.c[1] - b.c[0]).toFixed(1) + "）"; $("r2").textContent = rg(b.p, 1) + " cm（幅 " + (b.p[1] - b.p[0]).toFixed(1) + "）";
+    $("e1").textContent = comma(n) + "人のうち、平均の" + L(lv1) + "信頼区間に入る身長の人は " + pct(nin(H, b.c) / n, 0) + "、" + L(lv1) + "予測区間に入る人は " + pct(nin(H, b.p) / n, 0) + " です。" +
+      (n <= 10 ? "人数が少ないので、標準偏差の見積もりも不確かで、予測区間は広めになります。" : n >= 1000 ? "信頼区間はとても狭くなりましたが、予測区間は100人のときとほとんど変わりません。" : "信頼区間は平均の幅なので、入らない人がたくさんいます。");
+  }
+  $("nn").addEventListener("input", draw1); onAll("data-lv", function (v) { lv1 = Number(v); draw1(); });
+  NS1.forEach(function (n) { var b = band(n, 0.95); row($("tnb"), [comma(n) + "人", rg(b.c, 1), rg(b.p, 1)]); });
+  (function () {
+    var b = band(100, 0.95), k = nin(heights(100), b.c);
+    $("ng1").textContent = "100人の平均身長の95%信頼区間は" + rg(b.c, 1) + "cmだった。つまり、子どもの95%はこの範囲に入る。（実際に入るのは、100人のうち" + k + "人）";
+    $("ok1").textContent = "100人の平均身長は140.0cm（95%信頼区間 " + rg(b.c, 1) + "cm）だった。同じ学年の次の1人の身長の95%予測区間は、" + rg(b.p, 1) + "cmである。";
+  })();
+  [1, 10, 50, 100, 500].forEach(function (k) { row($("tkb"), [k + "件"].concat([0.1, 0.05, 0.025].map(function (a) { return String(Number((k * a).toFixed(3))) + "件"; }))); });
+
+  // ---- 図2：広さと家賃 ----
+  var A0 = 2, B0 = 0.12, SG = 0.8, lv2 = 0.95, n2 = 40, r2 = rng(20261223), cur, cum, reps;
+  function gen(n) { var o = []; for (var i = 0; i < n; i++) { var x = 20 + 50 * r2(); o.push([x, A0 + B0 * x + SG * randn(r2)]); } return o; }
+  function fit(d) {
+    var n = d.length, mx = sum(d.map(function (p) { return p[0]; })) / n, my = sum(d.map(function (p) { return p[1]; })) / n, sxx = 0, sxy = 0;
+    d.forEach(function (p) { sxx += (p[0] - mx) * (p[0] - mx); sxy += (p[0] - mx) * (p[1] - my); });
+    var b = sxy / sxx, a = my - b * mx, sse = sum(d.map(function (p) { var e = p[1] - a - b * p[0]; return e * e; }));
+    return { n: n, a: a, b: b, s: Math.sqrt(sse / (n - 2)), sse: sse, h: function (x) { return 1 / n + (x - mx) * (x - mx) / sxx; }, y: function (x) { return a + b * x; } };
+  }
+  function study() {
+    var tr = gen(n2), nw = gen(100), f = fit(tr), t = tq(lv2, n2 - 2), t1 = tq(lv2, n2 - 3), c = [0, 0, 0, 0];
+    nw.forEach(function (p) { var e = p[1] - f.y(p[0]), h = f.h(p[0]); p[2] = 0; if (e < -t * f.s * Math.sqrt(h)) { c[0]++; p[2] = 1; } if (e < -t * f.s * Math.sqrt(1 + h)) { c[1]++; p[2] = 2; } });
+    tr.forEach(function (p) {
+      var e = p[1] - f.y(p[0]), h = f.h(p[0]); if (e < -t * f.s * Math.sqrt(1 + h)) c[2]++;
+      var si = Math.sqrt((f.sse - e * e / (1 - h)) / (n2 - 3)); if (e / (si * Math.sqrt(1 - h)) < -t1) c[3]++;   // 自分を除いた式の予測区間と同じ判定
+    });
+    cur = { tr: tr, nw: nw, f: f, t: t, c: c }; reps++;
+    [100, 100, n2, n2].forEach(function (k, i) { cum[i] += c[i] / k; });
+  }
+  function draw2() {
+    var svg = $("f2"), f = cur.f, t = cur.t; clear(svg); press("data-l2", lv2); press("data-n2", n2);
+    var sx = function (v) { return 50 + (v - 18) / 54 * 535; }, sy = function (v) { return 310 - v / 14 * 298; }, v;
+    for (v = 0; v <= 14; v += 2) { el(svg, "line", { x1: 50, x2: 585, y1: sy(v), y2: sy(v), stroke: "#eef1f4" }); el(svg, "text", { x: 43, y: sy(v) + 5, "text-anchor": "end", "font-size": 13, fill: "#57606a" }, v); }
+    for (v = 20; v <= 70; v += 10) el(svg, "text", { x: sx(v), y: 328, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v);
+    el(svg, "text", { x: 317, y: 350, "text-anchor": "middle", "font-size": 13, fill: "#1f2328" }, "横：広さ（㎡）　縦：家賃（万円）");
+    function area(g, col, op) { var u = [], d = []; for (var x = 20; x <= 70; x += 1) { var w = t * f.s * Math.sqrt(g + f.h(x)); u.push(sx(x) + "," + sy(f.y(x) + w)); d.unshift(sx(x) + "," + sy(f.y(x) - w)); } el(svg, "polygon", { points: u.concat(d).join(" "), fill: col, "fill-opacity": op }); }
+    area(1, "#9ccbe6", 0.4); area(0, "#0072B2", 0.45);
+    el(svg, "line", { x1: sx(20), y1: sy(f.y(20)), x2: sx(70), y2: sy(f.y(70)), stroke: "#0072B2", "stroke-width": 2 });
+    cur.nw.forEach(function (p) {
+      var x = sx(p[0]), y = sy(p[1]);
+      if (p[2] === 2) el(svg, "path", { d: "M" + x + " " + (y - 7) + "l7 12h-14z", fill: "#E69F00", stroke: "#1f2328", "stroke-width": 1 });
+      else if (p[2] === 1) el(svg, "rect", { x: x - 3.5, y: y - 3.5, width: 7, height: 7, fill: "#CC79A7" });
+      else el(svg, "circle", { cx: x, cy: y, r: 3.5, fill: "#8c959f" });
+    });
+    var X = Number($("xx").value), h = f.h(X), y0 = f.y(X), wc = t * f.s * Math.sqrt(h), wp = t * f.s * Math.sqrt(1 + h);
+    el(svg, "line", { x1: sx(X), x2: sx(X), y1: 12, y2: 310, stroke: "#1f2328", "stroke-dasharray": "5 4" });
+    $("xv").textContent = X + "㎡"; $("q1").textContent = rg([y0 - wc, y0 + wc], 1) + "万円"; $("q2").textContent = rg([y0 - wp, y0 + wp], 1) + "万円";
+    $("e2").textContent = "特別に安い部屋は1つもないのに、新しい100部屋のうち、" + L(lv2) + "信頼区間の下限を下回った部屋は " + cur.c[0] + "部屋、" + L(lv2) + "予測区間の下限を下回った部屋は " + cur.c[1] + "部屋でした。予測区間なら、くり返したときの平均は、100部屋のうち約" + Number(((1 - lv2) * 50).toFixed(1)) + "部屋です。";
+    $("cumh").textContent = reps + "回の平均"; var tb = $("t3b"); clear(tb);
+    ["新しい部屋を、信頼区間で判定", "新しい部屋を、予測区間で判定", "式を作った部屋自身を、予測区間で判定", "式を作った部屋を、自分を除いた式の予測区間で判定"].forEach(function (s, i) { row(tb, [s, pct(cur.c[i] / (i < 2 ? 100 : n2), 1), pct(cum[i] / reps, 1)]); });
+  }
+  function reset() { cum = [0, 0, 0, 0]; reps = 0; study(); draw2(); }
+  $("b1").addEventListener("click", function () { study(); draw2(); });
+  $("b500").addEventListener("click", function () { for (var i = 0; i < 500; i++) study(); draw2(); });
+  $("xx").addEventListener("input", draw2); onAll("data-l2", function (v) { lv2 = Number(v); reset(); }); onAll("data-n2", function (v) { n2 = Number(v); reset(); });
+  draw1(); reset();
+  $("ok2").textContent = "40部屋で作った回帰式を、式の作成に使っていない100部屋に当てはめ、家賃が95%予測区間の下限を下回る部屋を調べた。候補を絞り込むため、水準は95%とした。下回ったのは" + cur.c[1] + "部屋で、特別な部屋がなくても偶然に下回ると見込まれる約2.5部屋と、大きくは違わなかった。";
+  window.__pi = { band: band, tq: tq, study: study, get: function () { return { cur: cur, cum: cum, reps: reps }; } };
+})();
+</script>
+</body>
+</html>
