@@ -75,7 +75,7 @@
     <tr><td>機械学習で、結果を予測する</td><td><a href="機械学習の評価の基本/index.html">機械学習の評価の基本</a></td><td><a href="ランダムフォレスト/index.html">ランダムフォレスト</a>、<a href="勾配ブースティング/index.html">勾配ブースティング</a>、<a href="AUCとROC/index.html">AUC・ROC</a></td></tr>
     <tr><td>モデルを作って計算し、一番よい案や、条件を変えたときの結果を調べる</td><td><a href="数理モデルとシミュレーションの基本/index.html">数理モデルとシミュレーションの基本</a></td><td><a href="頑健性の確認/index.html">頑健性の確認（感度分析）</a></td></tr>
     <tr><td>客や商品を分析する</td><td><a href="マーケティング分析の手法/index.html">マーケティング分析の手法</a></td><td><a href="k-means法/index.html">k-means 法</a>、<a href="バスケット分析/index.html">バスケット分析</a></td></tr>
-    <tr><td>自由回答や記事などの文章を分析する</td><td><a href="自然言語処理の基本/index.html">自然言語処理の基本</a></td><td><a href="頻度分析とTF-IDF/index.html">頻度分析・TF-IDF</a>、<a href="対数尤度比と特徴語/index.html">特徴語（LLR）</a>、<a href="共起分析/index.html">共起分析</a>、<a href="トピックモデル/index.html">トピックモデル</a>、<a href="感情分析/index.html">感情分析</a></td></tr>
+    <tr><td>自由回答や記事などの文章を分析する</td><td><a href="自然言語処理の基本/index.html">自然言語処理の基本</a></td><td><a href="頻度分析とTF-IDF/index.html">BoW・頻度分析・TF-IDF</a>、<a href="対数尤度比と特徴語/index.html">特徴語（LLR）</a>、<a href="共起分析/index.html">共起分析</a>、<a href="トピックモデル/index.html">トピックモデル</a>、<a href="感情分析/index.html">感情分析</a></td></tr>
     <tr><td>計算が終わり、結果を論文に書く</td><td><a href="統計の結果の書き方/index.html">統計の結果の書き方</a></td><td><a href="ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a></td></tr>
   </tbody>
 </table></div>
@@ -289,10 +289,10 @@
 <h3 id="c14">自然言語処理・テキスト分析</h3>
 <div class="grid">
   <a class="card" href="自然言語処理の基本/index.html"><div class="t">自然言語処理の基本（全体の地図）</div><div class="d">形態素解析・分かち書き・トークンなどの用語、前処理の手順、知りたいことから手法を選ぶ表</div></a>
-  <a class="card" href="頻度分析とTF-IDF/index.html"><div class="t">頻度分析・ワードクラウド・TF-IDF</div><div class="d">よく出る言葉と、グループごとに特徴的な言葉を見つける方法</div></a>
+  <a class="card" href="頻度分析とTF-IDF/index.html"><div class="t">BoW・頻度分析・TF-IDF</div><div class="d">文章を言葉の回数の表（Bag of Words）にして、よく出る言葉と特徴的な言葉を見つける。ワードクラウドも</div></a>
   <a class="card" href="共起分析/index.html"><div class="t">共起分析・共起ネットワーク</div><div class="d">一緒に使われる言葉を線でつなぎ、話題を読み取る方法</div></a>
   <a class="card" href="対数尤度比と特徴語/index.html"><div class="t">対数尤度比（LLR）と特徴語</div><div class="d">グループごとに多く出る言葉を、回数と総語数から見つける。符号と繰り返しの読み違いに注意</div></a>
-  <a class="card" href="トピックモデル/index.html"><div class="t">BoW とトピックモデル（LDA）</div><div class="d">文章を言葉の回数の表（Bag of Words）にして、話題に分ける。話題の数の決め方と、短い文章への弱さ</div></a>
+  <a class="card" href="トピックモデル/index.html"><div class="t">トピックモデル（LDA）</div><div class="d">一緒に出やすい言葉のまとまりから、文章を話題に分ける。話題の数の決め方と、短い文章への弱さ</div></a>
   <a class="card" href="感情分析/index.html"><div class="t">辞書による感情分析（ポジネガ分析）</div><div class="d">感情の言葉の辞書で、文章の向きを測る。否定・皮肉への弱さと、人の判定での確かめ方</div></a>
   <a class="card" href="単語のベクトル化/index.html"><div class="t">単語のベクトル化（word2vec・コサイン類似度）</div><div class="d">言葉の意味の近さを計算できるようにする方法。分散表現、埋め込み</div></a>
   <a class="card" href="TransformerとBERT/index.html"><div class="t">Transformer と BERT</div><div class="d">注意（アテンション）で文脈を読み、文章の分類や検索に使う仕組み</div></a>
@@ -335,6 +335,7 @@
   <li>2026-12-21：「対数尤度比（LLR）と特徴語」と「辞書による感情分析（ポジネガ分析）」のページを足し、自然言語処理・テキスト分析に置いた。</li>
   <li>2026-12-23：「信頼区間と予測区間の違いと使い分け」のページを足し、推定・検定の基本に置いた。</li>
   <li>2026-12-26：「BoW とトピックモデル（LDA）」のページを足し、自然言語処理・テキスト分析に置いた。</li>
+  <li>2026-12-26：BoW の説明を頻度分析と TF-IDF のページに移し、題名を「BoW・頻度分析・TF-IDF」と「トピックモデル（LDA）」に変えた。</li>
 </ul>
 <footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
 </main>

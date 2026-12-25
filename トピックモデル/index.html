@@ -5,8 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BoW とトピックモデル（LDA）：文章を言葉の回数の表にして、話題に分ける</title>
-<meta name="description" content="統計に詳しくないゼミ生向けに、Bag of Words（BoW）とトピックモデル（LDA）を説明する解説ページです。文章を言葉の回数の表に変えると語順が消える様子と、図書館についての仮の自由回答120件を LDA で話題に分け、話題の数・回答の長さ・乱数を変えると結果がどう変わるかを、図で確かめられます。話題の数の決め方（一貫性）、話題の名前の付け方、短い文章への弱さ、似た方法との違い、論文での書き方、Python・R の例もあります。">
+<title>トピックモデル（LDA）：一緒に出やすい言葉から、文章を話題に分ける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、トピックモデル（LDA）を説明する解説ページです。図書館についての仮の自由回答120件を LDA で話題に分け、話題の数・回答の長さ・乱数を変えると結果がどう変わるかを、図で確かめられます。話題の数の決め方（一貫性）、話題の名前の付け方、短い文章への弱さ、似た方法との違い、論文での書き方、Python・R の例もあります。">
 <style>
   :root {
     --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
@@ -92,19 +92,18 @@
   .tp .br { display: grid; grid-template-columns: 4.2em 1fr 2.9em; align-items: center; gap: 4px; } .tp .br i { display: block; height: 11px; background: var(--c); } .tp .br span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   .tp .og { color: var(--sub); font-size: .82rem; margin-top: 5px; border-top: 1px dashed var(--line); padding-top: 4px; }
   .mix { display: flex; height: 26px; border-radius: 4px; overflow: hidden; margin: 8px 0; } .mix span { display: block; border-right: 1px solid #fff; }
-  .toks .tk { border-top-color: var(--c, #8c959f); }
-  #tb td, #tb th { text-align: center; padding: 6px 7px; } #tb td:first-child, #tb th:first-child { text-align: left; white-space: nowrap; } #tb { min-width: 600px; } #tb tr.sel td { background: #e6f1f8; } #tb td.z { color: #a0a7af; }</style>
+  .toks .tk { border-top-color: var(--c, #8c959f); }</style>
 </head>
 <body>
 <main>
 
 <nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 自然言語処理・テキスト分析</nav>
-<h1>BoW とトピックモデル（LDA）：文章を言葉の回数の表にして、話題に分ける</h1>
-<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>を読むと分かりやすくなります</div>
+<h1>トピックモデル（LDA）：一緒に出やすい言葉から、文章を話題に分ける</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../頻度分析とTF-IDF/index.html">BoW・頻度分析・TF-IDF</a>を読むと分かりやすくなります</div>
 
 <ol class="toc">
   <li><a href="#s1">ひとことで</a></li>
-  <li><a href="#s2">BoW：文章を、言葉の回数の表にする</a></li>
+  <li><a href="#s2">材料は、言葉の回数の表（BoW）</a></li>
   <li><a href="#s3">トピックモデルの考え方</a></li>
   <li><a href="#s4">図で見る：120件の回答を話題に分ける</a></li>
   <li><a href="#s5">話題の数の決め方</a></li>
@@ -118,29 +117,19 @@
 <section>
 <h2 id="s1">1. ひとことで</h2>
 <div class="oneline">
-  <p><b>BoW</b>（Bag of Words、「言葉の袋」）は、語順を捨てて、<b>どの言葉が何回出たか</b>だけで文章を表す方法です。文章の集まりが、「行が文書、列が言葉」の数の表になります。</p>
-  <p><b>トピックモデル</b>は、この表から、<b>同じ文書に一緒に出やすい言葉のまとまり（話題、トピック）</b>を見つける方法です。代表的なのが <b>LDA</b>（潜在ディリクレ配分法、Latent Dirichlet Allocation）です。何百件もの自由回答や記事に、どんな話題がどのくらい含まれるかを調べるときに使います。</p>
+  <p><b>トピックモデル</b>は、どの言葉が何回出たかの表（<a href="../頻度分析とTF-IDF/index.html#s2">BoW</a>）から、<b>同じ文書に一緒に出やすい言葉のまとまり（話題、トピック）</b>を見つける方法です。代表的なのが <b>LDA</b>（潜在ディリクレ配分法、Latent Dirichlet Allocation）です。何百件もの自由回答や記事に、どんな話題がどのくらい含まれるかを調べるときに使います。</p>
   <p>コンピューターが出すのは言葉のまとまりまでです。<b>話題の数を決めるのも、話題に名前を付けるのも、分析者です。</b></p>
 </div>
 </section>
 
 <section>
-<h2 id="s2">2. BoW：文章を、言葉の回数の表にする</h2>
-<p>図書館についての4件の回答（作った仮の文）です。助詞などを除き、原形にそろえてから数えています。回答を選んで、文がどの行になるかを見てください。</p>
-<div class="fig">
-  <div class="steps" id="db"><span class="lab">回答：</span></div>
-  <div class="gen" id="dt" aria-live="polite"></div>
-  <div class="toks" id="dk"></div>
-  <div class="steps" style="margin-top:12px"><span class="lab">表の値：</span><button type="button" data-v="n">回数（BoW）</button><button type="button" data-v="b">出たか（1・0）</button><button type="button" data-v="t">TF-IDF</button></div>
-  <div class="tablewrap"><table id="tb"><thead id="tbh"></thead><tbody id="tbb"></tbody></table></div>
-  <div class="explain" id="e1" aria-live="polite"></div>
-</div>
+<h2 id="s2">2. 材料は、言葉の回数の表（BoW）</h2>
+<p>LDA に渡すのは、文章そのものではなく、<b>「行が文書、列が言葉」の回数の表</b>です。この表し方を <b>BoW</b>（Bag of Words）と呼びます。<a href="../頻度分析とTF-IDF/index.html#s2">BoW・頻度分析・TF-IDF の2節</a>に、文章がこの表に変わる様子の図と、頻度分析や TF-IDF との関係があります。</p>
 <ul>
-  <li><b>回答1と回答2は、意味が逆なのに、同じ行になります。</b>語順を捨てるので、「何が近くて、何が遠いか」は残りません。BoW から始める分析は、どれもこの限界を引き継ぎます。</li>
-  <li><b>表のほとんどは0です。</b>実際のデータでは、列（言葉の種類）が数千になることもあります。</li>
-  <li><b>前処理で表が変わります。</b>どの品詞を残すか、何を除くか、「電車」と「駅」のような言葉をまとめるかで、列が変わります（<a href="../自然言語処理の基本/index.html#s5">前処理の手順</a>）。</li>
+  <li><b>語順は残りません。</b>「駅は近いが、駐車場は遠い」と「駐車場は近いが、駅は遠い」は、同じ行になります。LDA も、この2つを区別できません。</li>
+  <li><b>TF-IDF に変える前の、回数を使います</b>（8節）。</li>
+  <li><b>前処理で表が変わり、話題も変わります。</b>どの品詞を残すか、何を除くか、「電車」と「駅」のような言葉をまとめるかを決めて、書いておきます（<a href="../自然言語処理の基本/index.html#s5">前処理の手順</a>）。</li>
 </ul>
-<p>この表は、いろいろな分析の出発点です。言葉ごとに合計すれば<a href="../頻度分析とTF-IDF/index.html">頻度分析</a>、珍しさで重みを付ければ TF-IDF、同じ行に出る言葉の組を数えれば<a href="../共起分析/index.html">共起分析</a>になります。トピックモデルも、この表の<b>回数</b>から始めます。</p>
 </section>
 
 <section>
@@ -323,10 +312,6 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
   <summary>トピックモデルには、何件くらいの文章が要りますか？</summary>
   <p>決まった数はありません。件数だけでなく、1件の長さと、話題の数にもよります。4節で1件の長さを変えると、同じ120件でも結果の確かさが変わることが分かります。数十件なら、全部読んで人が分類する方法が有力です。その場合は、分類の基準を書き、2人の判断がどのくらい一致するかを確かめます。</p>
 </details>
-<details>
-  <summary>BoW は古い方法なので、使わないほうがよいですか？</summary>
-  <p>そうとは限りません。BoW は語順と意味の近さを捨てますが、何を数えたかがはっきりしていて、結果を元の文までたどれます。「どんな話題がどのくらいあるか」を調べる目的なら、今も使えます。「近いのは駅か駐車場か」のように、語順や文脈で意味が変わることを区別したいときは、<a href="../TransformerとBERT/index.html">文脈を読む方法</a>を考えます。</p>
-</details>
 <p class="note">質問を受けて、ここに書き足していきます。</p>
 </section>
 
@@ -334,7 +319,7 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
 <h2>11. 関連するページと参考文献</h2>
 <p class="related">
   <a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>
-  <a href="../頻度分析とTF-IDF/index.html">頻度分析とTF-IDF</a>
+  <a href="../頻度分析とTF-IDF/index.html">BoW・頻度分析・TF-IDF</a>
   <a href="../共起分析/index.html">共起分析</a>
   <a href="../対数尤度比と特徴語/index.html">対数尤度比と特徴語</a>
   <a href="../感情分析/index.html">辞書による感情分析</a>
@@ -355,6 +340,7 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
 <section>
 <h2>12. 更新の記録</h2>
 <ul class="log">
+  <li>2026-12-26：BoW の図と説明を「BoW・頻度分析・TF-IDF」のページに移し、このページはトピックモデルに絞った。</li>
   <li>2026-12-26：作成。文章が BoW の表になる様子の図、120件の仮の回答を LDA で話題に分ける図、話題の数と一貫性の図を作った。</li>
 </ul>
 </section>
@@ -416,37 +402,6 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
   function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function num(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
-
-  // ==== 2節：BoW ====
-  var S = [
-    { t: "駅は近いが、駐車場は遠い。", w: ["駅", "近い", "駐車場", "遠い"] },
-    { t: "駐車場は近いが、駅は遠い。", w: ["駐車場", "近い", "駅", "遠い"] },
-    { t: "席が少ないので、席を増やす。", w: ["席", "少ない", "席", "増やす"] },
-    { t: "新刊が少ない。新刊の予約は便利だ。", w: ["新刊", "少ない", "新刊", "予約", "便利"] }
-  ];
-  var BV = [];
-  S.forEach(function (s) { s.w.forEach(function (w) { if (BV.indexOf(w) < 0) BV.push(w); }); });
-  function cnt(s, w) { return s.w.filter(function (x) { return x === w; }).length; }
-  function df(w) { return S.filter(function (s) { return cnt(s, w) > 0; }).length; }
-  function cell(s, w, v) { var c = cnt(s, w); return v === "n" ? c : v === "b" ? (c ? 1 : 0) : c * Math.log(S.length / df(w)); }
-  var b1 = { d: 0, v: "n" };
-  function drawBow() {
-    press("data-d", b1.d); press("data-v", b1.v);
-    var s = S[b1.d]; $("dt").textContent = "「" + s.t + "」";
-    clear($("dk")); s.w.forEach(function (w) { var t = mk("div", "tk"); t.appendChild(mk("b", "", w)); $("dk").appendChild(t); });
-    clear($("tbh")); clear($("tbb"));
-    var h = mk("tr"); [""].concat(BV).forEach(function (w) { h.appendChild(mk("th", "", w)); }); $("tbh").appendChild(h);
-    S.forEach(function (x, i) {
-      var r = mk("tr", i === b1.d ? "sel" : ""); r.appendChild(mk("td", "", "回答" + (i + 1)));
-      BV.forEach(function (w) { var v = cell(x, w, b1.v); r.appendChild(mk("td", v ? "" : "z", b1.v === "t" && v ? v.toFixed(2) : String(v))); });
-      $("tbb").appendChild(r);
-    });
-    var t = "";
-    if (b1.d < 2) t = "回答1と回答2は、出てくる言葉と回数が同じなので、表の行もまったく同じです。";
-    else { var dup = BV.filter(function (w) { return cnt(s, w) > 1; }); t = "「" + dup.join("」「") + "」は" + cnt(s, dup[0]) + "回出るので、" + (b1.v === "n" ? "回数の欄が " + cnt(s, dup[0]) + " になります。" : b1.v === "b" ? "回数なら " + cnt(s, dup[0]) + " ですが、出たかどうかだけなら 1 です。" : "その分だけ TF-IDF も大きくなります。"); }
-    if (b1.v === "t") t += "TF-IDF は、回数 × log(4 ÷ その言葉が出た回答の数) で計算しています。1件にしか出ない言葉は、2件に出る言葉より重くなります。";
-    $("e1").textContent = t;
-  }
 
   // ==== 4節：仮のデータ。3つの話題から言葉を選んで作る ====
   var TN = ["席と学習", "本の品ぞろえ", "行きやすさ"];
@@ -604,15 +559,12 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
   }
 
   // ボタン
-  S.forEach(function (_, i) { var b = mk("button", "", "回答" + (i + 1)); b.type = "button"; b.setAttribute("data-d", i); $("db").appendChild(b); });
-  onAll("data-d", function (v) { b1.d = Number(v); drawBow(); });
-  onAll("data-v", function (v) { b1.v = v; drawBow(); });
   $("kk").addEventListener("input", function () { st.K = Number(this.value); draw(); });
   onAll("data-l", function (v) { st.L = Number(v); draw(); runK(); });
   $("rs").addEventListener("click", function () { st.s++; draw(); });
   $("dp").addEventListener("click", function () { st.d = (st.d + ND - 1) % ND; drawDoc(); });
   $("dx").addEventListener("click", function () { st.d = (st.d + 1) % ND; drawDoc(); });
-  drawBow(); draw(); setTimeout(runK, 50);
+  draw(); setTimeout(runK, 50);
 
   // 論文の書き方の例（1件15語、K = 3、乱数の種1）
   (function () {

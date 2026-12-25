@@ -121,19 +121,19 @@
 <table class="wide2 pick">
   <thead><tr><th>知りたいこと</th><th>手法</th><th>ページ</th></tr></thead>
   <tbody>
-    <tr><td>どんな言葉がよく使われているか</td><td>頻度分析、ワードクラウド</td><td><a href="../頻度分析とTF-IDF/index.html">頻度分析・ワードクラウド・TF-IDF</a></td></tr>
+    <tr><td>どんな言葉がよく使われているか</td><td>頻度分析、ワードクラウド</td><td><a href="../頻度分析とTF-IDF/index.html">BoW・頻度分析・TF-IDF</a></td></tr>
     <tr><td>グループごとに特徴的な言葉は何か</td><td>TF-IDF、特徴語の比較（対数尤度比）</td><td><a href="../頻度分析とTF-IDF/index.html">頻度分析・TF-IDF</a>、<a href="../対数尤度比と特徴語/index.html">対数尤度比と特徴語</a></td></tr>
     <tr><td>どの言葉とどの言葉が一緒に使われるか</td><td>共起分析、共起ネットワーク</td><td><a href="../共起分析/index.html">共起分析</a></td></tr>
     <tr><td>意味の近い言葉や文を探したい</td><td>単語のベクトル化（word2vec など）、文のベクトル化（Sentence-BERT など）</td><td><a href="../単語のベクトル化/index.html">単語のベクトル化</a></td></tr>
     <tr><td>文脈を考えて、文を分類したり探したりしたい</td><td>Transformer、BERT</td><td><a href="../TransformerとBERT/index.html">Transformer と BERT</a></td></tr>
     <tr><td>要約や分類を、指示文で行いたい</td><td>生成AI（大規模言語モデル）</td><td><a href="../生成AIの仕組み/index.html">生成AIの仕組み</a></td></tr>
-    <tr><td>どんな話題に分かれるか</td><td>トピックモデル（LDA など）、文ベクトルの<a href="../k-means法/index.html">クラスタリング</a></td><td><a href="../トピックモデル/index.html">BoW とトピックモデル（LDA）</a></td></tr>
+    <tr><td>どんな話題に分かれるか</td><td>トピックモデル（LDA など）、文ベクトルの<a href="../k-means法/index.html">クラスタリング</a></td><td><a href="../トピックモデル/index.html">トピックモデル（LDA）</a></td></tr>
     <tr><td>前向きな内容か、後ろ向きな内容か</td><td>感情分析（極性分析、ポジネガ分析）</td><td><a href="../感情分析/index.html">辞書による感情分析</a></td></tr>
   </tbody>
 </table>
 </div>
 <ul>
-  <li><b>トピックモデル</b>：たくさんの文書を、「一緒に出やすい言葉のまとまり」（話題）に自動で分ける方法です。代表的な LDA では、話題の数は分析者が決め、話題の名前も言葉を見て分析者が付けます。1つの文書が、いくつかの話題を混ぜて持つと考えます（<a href="../トピックモデル/index.html">BoW とトピックモデル</a>）。</li>
+  <li><b>トピックモデル</b>：たくさんの文書を、「一緒に出やすい言葉のまとまり」（話題）に自動で分ける方法です。代表的な LDA では、話題の数は分析者が決め、話題の名前も言葉を見て分析者が付けます。1つの文書が、いくつかの話題を混ぜて持つと考えます（<a href="../トピックモデル/index.html">トピックモデル</a>）。</li>
   <li><b>感情分析</b>：文章が肯定的か否定的かを判定します。肯定・否定の言葉の一覧（<b>極性辞書</b>）で数える方法と、学習させたモデルで判定する方法があります。辞書で数える方法は、「おいしくない」のような否定や皮肉に弱いので、一部を人が読んで確かめます（<a href="../感情分析/index.html">辞書による感情分析</a>）。</li>
 </ul>
 </section>
@@ -170,7 +170,7 @@
     <tr><td>正規化</td><td>表記のゆれをそろえること</td><td>「ＳＮＳ」→「SNS」、「サーバー」と「サーバ」</td></tr>
     <tr><td>ストップワード</td><td>分析の目的に照らして、集計から除くと決めた言葉。どの文にも出て、内容を表しにくい言葉を選ぶことが多い</td><td>「する」「いる」「こと」</td></tr>
     <tr><td>n-gram</td><td>続いた n 個のまとまり。2つなら bigram</td><td>「再生可能 エネルギー」</td></tr>
-    <tr><td>Bag of Words<br>（BoW）</td><td>語順を捨て、どの単語が何回出たかだけで文書を表す方法（<a href="../トピックモデル/index.html#s2">図で見る</a>）</td><td>{席:1, 少ない:1}</td></tr>
+    <tr><td>Bag of Words<br>（BoW）</td><td>語順を捨て、どの単語が何回出たかだけで文書を表す方法（<a href="../頻度分析とTF-IDF/index.html#s2">図で見る</a>）</td><td>{席:1, 少ない:1}</td></tr>
     <tr><td>固有表現抽出</td><td>人名、地名、組織名、日付、金額などを見つける処理</td><td>「滋賀県」= 地名</td></tr>
     <tr><td>係り受け解析</td><td>どの言葉がどの言葉を説明しているかを調べる処理</td><td>「おいしい」→「カレー」</td></tr>
     <tr><td>語彙</td><td>コーパスに出てくる単語の種類。種類の数を異なり語数、出た回数の合計を延べ語数と呼ぶ</td><td>延べ500語、異なり180語</td></tr>
@@ -269,14 +269,14 @@ res[names(res) %in% c("名詞", "動詞", "形容詞")]</code></pre>
 <section>
 <h2>10. 関連するページと参考文献</h2>
 <p class="related">
-  <a href="../頻度分析とTF-IDF/index.html">頻度分析・ワードクラウド・TF-IDF</a>
+  <a href="../頻度分析とTF-IDF/index.html">BoW・頻度分析・TF-IDF</a>
   <a href="../共起分析/index.html">共起分析</a>
   <a href="../単語のベクトル化/index.html">単語のベクトル化</a>
   <a href="../TransformerとBERT/index.html">Transformer と BERT</a>
   <a href="../生成AIの仕組み/index.html">生成AIの仕組み</a>
   <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
   <a href="../対数尤度比と特徴語/index.html">対数尤度比と特徴語</a>
-  <a href="../トピックモデル/index.html">BoW とトピックモデル（LDA）</a>
+  <a href="../トピックモデル/index.html">トピックモデル（LDA）</a>
   <a href="../感情分析/index.html">辞書による感情分析</a>
 </p>
 <ul class="note">
@@ -289,7 +289,7 @@ res[names(res) %in% c("名詞", "動詞", "形容詞")]</code></pre>
 <section>
 <h2>11. 更新の記録</h2>
 <ul class="log">
-  <li>2026-12-26：手法を選ぶ表のトピックモデルと、用語の表の Bag of Words から、新しいページにつないだ。</li>
+  <li>2026-12-26：手法を選ぶ表のトピックモデルを新しいページに、用語の表の Bag of Words を「BoW・頻度分析・TF-IDF」の図につないだ。</li>
   <li>2026-12-21：知りたいことから手法を選ぶ表の「特徴語の比較」と「感情分析」の行から、新しいページにつないだ。</li>
   <li>2026-12-19：作成。形態素解析の区切り方の違いを見る図、用語の表、前処理の手順、技術の流れを入れた。</li>
 </ul>

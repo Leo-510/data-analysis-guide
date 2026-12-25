@@ -5,8 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>頻度分析・ワードクラウド・TF-IDF：よく出る言葉と、特徴的な言葉を見つける</title>
-<meta name="description" content="統計に詳しくないゼミ生向けに、テキストの頻度分析、ワードクラウド、TF-IDF を説明する解説ページです。54件の仮の自由回答で、品詞の選択・原形・ストップワードの処理によって上位の言葉が変わる様子と、ワードクラウド、店ごとの TF-IDF を確かめられます。ワードクラウドの使いどころ、グループの違いの確かめ方、論文での書き方、Python・R の例もあります。">
+<title>BoW・頻度分析・TF-IDF：言葉を数えて、よく出る言葉と特徴的な言葉を見つける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、Bag of Words（BoW）、頻度分析、ワードクラウド、TF-IDF と、その関係を説明する解説ページです。文章が言葉の回数の表に変わり、語順が消える様子を図で確かめられます。54件の仮の自由回答で、品詞の選択・原形・ストップワードの処理によって上位の言葉が変わる様子と、ワードクラウド、店ごとの TF-IDF を確かめられます。ワードクラウドの使いどころ、グループの違いの確かめ方、論文での書き方、Python・R の例もあります。">
 <style>
   :root {
     --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
@@ -86,25 +86,55 @@
   .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
   .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
   .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  #bwx td, #bwx th { text-align: center; padding: 6px 7px; } #bwx td:first-child, #bwx th:first-child { text-align: left; white-space: nowrap; } #bwx { min-width: 640px; } #bwx tr.sel td { background: #e6f1f8; } #bwx td.z { color: #a0a7af; } #bwx tr.tot td { border-top: 2px solid var(--sub); font-weight: 600; background: var(--soft); }
 </style>
 </head>
 <body>
 <main>
 
 <nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 自然言語処理・テキスト分析</nav>
-<h1>頻度分析・ワードクラウド・TF-IDF：よく出る言葉と、特徴的な言葉を見つける</h1>
+<h1>BoW・頻度分析・TF-IDF：言葉を数えて、よく出る言葉と特徴的な言葉を見つける</h1>
 <div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>を読むと分かりやすくなります</div>
 
 <section>
 <h2>1. ひとことで</h2>
 <div class="oneline">
-  <p><b>頻度分析</b>は、どの言葉が何回出てくるかを数える、テキスト分析の出発点です。<b>ワードクラウド</b>は、その回数を文字の大きさで表した図です。</p>
-  <p>よく出る言葉が、いつも大切な言葉とは限りません。どの文書にも出る言葉は、その文書の特徴を表さないからです。<b>TF-IDF</b>は、「この文書ではよく出るが、ほかの文書にはあまり出ない」言葉に高い点を付ける方法です。</p>
+  <p>文章を分析するには、まず文章を数に変えます。<b>BoW</b>（Bag of Words）は、どの言葉が何回出たかだけで文章を表す方法で、このページの分析の材料になります。</p>
+  <p><b>頻度分析</b>は、その回数を全体で数える、テキスト分析の出発点です。<b>ワードクラウド</b>は、その回数を文字の大きさで表した図です。</p>
+  <p>よく出る言葉が、いつも大切な言葉とは限りません。どの文書にも同じくらい出る言葉は、文書ごとの違いを見つける手がかりになりにくいからです。<b>TF-IDF</b>は、「この文書ではよく出るが、ほかの文書にはあまり出ない」言葉に高い点を付ける方法です。</p>
 </div>
 </section>
 
 <section>
-<h2>2. 図で見る：数える前の処理で、上位の言葉が変わる</h2>
+<h2 id="s2">2. BoW：文章を、言葉の回数の表にする</h2>
+<p><b>BoW</b>（Bag of Words、「言葉の袋」）は、語順を捨てて、<b>どの言葉が何回出たか</b>だけで文章を表す方法です。文章の集まりが、「行が文書、列が言葉」の数の表になります。下は、図書館についての4件の回答（作った仮の文）です。助詞などを除き、原形にそろえてから数えています。回答と、表の値を選んでください。</p>
+<div class="fig">
+  <div class="steps" id="bwb"><span class="lab">回答：</span></div>
+  <div class="gen" id="bwt" aria-live="polite"></div>
+  <div class="toks" id="bwk"></div>
+  <div class="steps" style="margin-top:12px"><span class="lab">表の値：</span><button type="button" data-v="n">回数（BoW）</button><button type="button" data-v="b">出たか（1・0）</button><button type="button" data-v="t">TF-IDF</button></div>
+  <div class="tablewrap"><table id="bwx"><thead id="bwh"></thead><tbody id="bwr"></tbody></table></div>
+  <div class="explain" id="bwe" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>回答1と回答2は、意味が逆なのに、同じ行になります。</b>語順を捨てるので、「何が近くて、何が遠いか」は残りません。頻度分析も TF-IDF も、この限界を引き継ぎます。</li>
+  <li><b>表の多くのマスは0です。</b>実際のデータでは、列（言葉の種類）が数千になり、ほとんどのマスが0になることもあります。</li>
+</ul>
+<h3>BoW・頻度分析・TF-IDF の関係</h3>
+<p>3つは、並べて1つを選ぶ方法ではありません。<b>BoW の表が材料で、頻度分析と TF-IDF は、その表の使い方です。</b>広い意味では、出たかどうか（1・0）や TF-IDF の値を入れた表も、語順を使わないので BoW と呼ぶことがあります。このページでは、基本になる回数の表を BoW と呼びます。</p>
+<div class="tablewrap"><table class="w7">
+  <thead><tr><th>名前</th><th>何をするか</th><th>上の表でいうと</th><th>答えたい問い</th></tr></thead>
+  <tbody>
+    <tr><td>BoW</td><td>文章を、言葉ごとの数の表にする</td><td>回数の表そのもの</td><td>それぞれの文書に、どの言葉が何回出たか</td></tr>
+    <tr><td>頻度分析<br>（3節）</td><td>回数を、全体やグループごとに集計する</td><td>列ごとに足した、一番下の「合計」の行</td><td>どの言葉がよく使われているか</td></tr>
+    <tr><td>TF-IDF<br>（5節）</td><td>それぞれの文書の回数に、言葉の珍しさを掛ける</td><td>1つ1つのマスの値を変えた表</td><td>その文書に特徴的な言葉の候補は何か</td></tr>
+  </tbody>
+</table></div>
+<p>同じ表は、ほかの分析の材料にもなります。同じ行に一緒に出る言葉の組を数えれば<a href="../共起分析/index.html">共起分析</a>、一緒に出やすい言葉のまとまりを推定すれば<a href="../トピックモデル/index.html">トピックモデル</a>です。</p>
+</section>
+
+<section>
+<h2 id="s3">3. 図で見る：数える前の処理で、上位の言葉が変わる</h2>
 <p>大学の3つの店（中央食堂、北カフェ、売店）について、18件ずつ、合わせて54件の自由回答を集めた、という<b>作った仮のデータ</b>です。区切り方と品詞は、MeCab で実際に解析した結果です。チェックを付け外しして、上位の言葉の変わり方を見てください。</p>
 <div class="fig">
   <div class="steps" id="gb"></div>
@@ -123,8 +153,8 @@
 </section>
 
 <section>
-<h2>3. ワードクラウド</h2>
-<p>2節の図と同じ条件（店とチェック）で、回数を文字の大きさにした図です。</p>
+<h2 id="s4">4. ワードクラウド</h2>
+<p>3節の図と同じ条件（店とチェック）で、回数を文字の大きさにした図です。</p>
 <div class="fig">
   <svg id="f2" viewBox="0 0 460 300" role="img" aria-label="ワードクラウド。文字の大きさが出現回数を表す"></svg>
   <p class="figcap">文字の大きさは回数を表します。位置と色には意味がありません。大きさは図ごとに調整しているので、店を切り替えたとき、同じ大きさが同じ回数とは限りません。</p>
@@ -137,8 +167,8 @@
 </section>
 
 <section>
-<h2>4. TF-IDF：特徴的な言葉を見つける</h2>
-<p>3つの店を、それぞれ「1つの文書」（18件の回答をつなげたもの）と考えて、店ごとに特徴的な言葉を探します。前処理は、2節の3つのチェックをすべて付けた状態です。</p>
+<h2 id="s5">5. TF-IDF：特徴的な言葉を見つける</h2>
+<p>3つの店を、それぞれ「1つの文書」（18件の回答をつなげたもの）と考えて、店ごとに特徴的な言葉を探します。前処理は、3節の3つのチェックをすべて付けた状態です。</p>
 <div class="fig">
   <div class="steps" id="gt"></div>
   <div class="twofig">
@@ -162,7 +192,7 @@
 </section>
 
 <section>
-<h2>5. グループの違いを確かめるには</h2>
+<h2 id="s6">6. グループの違いを確かめるには</h2>
 <p>TF-IDF は、特徴的な言葉の<b>候補</b>を見つける道具で、違いが偶然でないことは示しません。グループごとの回数と総語数から特徴語を選ぶ方法には、<a href="../対数尤度比と特徴語/index.html">対数尤度比（LLR）</a>もあります。気になる言葉について、<b>「その言葉を使った回答」と「使わなかった回答」をグループ別に数え</b>、割合を比べます。</p>
 <ul>
   <li>期待度数が十分なら<a href="../カイ二乗検定/index.html">カイ二乗検定</a>、小さければ<a href="../フィッシャーの正確確率検定/index.html">フィッシャーの正確確率検定</a>を使います。同じ人がいくつもの店に答えていると、回答どうしが独立でないので、そのままでは使えません。</li>
@@ -172,7 +202,7 @@
 </section>
 
 <section>
-<h2>6. 注意点と論文での書き方</h2>
+<h2 id="s7">7. 注意点と論文での書き方</h2>
 <ul>
   <li><b>よく出る言葉が、問題なのか満足なのかは、数だけでは分かりません。</b>「席」「値段」の前後を読みます。言葉の前後を並べて表示する方法を <b>KWIC</b>（コンコーダンス）と呼びます。</li>
   <li><b>同じ意味の言葉が分かれていると、どちらも下位に沈みます。</b>「値段」「価格」「料金」をまとめるかを決め、まとめた一覧を付けます。</li>
@@ -185,7 +215,7 @@
 </section>
 
 <section>
-<h2>7. 分析ソフトでの書き方</h2>
+<h2 id="s8">8. 分析ソフトでの書き方</h2>
 <p><code>words()</code> は<a href="../自然言語処理の基本/index.html#s8">自然言語処理の基本</a>の8節で作った関数です。<code>df</code> は、列が <code>text</code>（回答）と <code>shop</code>（店）の表です。</p>
 <h3>Python</h3>
 <pre><code>from collections import Counter
@@ -220,16 +250,20 @@ tok |&gt; count(word, sort = TRUE) |&gt; head(20)          # 頻度
 tok |&gt; count(shop, word) |&gt;
   bind_tf_idf(word, shop, n) |&gt;                        # tf は「回数 ÷ その店の総語数」
   arrange(shop, desc(tf_idf))</code></pre>
-<p class="note">フォントを指定しないと、ワードクラウドの日本語は四角（□）になります。4節の表は「回数 × log(3 ÷ 出た店の数)」で計算しているので、ほかのソフトとは値が違います。tidytext は回数を総語数で割るだけなので、店の中の順位は同じです。scikit-learn は IDF の式が違うので、<b>順位も変わることがあります</b>。</p>
+<p class="note">フォントを指定しないと、ワードクラウドの日本語は四角（□）になります。5節の表は「回数 × log(3 ÷ 出た店の数)」で計算しているので、ほかのソフトとは値が違います。tidytext は回数を総語数で割るだけなので、店の中の順位は同じです。scikit-learn は IDF の式が違うので、<b>順位も変わることがあります</b>。</p>
 </section>
 
 <section>
-<h2>8. よくある質問</h2>
+<h2 id="s9">9. よくある質問</h2>
+<details>
+  <summary>BoW は古い方法なので、使わないほうがよいですか？</summary>
+  <p>そうとは限りません。BoW は語順と意味の近さを捨てますが、何を数えたかがはっきりしていて、元の文章と回答の番号を残しておけば、どの回答でその言葉が使われたかを確かめられます。「どんな言葉や話題が多いか」を調べる目的なら、今も使えます。「近いのは駅か駐車場か」のように、語順や文脈で意味が変わることを区別したいときは、<a href="../TransformerとBERT/index.html">文脈を読む方法</a>を考えます。</p>
+</details>
 <p class="note">質問を受けて、ここに書き足していきます。</p>
 </section>
 
 <section>
-<h2>9. 関連するページと参考文献</h2>
+<h2 id="s10">10. 関連するページと参考文献</h2>
 <p class="related">
   <a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>
   <a href="../共起分析/index.html">共起分析</a>
@@ -237,7 +271,7 @@ tok |&gt; count(shop, word) |&gt;
   <a href="../カイ二乗検定/index.html">カイ二乗検定</a>
   <a href="../多重比較/index.html">多重比較</a>
   <a href="../対数尤度比と特徴語/index.html">対数尤度比と特徴語</a>
-  <a href="../トピックモデル/index.html">BoW とトピックモデル（LDA）</a>
+  <a href="../トピックモデル/index.html">トピックモデル（LDA）</a>
 </p>
 <ul class="note">
   <li>Spärck Jones, K. (1972). A statistical interpretation of term specificity and its application in retrieval. <i>Journal of Documentation</i>, 28(1), 11–21.（IDF の考え方）</li>
@@ -246,10 +280,11 @@ tok |&gt; count(shop, word) |&gt;
 </section>
 
 <section>
-<h2>10. 更新の記録</h2>
+<h2 id="s11">11. 更新の記録</h2>
 <ul class="log">
+  <li>2026-12-26：2節に BoW の図と、BoW・頻度分析・TF-IDF の関係の表を入れ、題名に BoW を足した（BoW の図と質問は、トピックモデルのページから移した）。</li>
   <li>2026-12-26：関連するページに、BoW とトピックモデル（LDA）を足した。</li>
-  <li>2026-12-21：5節と関連するページに、対数尤度比と特徴語のページへのリンクを足した。</li>
+  <li>2026-12-21：「グループの違いを確かめるには」の節と関連するページに、対数尤度比と特徴語のページへのリンクを足した。</li>
   <li>2026-12-19：作成。前処理で上位の言葉が変わる図、ワードクラウド、店ごとの TF-IDF の表を作った。</li>
 </ul>
 </section>
@@ -364,6 +399,57 @@ tok |&gt; count(shop, word) |&gt;
     var c = count(L), R = ranked(c), rk = R.filter(function (r) { return r[1] > c["席"]; }).length + 1;
     $("okt").textContent = "名詞・動詞・形容詞・形状詞・副詞の原形を数えたところ、「席」は54件のうち" + n + "件の回答に出現し、回数では" + rk + "番目に多かった（中央食堂 " + by[0] + "件、北カフェ " + by[1] + "件、売店 " + by[2] + "件）。";
   })();
+  function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  // ---- 2節：BoW の表 ----
+  var S = [
+    { t: "駅は近いが、駐車場は遠い。", w: ["駅", "近い", "駐車場", "遠い"] },
+    { t: "駐車場は近いが、駅は遠い。", w: ["駐車場", "近い", "駅", "遠い"] },
+    { t: "席が少ないので、席を増やす。", w: ["席", "少ない", "席", "増やす"] },
+    { t: "新刊が少なく、雑誌も少ない。", w: ["新刊", "少ない", "雑誌", "少ない"] }
+  ];
+  var BV = [];
+  S.forEach(function (s) { s.w.forEach(function (w) { if (BV.indexOf(w) < 0) BV.push(w); }); });
+  function cnt(s, w) { return s.w.filter(function (x) { return x === w; }).length; }
+  function dfb(w) { return S.filter(function (s) { return cnt(s, w) > 0; }).length; }
+  function cell(s, w, v) { var c = cnt(s, w); return v === "n" ? c : v === "b" ? (c ? 1 : 0) : c * Math.log(S.length / dfb(w)); }
+  var b1 = { d: 0, v: "n" };
+  function drawBow() {
+    press("data-d", b1.d); press("data-v", b1.v);
+    var s = S[b1.d]; $("bwt").textContent = "「" + s.t + "」";
+    clear($("bwk")); s.w.forEach(function (w) { var t = mk("div", "tk"); t.appendChild(mk("b", "", w)); $("bwk").appendChild(t); });
+    clear($("bwh")); clear($("bwr"));
+    var h = mk("tr"); [""].concat(BV).forEach(function (w) { h.appendChild(mk("th", "", w)); }); $("bwh").appendChild(h);
+    S.forEach(function (x, i) {
+      var r = mk("tr", i === b1.d ? "sel" : ""); r.appendChild(mk("td", "", "回答" + (i + 1)));
+      BV.forEach(function (w) { var v = cell(x, w, b1.v); r.appendChild(mk("td", v ? "" : "z", b1.v === "t" && v ? v.toFixed(2) : String(v))); });
+      $("bwr").appendChild(r);
+    });
+    if (b1.v !== "t") {                                  // 列ごとの合計。回数なら頻度分析、1・0 なら出た回答の数
+      var z = mk("tr", "tot"); z.appendChild(mk("td", "", b1.v === "n" ? "合計" : "出た回答の数"));
+      BV.forEach(function (w) { z.appendChild(mk("td", "", String(sum(S.map(function (x) { return cell(x, w, b1.v); }))))); }); $("bwr").appendChild(z);
+    }
+    var t = "", dup = BV.filter(function (w) { return cnt(s, w) > 1; })[0];
+    function tv(w) { return cell(s, w, "t").toFixed(2); }
+    if (b1.d < 2) t = "回答1と回答2は、出てくる言葉と回数が同じなので、表の行もまったく同じです。";
+    if (b1.v === "n") {
+      var tot = BV.map(function (w) { return sum(S.map(function (x) { return cnt(x, w); })); }), mx = Math.max.apply(null, tot);
+      if (dup) t += "「" + dup + "」は" + cnt(s, dup) + "回出るので、回数の欄が " + cnt(s, dup) + " になります。";
+      t += "一番下の「合計」を多い順に並べたものが、頻度分析です。一番多いのは「" + BV.filter(function (_, i) { return tot[i] === mx; }).join("」「") + "」の" + mx + "回です。";
+    } else if (b1.v === "b") {
+      if (dup) t += "「" + dup + "」は" + cnt(s, dup) + "回出ますが、出たかどうかだけなら 1 です。";
+      t += "一番下は、その言葉が出た回答の数（文書頻度）です。";
+    } else {
+      if (b1.d < 2) t += "4つの言葉は、どれも2件の回答に1回ずつ出るので、すべて " + tv("駅") + " です。";
+      else if (b1.d === 2) t += "「席」は、この回答だけに2回出るので、一番高い " + tv("席") + " です。「少ない」は2件の回答に出るので、" + tv("少ない") + " にとどまります。";
+      else t += "「少ない」は2回、「新刊」は1回ですが、「少ない」は2件の回答に出るので、どちらも " + tv("少ない") + " で並びます。回数と珍しさの両方で決まることが分かります。";
+      t += "TF-IDF は、回数 × log(4 ÷ その言葉が出た回答の数) で計算しています。";
+    }
+    $("bwe").textContent = t;
+  }
+  S.forEach(function (_, i) { var b = mk("button", "", "回答" + (i + 1)); b.type = "button"; b.setAttribute("data-d", i); $("bwb").appendChild(b); });
+  onAll("data-d", function (v) { b1.d = Number(v); drawBow(); });
+  onAll("data-v", function (v) { b1.v = v; drawBow(); });
+  drawBow();
   window.__p2 = { CT: CT, tfidf: tfidf, CP: CP };
 })();
 </script>
