@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>データ分析の解説集：卒業論文で使う統計・調査・テキスト分析</title>
-<meta name="description" content="ゼミ生向けの「データ分析の解説集」の表紙です。はじめに読む3ページ（交絡、p値、結果の書き方）、自分のデータから探す入口の表、統計・検定・アンケート・回帰・因果推論・分類と予測・マーケティング・テキスト分析の解説ページの一覧を載せています。">
+<meta name="description" content="ゼミ生向けの「データ分析の解説集」の表紙です。はじめに読む3ページ（交絡、p値、結果の書き方）、自分のデータから探す入口の表、統計・検定・アンケート・回帰・因果推論・機械学習・マーケティング・テキスト分析の解説ページの一覧を載せています。">
 <style>
   :root { --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa; --accent: #0072B2; }
   * { box-sizing: border-box; }
@@ -69,13 +69,15 @@
     <tr><td>2つの変数に、関係があるかを調べる</td><td><a href="相関分析の基本と種類/index.html">相関分析の基本と種類</a></td><td><a href="順位相関/index.html">順位相関</a>、<a href="相関行列/index.html">相関行列</a></td></tr>
     <tr><td>売上や電力使用量などの数値を、いくつかの要因で説明する</td><td><a href="回帰分析の基本/index.html">回帰分析の基本</a></td><td><a href="標準誤差の選び方/index.html">標準誤差の選び方</a></td></tr>
     <tr><td>「買った・買わなかった」のような、2つに1つの結果を説明する</td><td><a href="ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a></td><td><a href="オッズ比/index.html">オッズ比</a></td></tr>
+    <tr><td>来店回数や事故の件数のような、数えた数を説明する</td><td><a href="件数データの回帰/index.html">件数データの回帰</a></td><td><a href="標準誤差の選び方/index.html">標準誤差の選び方</a></td></tr>
     <tr><td>同じ県や会社を、何年分も調べたデータがある</td><td><a href="固定効果モデル/index.html">固定効果モデル</a></td><td><a href="クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a></td></tr>
     <tr><td>制度や施策の効果を知りたい</td><td><a href="差の差法/index.html">差の差法</a></td><td><a href="中断時系列分析/index.html">中断時系列分析</a>、<a href="マッチングと傾向スコア/index.html">マッチングと傾向スコア</a>、<a href="操作変数法/index.html">操作変数法</a></td></tr>
     <tr><td>月ごとの販売量などの、将来の値を予測する</td><td><a href="ラグと時系列の予測/index.html">ラグと時系列の予測</a></td><td><a href="機械学習の評価の基本/index.html">機械学習の評価の基本</a></td></tr>
-    <tr><td>機械学習で、結果を予測する</td><td><a href="機械学習の評価の基本/index.html">機械学習の評価の基本</a></td><td><a href="ランダムフォレスト/index.html">ランダムフォレスト</a>、<a href="勾配ブースティング/index.html">勾配ブースティング</a>、<a href="AUCとROC/index.html">AUC・ROC</a></td></tr>
+    <tr><td>機械学習を使う、どの手法を選べばよいかを知りたい</td><td><a href="機械学習の全体図/index.html">機械学習の全体図</a></td><td><a href="機械学習の評価の基本/index.html">機械学習の評価の基本</a>、<a href="ランダムフォレスト/index.html">ランダムフォレスト</a>、<a href="勾配ブースティング/index.html">勾配ブースティング</a>、<a href="AUCとROC/index.html">AUC・ROC</a></td></tr>
     <tr><td>モデルを作って計算し、一番よい案や、条件を変えたときの結果を調べる</td><td><a href="数理モデルとシミュレーションの基本/index.html">数理モデルとシミュレーションの基本</a></td><td><a href="頑健性の確認/index.html">頑健性の確認（感度分析）</a></td></tr>
     <tr><td>客や商品を分析する</td><td><a href="マーケティング分析の手法/index.html">マーケティング分析の手法</a></td><td><a href="k-means法/index.html">k-means 法</a>、<a href="バスケット分析/index.html">バスケット分析</a></td></tr>
     <tr><td>自由回答や記事などの文章を分析する</td><td><a href="自然言語処理の基本/index.html">自然言語処理の基本</a></td><td><a href="頻度分析とTF-IDF/index.html">BoW・頻度分析・TF-IDF</a>、<a href="対数尤度比と特徴語/index.html">特徴語（LLR）</a>、<a href="共起分析/index.html">共起分析</a>、<a href="トピックモデル/index.html">トピックモデル</a>、<a href="感情分析/index.html">感情分析</a></td></tr>
+    <tr><td>自由回答などに、人や生成AI がラベルを付ける（判定どうしを比べるなら一致度、正解と比べるなら評価指標）</td><td><a href="判定の一致度/index.html">人の判定の一致度</a></td><td><a href="分類の評価指標/index.html">分類の評価指標</a></td></tr>
     <tr><td>計算が終わり、結果を論文に書く</td><td><a href="統計の結果の書き方/index.html">統計の結果の書き方</a></td><td><a href="ソフトの初期設定/index.html">ソフトの初期設定と、論文に書く1語</a></td></tr>
   </tbody>
 </table></div>
@@ -108,6 +110,7 @@
 <h3 id="c2">データの加工</h3>
 <div class="grid">
   <a class="card" href="データの前処理の基本/index.html"><div class="t">データの前処理の基本</div><div class="d">表記・単位・欠損の記号をそろえる、重複を除く、表をつなぐ、対数などへの変換、ダミー変数、記録の残し方</div></a>
+  <a class="card" href="正規表現/index.html"><div class="t">正規表現</div><div class="d">文字の並び方の決まりで、探す・直す・取り出す。意図しない言葉まで拾う失敗と、確かめ方</div></a>
   <a class="card" href="標準化/index.html"><div class="t">標準化（Zスコア）</div><div class="d">平均0・標準偏差1にそろえる変換</div></a>
 </div>
 </section>
@@ -128,6 +131,7 @@
   <a class="card" href="アンケート分析の基本/index.html"><div class="t">アンケート分析の基本</div><div class="d">誰に聞くか、データの入れ方、単純集計とクロス集計、複数回答、検定の選び方、報告の書き方</div></a>
   <a class="card" href="妥当性と標本の偏り/index.html"><div class="t">妥当性と標本の偏り（選択バイアス・代表性）</div><div class="d">測りたいものを測れているか、だれのことを言えるか。代理変数、重み付けで直せる偏りと直せない偏り</div></a>
   <a class="card" href="リッカート尺度/index.html"><div class="t">リッカート尺度・尺度得点</div><div class="d">「そう思う〜思わない」の段階評価の質問と、その合計点</div></a>
+  <a class="card" href="判定の一致度/index.html"><div class="t">人の判定の一致度（カッパ係数）</div><div class="d">2人以上で付けたラベルが、偶然をこえて一致したか。自由回答の分類や、生成AIが付けたラベルの確認に使う</div></a>
   <a class="card" href="因子分析/index.html"><div class="t">因子分析・クロンバックの α</div><div class="d">たくさんの質問の裏にある共通の意識を取り出し、まとめてよいかを確かめる方法</div></a>
   <a class="card" href="BWS/index.html"><div class="t">BWS（ベスト・ワースト・スケーリング）</div><div class="d">「最も重要」と「最も重要でない」を選んでもらい、取り組みなどの優先順位を出す聞き方</div></a>
   <a class="card" href="仮想評価法/index.html"><div class="t">仮想評価法（CV・CVM）</div><div class="d">値段の付いていないものに、いくらまで負担してもよいか（支払意思額・WTP）をたずねる方法</div></a>
@@ -151,7 +155,7 @@
   <a class="card" href="p値と統計的に有意/index.html"><div class="t">p値と統計的に有意</div><div class="d">差がないとしたら今回以上の結果が偶然出る確率と、それによる判定</div></a>
   <a class="card" href="第一種の過誤/index.html"><div class="t">第一種の過誤</div><div class="d">本当は差がないのに、有意と判定してしまう誤り</div></a>
   <a class="card" href="信頼区間/index.html"><div class="t">信頼区間</div><div class="d">推定値の不確かさの幅</div></a>
-  <a class="card" href="信頼区間と予測区間/index.html"><div class="t">信頼区間と予測区間の違い</div><div class="d">平均の幅か、1つ1つの値の幅か。使い分けと、1件が見込みから外れているかを判定するときの注意</div></a>
+  <a class="card" href="信頼区間と予測区間/index.html"><div class="t">予測区間（信頼区間との違い）</div><div class="d">次の1件の値が入る幅。平均の幅を表す信頼区間との違いと使い分け、1件ごとの判定に使うときの注意</div></a>
   <a class="card" href="効果量/index.html"><div class="t">効果量（検定ごとの対応）</div><div class="d">差や関係がどれくらい大きいかを表す数値。Cohen の d、η²、Cramér の V など</div></a>
   <a class="card" href="サンプル数の考え方/index.html"><div class="t">必要なサンプル数の考え方</div><div class="d">計算の前提、差を見つける力（検出力）、推定の幅の3つから、手法ごとに必要な件数を決める</div></a>
   <a class="card" href="自由度/index.html"><div class="t">自由度</div><div class="d">ばらつきを見積もるのに使える、自由に動ける値の数</div></a>
@@ -213,6 +217,7 @@
   <a class="card" href="オッズ比/index.html"><div class="t">オッズ・オッズ比</div><div class="d">起こる確率と起こらない確率の比と、その比べ方</div></a>
   <a class="card" href="擬似決定係数/index.html"><div class="t">擬似決定係数（McFadden）</div><div class="d">ロジスティック回帰の当てはまりの目安</div></a>
   <a class="card" href="順序ロジットと多項ロジット/index.html"><div class="t">順序ロジット・多項ロジット</div><div class="d">5段階評価のような順番のある結果や、3つ以上に分かれる結果を説明する回帰</div></a>
+  <a class="card" href="件数データの回帰/index.html"><div class="t">件数データの回帰（ポアソン・負の二項）</div><div class="d">回数や件数を結果にするときの回帰。「何倍になるか」の読み方と、ばらつきが大きいときの選び方</div></a>
   <a class="card" href="尤度と最尤法/index.html"><div class="t">尤度・最尤法</div><div class="d">データの当てはまりの指標と、それを最大にする推定の方法</div></a>
 </div>
 </section>
@@ -243,22 +248,36 @@
 </section>
 
 <section class="grp" data-grp>
-<h2 id="g5">分類と予測</h2>
-<p class="gd">似たものに分ける、結果を当てる</p>
+<h2 id="g5">機械学習</h2>
+<p class="gd">データから規則を見つけて、結果を予測する、似たものをまとめる</p>
 <section data-cat>
-<h3 id="c9">多変量・分類</h3>
+<h3 id="c9">全体の地図と共通の考え方</h3>
 <div class="grid">
-  <a class="card" href="主成分分析/index.html"><div class="t">主成分分析：固有ベクトル・固有値・負荷量</div><div class="d">主成分の向き（固有ベクトル）と大きさ（固有値）、元の変数との相関（負荷量）の違い</div></a>
-  <a class="card" href="ウォード法/index.html"><div class="t">階層型クラスタリング（ウォード法）</div><div class="d">近いものから順にまとめてグループを作る方法</div></a>
-  <a class="card" href="k-means法/index.html"><div class="t">k-means 法（エルボー法・シルエット係数）</div><div class="d">グループの数を決めて重心への割り当てをくり返す方法と、グループの数の決め方</div></a>
+  <a class="card" href="機械学習の全体図/index.html"><div class="t">機械学習の全体図</div><div class="d">正解があるか、何を知りたいかで手法を選ぶ地図。分類とクラスタリングの違い、手法の一覧、統計分析との関係</div></a>
+  <a class="card" href="カーネル/index.html"><div class="t">カーネル</div><div class="d">近さや似ている度合いを表す関数。分布をなめらかに描くカーネル密度推定と、曲がった境目で分けるカーネルトリック</div></a>
 </div>
 </section>
 <section data-cat>
-<h3 id="c10">機械学習・予測</h3>
+<h3 id="c10">教師あり学習（正解から学んで予測する）</h3>
 <div class="grid">
-  <a class="card" href="機械学習の評価の基本/index.html"><div class="t">機械学習の評価の基本</div><div class="d">学習データとテストデータ、過学習、交差検証、リーク、正則化、RMSE、ランダムフォレスト、SHAP</div></a>
   <a class="card" href="ランダムフォレスト/index.html"><div class="t">ランダムフォレスト</div><div class="d">少しずつ違う決定木をたくさん作って平均する予測の方法。重回帰との使い分けと、変数重要度の読み方</div></a>
   <a class="card" href="勾配ブースティング/index.html"><div class="t">勾配ブースティング（LightGBM 等）</div><div class="d">決定木を少しずつ足して予測を良くしていく方法</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c17">教師なし学習（正解なしで構造を見つける）</h3>
+<div class="grid">
+  <a class="card" href="k-means法/index.html"><div class="t">k-means 法（エルボー法・シルエット係数）</div><div class="d">グループの数を決めて重心への割り当てをくり返す方法と、グループの数の決め方</div></a>
+  <a class="card" href="ウォード法/index.html"><div class="t">階層型クラスタリング（ウォード法）</div><div class="d">近いものから順にまとめてグループを作る方法</div></a>
+  <a class="card" href="主成分分析/index.html"><div class="t">主成分分析：固有ベクトル・固有値・負荷量</div><div class="d">主成分の向き（固有ベクトル）と大きさ（固有値）、元の変数との相関（負荷量）の違い</div></a>
+</div>
+</section>
+<section data-cat>
+<h3 id="c18">予測の評価</h3>
+<div class="grid">
+  <a class="card" href="機械学習の評価の基本/index.html"><div class="t">機械学習の評価の基本</div><div class="d">学習データとテストデータ、過学習、交差検証、リーク、正則化、RMSE、ランダムフォレスト、SHAP</div></a>
+  <a class="card" href="分類の評価指標/index.html"><div class="t">分類の評価指標</div><div class="d">混同行列から計算する、正解率・適合率・再現率・F1値・特異度・陰性的中率（NPV）の違いと使い分け</div></a>
+  <a class="card" href="数値の予測の精度指標/index.html"><div class="t">数値の予測の精度指標</div><div class="d">RMSE・MAE・MAPE・R² の違いと使い分け、比べるときの注意</div></a>
   <a class="card" href="AUCとROC/index.html"><div class="t">AUC・ROC</div><div class="d">当たり・外れを見分ける力の指標と、その図</div></a>
 </div>
 </section>
@@ -336,6 +355,8 @@
   <li>2026-12-23：「信頼区間と予測区間の違いと使い分け」のページを足し、推定・検定の基本に置いた。</li>
   <li>2026-12-26：「BoW とトピックモデル（LDA）」のページを足し、自然言語処理・テキスト分析に置いた。</li>
   <li>2026-12-26：BoW の説明を頻度分析と TF-IDF のページに移し、題名を「BoW・頻度分析・TF-IDF」と「トピックモデル（LDA）」に変えた。</li>
+  <li>2026-12-26：まとまり「分類と予測」を「機械学習」に変え、「全体の地図と共通の考え方」「教師あり学習」「教師なし学習」「予測の評価」の4つに分け直した。</li>
+  <li>2026-12-26：「機械学習の全体図」「カーネル」「分類の評価指標」「数値の予測の精度指標」「正規表現」「人の判定の一致度」「件数データの回帰」の7ページを足した。「信頼区間と予測区間の違いと使い分け」の題名を「予測区間」に変えた。</li>
 </ul>
 <footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
 </main>

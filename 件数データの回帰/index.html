@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>件数データの回帰：ポアソン回帰と負の二項回帰を使う場面と、結果の読み方</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、来館回数や事故の件数のような「数えた数」を結果にするときの、ポアソン回帰と負の二項回帰を説明する解説ページです。平均とばらつきの関係を動かして2つの分布を比べる図、学生200人の図書館の利用回数の仮のデータで重回帰・ポアソン回帰・負の二項回帰を比べる図、本当は関係のない変数が有意になる割合を数える図、係数を「何倍」で読む方法、人口などで割る代わりのオフセット、選び方、論文での書き方、Python・R の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 回帰</nav>
+<h1>件数データの回帰：ポアソン回帰と負の二項回帰を使う場面と、結果の読み方</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../回帰分析の基本/index.html">回帰分析の基本</a>を読むと分かりやすくなります</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で見る：平均が同じでも、ばらつきが違う</a></li>
+  <li><a href="#s3">なぜ、ふつうの重回帰ではいけないのか</a></li>
+  <li><a href="#s4">ポアソン回帰をそのまま使うと、何が起こるか</a></li>
+  <li><a href="#s5">結果の読み方</a></li>
+  <li><a href="#s6">どちらを使うか</a></li>
+  <li><a href="#s7">注意点と論文での書き方</a></li>
+  <li><a href="#s8">分析ソフトでの書き方</a></li>
+  <li><a href="#s9">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p>1か月の来館回数、事故の件数、クレームの件数のように、<b>0、1、2、… と数えた数</b>を結果（目的変数）にするときに使う回帰が、<b>ポアソン回帰</b>と<b>負の二項回帰</b>です。</p>
+  <p>どちらも、説明変数が1増えると、結果の平均が<b>何倍になるか</b>を調べます。予測した平均が、マイナスになることはありません。</p>
+  <p>ポアソン回帰は、「ばらつき（分散）が平均と同じ」という前提で標準誤差を計算します。実際のデータは<b>ばらつきの方が大きい</b>ことが多く、そのときは負の二項回帰か、頑健な標準誤差を使います。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：平均が同じでも、ばらつきが違う</h2>
+<p>1人の1か月の利用回数の分布です。平均とばらつきを動かして、2つの分布を比べてください。</p>
+<div class="fig">
+  <div class="slider"><label for="mu">平均：<b id="muv"></b></label><br><input type="range" id="mu" min="0.5" max="8" step="0.5" value="2"></div>
+  <div class="slider"><label for="dp">ばらつきの大きさ：<b id="dpv"></b></label><br><input type="range" id="dp" min="0" max="4" step="1" value="3"></div>
+  <svg id="f1" viewBox="0 0 460 220" role="img" aria-label="ポアソン分布と負の二項分布の棒グラフ"></svg>
+  <div class="legend"><span style="--c:#0072B2">ポアソン分布（左の棒）</span><span style="--c:#E69F00">負の二項分布（右の棒）</span></div>
+  <div class="tablewrap"><table class="num"><thead><tr><th></th><th>平均</th><th>分散</th><th>0回の人の割合</th></tr></thead><tbody id="t1"></tbody></table></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p><b>ポアソン分布</b>は、分散がいつも平均と同じです。<b>負の二項分布</b>は、それより大きなばらつきを表せます。人によって「よく行く人」と「ほとんど行かない人」の違いがあると、同じ平均でも、0回の人と、とても多い人の両方が増えます。分散が平均より大きいことを、<b>過分散</b>と呼びます。</p>
+</section>
+
+<section>
+<h2 id="s3">3. なぜ、ふつうの重回帰ではいけないのか</h2>
+<p>学生200人の「週に大学へ来る日数」と「1か月の図書館の利用回数」です（<b>作った仮のデータ</b>）。データの種類を切り替えて、3つの回帰を比べてください。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-ds="1">ばらつきが大きいデータ</button><button type="button" data-ds="0">ばらつきが平均と同じくらいのデータ</button></div>
+  <svg id="f2" viewBox="0 0 460 270" role="img" aria-label="通学日数と利用回数の散布図と、回帰の線"></svg>
+  <div class="legend"><span style="--c:#8c959f">学生（重ならないように少しずらして表示）</span><span style="--c:#CC79A7">重回帰（直線）</span><span style="--c:#0072B2">ポアソン回帰</span><span style="--c:#E69F00">負の二項回帰（点線）</span></div>
+  <div class="tablewrap"><table class="num"><thead><tr><th></th><th>日数の係数</th><th>標準誤差</th><th>1日増えると</th><th>95%信頼区間</th></tr></thead><tbody id="t2"></tbody></table></div>
+  <div class="readout"><span>ばらつきの目安：<b id="dsp"></b>（1に近いほど、ばらつきはポアソン回帰の前提に近い）</span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>重回帰は「1日増えると○回増える」という足し算</b>の形です。平均が小さい所では、予測がマイナスになることがあります。また、件数では、平均が大きいほどばらつきも大きくなることが多く、そのときは、ふつうの標準誤差が合いません（<a href="../不均一分散/index.html">不均一分散</a>）。</li>
+  <li><b>ポアソン回帰と負の二項回帰は「1日増えると○倍になる」という掛け算</b>の形です。</li>
+  <li><b>この2つの線は、よく似ています。</b>大きく違うのは標準誤差です。ばらつきが大きいデータでは、ポアソン回帰の標準誤差は小さすぎます。</li>
+</ul>
+<p>件数がどれも大きく（何百件など）、0に近い値がないときは、重回帰でも近い結論になることが多くあります。</p>
+</section>
+
+<section>
+<h2 id="s4">4. ポアソン回帰をそのまま使うと、何が起こるか</h2>
+<p>200人の利用回数を作り、<b>利用回数とまったく関係のない変数</b>（でたらめな数）を説明変数にして、有意（p &lt; 0.05）になるかを調べます。これを500回くり返します。関係がないので、有意になるのは約5%のはずです。</p>
+<div class="fig">
+  <div class="steps"><button type="button" id="go" class="primary">500回くり返す</button><span class="lab">データは、上の図で選んだ種類と同じばらつき</span></div>
+  <svg id="f3" viewBox="0 0 460 150" role="img" aria-label="関係のない変数が有意になった割合"></svg>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+</section>
+
+<section>
+<h2 id="s5">5. 結果の読み方</h2>
+<p>係数は<b>対数</b>の単位で出ます。そのままでは読みにくいので、指数にして「何倍か」に直します。これを<b>発生率比</b>（IRR、incidence rate ratio）と呼びます。</p>
+<div class="eq">log( 平均の件数 ) = <i>b</i><sub>0</sub> + <i>b</i><sub>1</sub><i>x</i><sub>1</sub> + …　　exp( <i>b</i><sub>1</sub> ) = <i>x</i><sub>1</sub> が1増えたとき、平均が何倍になるか</div>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>係数 <i>b</i></th><th>exp(<i>b</i>)</th><th>読み方（ほかの説明変数が同じとき）</th></tr></thead>
+  <tbody id="t3"></tbody>
+</table>
+</div>
+<ul>
+  <li><b>1を含むかどうかを見ます。</b>exp(<i>b</i>) の95%信頼区間が1（1倍 = 変わらない）を含まなければ、5%の水準で有意です。</li>
+  <li><b><a href="../オッズ比/index.html">オッズ比</a>とは別のものです。</b>オッズ比はオッズの倍率、発生率比は<b>平均の件数の倍率</b>です（次のオフセットを入れたときは、人口や期間あたりの件数の倍率）。</li>
+  <li>2増えたときは2倍ではなく、<b>exp(<i>b</i>) を2回掛けます</b>。1.5倍なら、1.5 × 1.5 = 2.25倍です。</li>
+</ul>
+<h3>人口や期間が違うとき：オフセット</h3>
+<p>市ごとの事故の件数を比べるとき、人口の多い市で件数が多いのは当たり前です。そこで、log(人口) を<b>係数を1に決めた説明変数</b>として入れます。これを<b>オフセット</b>と呼び、「人口あたりの件数」を調べることになります。これは、ほかの条件が同じなら、人口が2倍の市では件数も2倍になる、と仮定することです。観察した期間が違うときは、log(期間) を入れます。件数を人口で割った値をポアソン回帰に入れるより、件数はそのまま使い、オフセットを入れるのがふつうです。</p>
+</section>
+
+<section>
+<h2 id="s6">6. どちらを使うか</h2>
+<ol>
+  <li><b>結果が、上限のない「数えた数」かを確かめます。</b>「100人に送った案内のうち、返事が来た数」のように、決まった回数のうち何回起きたかを数えるときは、二項分布の回帰（<a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>の仲間）を考えます。1回ごとの起こりやすさが同じで、互いに影響しないことが前提です。</li>
+  <li><b>ポアソン回帰をして、ばらつきの目安を見ます。</b>ピアソンの χ² ÷ 自由度が1に近ければ、<b>ばらつきについては</b>大きな食い違いがありません。1よりはっきり大きければ過分散ですが、大事な説明変数が抜けていても大きくなるので、式も見直します。</li>
+  <li><b>過分散なら、負の二項回帰か、「ポアソン回帰 + 頑健な標準誤差」を使います。</b>両方を試し、結論が変わらないかを確かめると安心です。</li>
+  <li><b>0の人数を比べます。</b>モデルが予想する0の割合と、実際の割合が近いかを見ます。0が多いという理由だけで、特別なモデルが要るわけではありません。2節の図のように、負の二項分布は、多くの0も表せます。</li>
+</ol>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>方法</th><th>ばらつきの前提</th><th>向いているとき</th></tr></thead>
+  <tbody>
+    <tr><td>ポアソン回帰</td><td>分散 = 平均</td><td>ばらつきの目安が1に近いとき</td></tr>
+    <tr><td>ポアソン回帰 + 頑健な標準誤差</td><td>分散の形は決めない</td><td>何倍になるかだけを知りたいとき。件数がある程度多いこと</td></tr>
+    <tr><td>負の二項回帰</td><td>分散 = 平均 + 平均<sup>2</sup> ÷ θ</td><td>過分散で、0回の割合など、分布の形も説明したいとき</td></tr>
+  </tbody>
+</table>
+</div>
+<p>同じ県や同じ人を何度も観察したデータでは、同じ相手の記録どうしが似ているので、どの方法でも、相手ごとにまとめた標準誤差（<a href="../クラスターロバスト標準誤差/index.html">クラスターロバスト標準誤差</a>）などが別に要ります。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>log(件数 + 1) にして重回帰をする方法は、すすめられません。</b>0に足す数を1にするか0.5にするかで、結果が変わるからです（O'Hara と Kotze 2010）。</li>
+  <li><b>利用回数の平均と分散を、記述統計の表に載せます。</b>過分散の見当がつきます。ただし、前提は「説明変数の値が同じ人の中で」のものなので、最後は回帰の後のばらつきの目安で判断します。</li>
+  <li><b>「倍」と「％」を取り違えないようにします。</b>1.5倍は「50%多い」、0.8倍は「20%少ない」です。</li>
+  <li><b>係数だけでなく、予測した平均も示します。</b>「週1日の人は平均○回、週5日の人は平均○回」と書くと、大きさが伝わります。</li>
+</ul>
+<div class="ng">ポアソン回帰の結果、通学日数の係数は<span id="w0"></span>で、日数が1日増えると利用回数が<span id="w1"></span>回増える。（係数は対数の単位で、回数の増え方ではない）</div>
+<div class="ok">目的変数は1か月の利用回数で、過分散が見られた（ピアソンの χ² ÷ 自由度 = <span id="w2"></span>）ため、負の二項回帰を用いた。通学日数が1日多い学生は、利用回数の平均が<span id="w3"></span>倍だった（95%信頼区間 <span id="w4"></span>）。</div>
+<p class="note">数値は、3節の図の「ばらつきが大きいデータ」の計算結果です。</p>
+</section>
+
+<section>
+<h2 id="s8">8. 分析ソフトでの書き方</h2>
+<h3>R</h3>
+<pre><code>library(MASS); library(sandwich); library(lmtest)
+m1 &lt;- glm(visits ~ days, family = poisson, data = d)
+sum(residuals(m1, type = "pearson")^2) / df.residual(m1)     # ばらつきの目安
+coeftest(m1, vcov = vcovHC(m1, type = "HC0"))                # 頑健な標準誤差
+m2 &lt;- glm.nb(visits ~ days, data = d)                        # 負の二項回帰
+exp(cbind(倍率 = coef(m2), confint.default(m2)))             # 何倍かと95%信頼区間
+# 人口あたりにするとき：glm(accidents ~ x + offset(log(pop)), family = poisson, data = d)</code></pre>
+<h3>Python（statsmodels）</h3>
+<pre><code>import numpy as np
+import statsmodels.formula.api as smf
+m1 = smf.poisson("visits ~ days", data=d).fit(disp=0)
+mu = m1.predict(d)
+print(((d["visits"] - mu)**2 / mu).sum() / m1.df_resid)      # ばらつきの目安
+r1 = smf.poisson("visits ~ days", data=d).fit(disp=0, cov_type="HC0")   # 頑健な標準誤差
+m2 = smf.negativebinomial("visits ~ days", data=d).fit(disp=0)          # 負の二項回帰
+print(np.exp(m2.params["days"]), np.exp(m2.conf_int().loc["days"]))     # 何倍かと95%信頼区間
+# 人口あたりにするとき：smf.poisson("accidents ~ x", data=d, exposure=d["pop"])
+# このモデルで予測するときも、人口を渡す：m.predict(d, exposure=d["pop"])</code></pre>
+<p class="note">Python の結果に出る <code>alpha</code> は、R の <code>theta</code>（表の θ）の逆数です。<code>smf.glm</code> で <code>sm.families.NegativeBinomial()</code> を使うと、<code>alpha</code> は<b>推定されず、1に決められます</b>。推定する <code>smf.negativebinomial</code> を使います。</p>
+</section>
+
+<section>
+<h2 id="s9">9. よくある質問</h2>
+<details>
+  <summary>売上金額や電力使用量にも、使えますか？</summary>
+  <p>数えた数でなくても、0以上の値なら、「ポアソン回帰 + 頑健な標準誤差」で「何倍になるか」を調べることがあります。0を含む金額を、対数にせずに扱えるのが利点です。ただし、卒業論文では、まず<a href="../データの前処理の基本/index.html#s6">対数への変換</a>と重回帰で足りるかを考えます（対数の回帰は「対数の平均」、ポアソン回帰は「平均の金額」を調べるので、答えは少し違います）。負の二項回帰は、単位（円か千円か）で結果が変わるので、金額には使いません。</p>
+</details>
+<details>
+  <summary>「利用したか・しなかったか」の2つに分けて、ロジスティック回帰にしてもよいですか？</summary>
+  <p>知りたいのが「使うかどうか」なら、それで答えられます。ただし、1回の人と20回の人の違いは捨てることになります。何を知りたいかで決めます。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../回帰分析の基本/index.html">回帰分析の基本</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../順序ロジットと多項ロジット/index.html">順序ロジット・多項ロジット</a>
+  <a href="../標準誤差の選び方/index.html">標準誤差の選び方</a>
+  <a href="../不均一分散/index.html">不均一分散</a>
+  <a href="../オッズ比/index.html">オッズ・オッズ比</a>
+  <a href="../尤度と最尤法/index.html">尤度・最尤法</a>
+  <a href="../AICとBIC/index.html">AIC と BIC</a>
+  <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
+</p>
+<ul class="note">
+  <li>Cameron, A. C., &amp; Trivedi, P. K. (2013). <i>Regression Analysis of Count Data</i> (2nd ed.). Cambridge University Press.</li>
+  <li>Hilbe, J. M. (2011). <i>Negative Binomial Regression</i> (2nd ed.). Cambridge University Press.</li>
+  <li>O'Hara, R. B., &amp; Kotze, D. J. (2010). Do not log-transform count data. <i>Methods in Ecology and Evolution</i>, 1(2), 118–122.</li>
+  <li>Ver Hoef, J. M., &amp; Boveng, P. L. (2007). Quasi-Poisson vs. negative binomial regression: How should we model overdispersed count data? <i>Ecology</i>, 88(11), 2766–2772.</li>
+</ul>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-26：作成。平均とばらつきで2つの分布を比べる図、3つの回帰を比べる図、関係のない変数が有意になる割合を数える図を作った。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function pois(r, m) { var L = Math.exp(-m), k = 0, p = 1; do { k++; p *= r(); } while (p > L); return k - 1; }
+  function gam(r, a) { if (a < 1) return gam(r, a + 1) * Math.pow(1 - r(), 1 / a); var d = a - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { var x = randn(r), v = Math.pow(1 + c * x, 3); if (v > 0 && Math.log(1 - r()) < 0.5 * x * x + d - d * v + d * Math.log(v)) return d * v; } }
+  function count(r, m, th) { return pois(r, th ? m * gam(r, th) / th : m); }
+  // ---- 図1 ----
+  var TH = [null, 8, 3, 1.2, 0.5], TN = ["平均と同じ（ポアソン分布と同じ形）", "少し大きい", "大きい", "とても大きい", "極端に大きい"];
+  function dist(m, th, n) { var a = [], p = th ? Math.pow(th / (th + m), th) : Math.exp(-m); for (var k = 0; k <= n; k++) { a.push(p); p *= th ? (k + th) / (k + 1) * m / (m + th) : m / (k + 1); } return a; }
+  function p0(v) { return pct(v, v < 0.0095 ? 2 : 0); }
+  function draw1() {
+    var m = Number($("mu").value), i = Number($("dp").value), th = TH[i], A = dist(m, null, 15), B = dist(m, th, 15), s = $("f1"); clear(s);
+    var top = Math.max.apply(null, A.concat(B)) * 1.12;
+    for (var k = 0; k <= 15; k++) { var x = 14 + k * 27.5; [[A, "#0072B2", 2], [B, "#E69F00", 13]].forEach(function (q) { var h = q[0][k] / top * 170; el(s, "rect", { x: x + q[2], y: 182 - h, width: 10, height: h, fill: q[1] }); }); el(s, "text", { x: x + 13, y: 197, "text-anchor": "middle", "font-size": 11, fill: "#57606a" }, k); }
+    el(s, "line", { x1: 14, x2: 454, y1: 182, y2: 182, stroke: "#8c959f" }); el(s, "text", { x: 234, y: 214, "text-anchor": "middle", "font-size": 12, fill: "#57606a" }, "1か月の利用回数（15回まで表示）");
+    $("muv").textContent = m.toFixed(1) + "回"; $("dpv").textContent = TN[i];
+    var v = th ? m + m * m / th : m, t = $("t1"); clear(t); row(t, ["ポアソン分布", m.toFixed(1), m.toFixed(1), p0(A[0])]); row(t, ["負の二項分布", m.toFixed(1), v.toFixed(1), p0(B[0])]);
+    $("e1").textContent = !th ? "ばらつきが平均と同じなら、2つの分布は同じ形です。" : "平均はどちらも" + m.toFixed(1) + "回ですが、負の二項分布の分散は" + v.toFixed(1) + "で、平均の" + (v / m).toFixed(1) + "倍です。0回の人は、" + (p0(A[0]) === p0(B[0]) ? "どちらも約" + p0(A[0]) + "です。" : p0(A[0]) + "と" + p0(B[0]) + "です。");
+  }
+  ["mu", "dp"].forEach(function (k) { $(k).addEventListener("input", draw1); });
+  // ---- 回帰 ----
+  function wls(X, w, z) { var K = X[0].length, A = [], b = []; for (var a = 0; a < K; a++) { A.push([]); b.push(0); for (var c = 0; c < K; c++) A[a].push(0); } X.forEach(function (x, i) { for (var a = 0; a < K; a++) { b[a] += w[i] * x[a] * z[i]; for (var c = 0; c < K; c++) A[a][c] += w[i] * x[a] * x[c]; } }); var V = inv(A); return { b: mv(V, b), V: V }; }
+  function glm(X, y, th, b0) {                             // th なし：ポアソン、あり：負の二項（θ は固定）
+    var b = b0 || [Math.log(sum(y) / y.length + 1e-9), 0], f, mu;
+    for (var it = 0; it < 50; it++) {
+      var e = X.map(function (x) { return dot(x, b); }); mu = e.map(Math.exp);
+      f = wls(X, mu.map(function (m) { return th ? m / (1 + m / th) : m; }), e.map(function (v, i) { return v + (y[i] - mu[i]) / mu[i]; }));
+      var d = Math.max.apply(null, f.b.map(function (v, k) { return Math.abs(v - b[k]); })); b = f.b; if (d < 1e-10) break;
+    }
+    mu = X.map(function (x) { return Math.exp(dot(x, b)); });
+    return { b: b, V: f.V, mu: mu, se: Math.sqrt(f.V[1][1]) };
+  }
+  function llnb(y, mu, th) { return sum(y.map(function (v, i) { var s = 0; for (var j = 0; j < v; j++) s += Math.log(th + j) - Math.log(j + 1); return s + th * Math.log(th / (th + mu[i])) + v * Math.log(mu[i] / (th + mu[i])); })); }
+  function nb(X, y) {
+    var f = glm(X, y), th = 1;
+    for (var it = 0; it < 40; it++) {
+      var lo = Math.log(0.02), hi = Math.log(1e4), g = (Math.sqrt(5) - 1) / 2, a = hi - g * (hi - lo), c = lo + g * (hi - lo), fa = llnb(y, f.mu, Math.exp(a)), fc = llnb(y, f.mu, Math.exp(c));
+      while (hi - lo > 1e-7) { if (fa > fc) { hi = c; c = a; fc = fa; a = hi - g * (hi - lo); fa = llnb(y, f.mu, Math.exp(a)); } else { lo = a; a = c; fa = fc; c = lo + g * (hi - lo); fc = llnb(y, f.mu, Math.exp(c)); } }
+      var t = Math.exp((lo + hi) / 2), old = f.b[1]; f = glm(X, y, t, f.b); if (Math.abs(t / th - 1) < 1e-6 && Math.abs(f.b[1] - old) < 1e-9) { th = t; break; } th = t;
+    }
+    f.th = th; return f;
+  }
+  function robust(X, y, f) { var B = [[0, 0], [0, 0]]; X.forEach(function (x, i) { var e = y[i] - f.mu[i]; for (var a = 0; a < 2; a++) for (var c = 0; c < 2; c++) B[a][c] += e * e * x[a] * x[c]; }); var v = mv(B, f.V[1]); return Math.sqrt(dot(f.V[1], v)); }
+  function ols(X, y) { var f = wls(X, y.map(function () { return 1; }), y), s2 = sum(X.map(function (x, i) { var e = y[i] - dot(x, f.b); return e * e; })) / (y.length - 2); return { b: f.b, se: Math.sqrt(s2 * f.V[1][1]) }; }
+  function disp(y, f) { return sum(y.map(function (v, i) { return (v - f.mu[i]) * (v - f.mu[i]) / f.mu[i]; })) / (y.length - 2); }
+  var TRUE = 0.9;
+  function make(k) { var r = rng(k ? 31 : 5), x = [], y = [], j = []; for (var i = 0; i < 200; i++) { var d = i % 6; x.push(d); y.push(count(r, Math.exp(-0.9 + 0.45 * d), k ? TRUE : null)); j.push([r() - 0.5, r() - 0.5]); } return { x: x, y: y, j: j, X: x.map(function (v) { return [1, v]; }) }; }
+  var DS = [make(0), make(1)], ds = 1;
+  function fits(d) { var p = glm(d.X, d.y); return { o: ols(d.X, d.y), p: p, n: nb(d.X, d.y), rse: robust(d.X, d.y, p), d: disp(d.y, p) }; }
+  function ci(b, se) { return (Math.exp(b - 1.959964 * se)).toFixed(2) + "〜" + (Math.exp(b + 1.959964 * se)).toFixed(2); }
+  function draw2() {
+    var d = DS[ds], f = fits(d), s = $("f2"), top = Math.max(14, Math.max.apply(null, d.y) + 1); clear(s); press("data-ds", ds);
+    function px(v) { return 40 + (v + 0.5) / 6 * 410; } function py(v) { return 225 - v / top * 212; }
+    [0, 5, 10, 15, 20, 25, 30].filter(function (v) { return v <= top; }).forEach(function (v) { el(s, "line", { x1: 40, x2: 450, y1: py(v), y2: py(v), stroke: v ? "#e6e9ed" : "#8c959f" }); el(s, "text", { x: 34, y: py(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#57606a" }, v); });
+    [0, 1, 2, 3, 4, 5].forEach(function (v) { el(s, "text", { x: px(v), y: 244, "text-anchor": "middle", "font-size": 11, fill: "#57606a" }, v); });
+    el(s, "text", { x: 245, y: 262, "text-anchor": "middle", "font-size": 12, fill: "#57606a" }, "週に大学へ来る日数。縦は1か月の利用回数");
+    d.x.forEach(function (v, i) { el(s, "circle", { cx: px(v + d.j[i][0] * 0.6), cy: py(d.y[i] + d.j[i][1] * 0.35), r: 3, fill: "#8c959f", "fill-opacity": 0.55 }); });
+    function line(g, c, o) { var p = ""; for (var v = -0.3; v <= 5.31; v += 0.1) p += (p ? "L" : "M") + px(v).toFixed(1) + " " + py(g(v)).toFixed(1); var a = { d: p, fill: "none", stroke: c, "stroke-width": 3 }; if (o) a["stroke-dasharray"] = "7 5"; el(s, "path", a); }
+    line(function (v) { return f.o.b[0] + f.o.b[1] * v; }, "#CC79A7"); line(function (v) { return Math.exp(f.p.b[0] + f.p.b[1] * v); }, "#0072B2"); line(function (v) { return Math.exp(f.n.b[0] + f.n.b[1] * v); }, "#E69F00", 1);
+    var t = $("t2"); clear(t);
+    row(t, ["重回帰", mi(f.o.b[1], 2), f.o.se.toFixed(3), f.o.b[1].toFixed(2) + "回増える", mi(f.o.b[1] - 1.972 * f.o.se, 2) + "〜" + mi(f.o.b[1] + 1.972 * f.o.se, 2) + "回"]);
+    row(t, ["ポアソン回帰", f.p.b[1].toFixed(3), f.p.se.toFixed(3), Math.exp(f.p.b[1]).toFixed(2) + "倍", ci(f.p.b[1], f.p.se) + "倍"]);
+    row(t, ["ポアソン + 頑健な標準誤差", f.p.b[1].toFixed(3), f.rse.toFixed(3), Math.exp(f.p.b[1]).toFixed(2) + "倍", ci(f.p.b[1], f.rse) + "倍"]);
+    row(t, ["負の二項回帰", f.n.b[1].toFixed(3), f.n.se.toFixed(3), Math.exp(f.n.b[1]).toFixed(2) + "倍", ci(f.n.b[1], f.n.se) + "倍"]);
+    $("dsp").textContent = f.d.toFixed(2);
+    var z = f.o.b[0], q = f.n.se / f.p.se;
+    $("e2").textContent = (q > 1.15 ? "負の二項回帰の標準誤差は、ポアソン回帰の" + q.toFixed(1) + "倍です。ポアソン回帰は、ばらつきを小さく見積もって、信頼区間を狭く出しています。" : "ばらつきが前提に近いので、ポアソン回帰と負の二項回帰の標準誤差は、ほとんど同じです。") + (z < 0 ? "重回帰の線は、日数が0日の人の利用回数を" + mi(z, 2) + "回と予測します。回数がマイナスになることはありません。" : "");
+  }
+  onAll("data-ds", function (v) { ds = Number(v); draw2(); clear($("f3")); $("e3").textContent = "ボタンを押すと、計算します。"; });
+  // ---- 図3：関係のない変数が有意になる割合 ----
+  function sim(k, R, seed) { var r = rng(seed), h = [0, 0, 0]; for (var q = 0; q < R; q++) { var X = [], y = []; for (var i = 0; i < 200; i++) { X.push([1, randn(r)]); y.push(count(r, 2, k ? TRUE : null)); } var p = glm(X, y), n = nb(X, y); [[p.b[1], p.se], [p.b[1], robust(X, y, p)], [n.b[1], n.se]].forEach(function (a, j) { if (Math.abs(a[0] / a[1]) > 1.959964) h[j]++; }); } return h.map(function (v) { return v / R; }); }
+  var turn = 0;
+  function draw3(h) {
+    var s = $("f3"); clear(s); function px(v) { return 175 + Math.min(v, 0.4) / 0.4 * 230; }
+    ["ポアソン回帰", "ポアソン + 頑健", "負の二項回帰"].forEach(function (n, i) { var y = 14 + i * 38; el(s, "text", { x: 168, y: y + 18, "text-anchor": "end", "font-size": 13 }, n); el(s, "rect", { x: 175, y: y, width: px(h[i]) - 175, height: 26, fill: ["#0072B2", "#56B4E9", "#E69F00"][i] }); el(s, "text", { x: px(h[i]) + 6, y: y + 18, "font-size": 13 }, pct(h[i], 1)); });
+    el(s, "line", { x1: px(0.05), x2: px(0.05), y1: 6, y2: 126, stroke: "#1f2328", "stroke-dasharray": "4 3" }); el(s, "text", { x: px(0.05), y: 142, "text-anchor": "middle", "font-size": 11 }, "5%");
+    $("e3").textContent = h[0] > 0.1 ? "関係のない変数なのに、ポアソン回帰では" + pct(h[0], 0) + "の回で有意になりました。標準誤差が小さすぎるからです。頑健な標準誤差や負の二項回帰では、5%に近くなります。" : "ばらつきが平均と同じくらいなら、どの方法でも5%に近くなります。";
+  }
+  $("go").addEventListener("click", function () { turn++; draw3(sim(ds, 500, 100 + turn)); });
+  // ---- 5節の表と、書き方の例 ----
+  [[0.405, "約1.5倍（50%多い）"], [0.1, "約1.1倍（11%多い）。小さい係数なら、係数 × 100% に近い"], [0, "変わらない"], [-0.223, "約0.8倍（20%少ない）"]].forEach(function (a) { row($("t3"), [mi(a[0], 3), Math.exp(a[0]).toFixed(2), a[1]]); });
+  var W = fits(DS[1]); $("w0").textContent = W.p.b[1].toFixed(2); $("w1").textContent = W.p.b[1].toFixed(2); $("w2").textContent = W.d.toFixed(1); $("w3").textContent = Math.exp(W.n.b[1]).toFixed(2); $("w4").textContent = ci(W.n.b[1], W.n.se);
+  $("e3").textContent = "ボタンを押すと、計算します。";
+  draw1(); draw2();
+  window.__v = { DS: DS, fits: fits, sim: sim, dist: dist };
+})();
+</script>
+</body>
+</html>

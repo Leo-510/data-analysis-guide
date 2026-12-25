@@ -165,7 +165,7 @@
   <div class="steps"><button type="button" data-sh="0">左右対称</button><button type="button" data-sh="1">右に長く伸びる</button><button type="button" data-sh="2">山が2つ</button></div>
   <div class="slider"><label for="bw">ヒストグラムの棒の幅：<b id="bwv"></b></label><br><input type="range" id="bw" min="10" max="90" step="10" value="30"></div>
   <svg id="f2" viewBox="0 0 460 390" role="img" aria-label="同じデータのヒストグラム、箱ひげ図、バイオリン図"></svg>
-  <div class="readout"><span>平均値：<b id="m2"></b></span><span>中央値：<b id="d2"></b></span><span>標準偏差：<b id="s2v"></b></span></div>
+  <div class="readout"><span>平均値：<b id="m2"></b></span><span>中央値：<b id="d2"></b></span><span>標準偏差：<b id="s2v"></b></span><span>歪度：<b id="sk2"></b></span><span>尖度：<b id="ku2"></b></span></div>
   <div class="explain" id="e2" aria-live="polite"></div>
 </div>
 <div class="tablewrap">
@@ -183,6 +183,24 @@
   </tbody>
 </table>
 </div>
+<h3 id="shape">形を数値で表す：歪度と尖度</h3>
+<ul>
+  <li><b>歪度</b>（わいど、skewness）は、<b>左右の偏り</b>を表します。左右対称なら0、右に長く伸びるとプラス、左に長く伸びるとマイナスになります。</li>
+  <li><b>尖度</b>（せんど、kurtosis）は、<b>裾の重さ</b>、つまり平均から大きく離れた値の出やすさを表します。正規分布を0とする数え方では、離れた値が出やすいとプラス、出にくいとマイナスになるのがふつうです。名前から「山のとがり具合」と説明されることがありますが、主に決めているのは裾の方です。</li>
+</ul>
+<p>上の図のボタンで、3つの形の値を比べてください。「山が2つ」のデータの歪度は0に近くても、分布の形は左右対称の1つの山とはまったく違います。<b>数値だけで形を判断せず、必ず図も見ます。</b></p>
+<ul>
+  <li><b>外れ値に、とても影響されやすい数値です。</b>平均からの差を3乗、4乗するので、1件の極端な値で大きく変わります。人数が少ないときも、大きくぶれます。</li>
+  <li><b>尖度には、正規分布を0とするソフトと、3とするソフトがあります。</b>Excel の KURT、pandas の <code>kurt</code>、scipy の <code>kurtosis</code>（指定しないとき）は0、R の moments パッケージの <code>kurtosis</code> は3です。どちらの数え方かを書きます。</li>
+</ul>
+<details>
+  <summary>歪度と尖度の式</summary>
+  <p>それぞれの値から平均を引き、標準偏差で割った値を <i>z</i> とします。</p>
+  <div class="eq">歪度 = <i>z</i><sup>3</sup> の平均、　尖度 = <i>z</i><sup>4</sup> の平均 − 3（正規分布を0とするとき）</div>
+  <p>歪度と尖度の計算に使う標準偏差は、<i>n</i> で割ったものです（上の図に「標準偏差」と出ている値は、<i>n</i> − 1 で割った別の値です）。全員が同じ値のときは、標準偏差が0なので計算できません。ソフトによっては、人数が少ないときの偏りを直す補正を加えるので、値が少し違います。</p>
+</details>
+<h3>分布をなめらかな線で描く：カーネル密度推定</h3>
+<p>ヒストグラムは、棒の区切りの位置で見え方が変わります。1件ごとに小さな山を置いて足し、なめらかな線で分布を描く方法が<b>カーネル密度推定</b>です。バイオリン図の横幅も、この方法で描いています。山の幅（バンド幅）の決め方と注意は、<a href="../カーネル/index.html">カーネル</a>のページにあります。</p>
 </section>
 
 <section>
@@ -293,6 +311,7 @@ plt.tight_layout(); plt.savefig("overview.png", dpi=200)</code></pre>
 <section>
 <h2>11. 関連するページと参考文献</h2>
 <p class="related">
+  <a href="../カーネル/index.html">カーネル</a>
   <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
   <a href="../相関分析の基本と種類/index.html">相関分析の基本と種類</a>
   <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
@@ -311,6 +330,7 @@ plt.tight_layout(); plt.savefig("overview.png", dpi=200)</code></pre>
 <section>
 <h2>12. 更新の記録</h2>
 <ul class="log">
+  <li>2026-12-26：4節に、歪度と尖度の説明と、カーネル密度推定の紹介を足した。</li>
   <li>2026-12-19：作成。外れ値で平均が動く図、3種類の図で分布を見る図、アンスコムの散布図、欠損の仕組みの図、記述統計の表の例を入れた。</li>
 </ul>
 </section>
@@ -404,8 +424,8 @@ plt.tight_layout(); plt.savefig("overview.png", dpi=200)</code></pre>
     el(svg, "text", { x: 2, y: 264, "font-size": 13, fill: "#57606a" }, "バイオリン図"); var h = 0.9 * Math.min(sdv(a), I / 1.34) * Math.pow(200, -0.2), P = [], km = 0; for (var v = 0; v <= 600; v += 6) { var k = kde(a, v, h); km = Math.max(km, k); P.push([v, k]); }
     P = P.filter(function (p) { return p[1] > km * 0.004; }); el(svg, "path", { d: "M" + P.map(function (p) { return sx(p[0]).toFixed(1) + " " + (302 - p[1] / km * 34).toFixed(1); }).join("L") + "L" + P.slice().reverse().map(function (p) { return sx(p[0]).toFixed(1) + " " + (302 + p[1] / km * 34).toFixed(1); }).join("L") + "z", fill: "#8FD3BD", stroke: "#007A5A" });
     [0, 120, 240, 360, 480, 600].forEach(function (v) { el(svg, "text", { x: sx(v), y: 360, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v); }); el(svg, "text", { x: 243, y: 382, "text-anchor": "middle", "font-size": 14, fill: "#1f2328" }, "1日の利用時間（分）");
-    $("m2").textContent = mi(mean(a), 0) + "分"; $("d2").textContent = mi(q2, 0) + "分"; $("s2v").textContent = mi(sdv(a), 0) + "分";
-    $("e2").textContent = ["平均と中央値がほとんど同じです。ヒストグラムとバイオリン図で、真ん中に1つの山があることが分かります。", "長く使う一部の人に引っぱられて、平均が中央値より " + mi(mean(a) - q2, 0) + "分大きくなっています。箱ひげ図では、右側に外れ値の候補が " + O.filter(function (v) { return v > hi; }).length + "人出ます。", "平均は " + mi(mean(a), 0) + "分ですが、平均の前後20分の人は200人のうち " + a.filter(function (v) { return Math.abs(v - mean(a)) <= 20; }).length + "人しかいません。箱ひげ図には、山が2つあることがまったく表れません。2つのグループが混ざっていないかを考えます。"][sh] + (bw >= 80 ? "棒の幅が広すぎて、形がつぶれています。" : bw <= 10 ? "棒の幅が狭すぎて、でこぼこが目立ちます。" : "");
+    $("m2").textContent = mi(mean(a), 0) + "分"; $("d2").textContent = mi(q2, 0) + "分"; $("s2v").textContent = mi(sdv(a), 0) + "分"; var sf = shape(a); $("sk2").textContent = mi(sf[0], 2); $("ku2").textContent = mi(sf[1], 2);
+    $("e2").textContent = ["平均と中央値がほとんど同じです。全体として、真ん中あたりに集まっています。", "長く使う一部の人に引っぱられて、平均が中央値より " + mi(mean(a) - q2, 0) + "分大きくなっています。箱ひげ図では、右側に外れ値の候補が " + O.filter(function (v) { return v > hi; }).length + "人出ます。", "平均は " + mi(mean(a), 0) + "分ですが、平均の前後20分の人は200人のうち " + a.filter(function (v) { return Math.abs(v - mean(a)) <= 20; }).length + "人しかいません。箱ひげ図には、山が2つあることがまったく表れません。2つのグループが混ざっていないかを考えます。"][sh] + (bw >= 80 ? "棒の幅が広すぎて、形がつぶれています。" : bw <= 10 ? "棒の幅が狭すぎて、でこぼこが目立ちます。" : "");
   }
   onAll("data-sh", function (v) { sh = +v; draw2(); }); $("bw").addEventListener("input", draw2); draw2();
 
@@ -436,6 +456,7 @@ plt.tight_layout(); plt.savefig("overview.png", dpi=200)</code></pre>
     $("okd").textContent = "1日の利用時間は、平均 " + mi(mean(SHP[1]), 0) + "分（標準偏差 " + mi(sdv(SHP[1]), 0) + "分）、中央値 " + mi(qt(SHP[1], 0.5), 0) + "分で、一部の長時間利用者の影響で右に偏っていた（表1、図○）。収入は200人のうち" + (200 - S.length) + "人（" + pct((200 - S.length) / 200, 0) + "）が無回答だった。高収入の人ほど回答を避けた可能性があり、実際の平均より低く出ているおそれがある。";
   })();
   window.__a = { A30: A30, SHP: SHP, AN: AN, fit: fit, MS: MS, seen: seen, qt: qt, sdv: sdv, mean: mean };
+  function shape(a) { var n = a.length, m = 0, s2 = 0, s3 = 0, s4 = 0; a.forEach(function (v) { m += v / n; }); a.forEach(function (v) { var e = v - m; s2 += e * e / n; s3 += e * e * e / n; s4 += e * e * e * e / n; }); return [s3 / Math.pow(s2, 1.5), s4 / (s2 * s2) - 3]; }   // 歪度と、正規分布を0とする尖度
 })();
 </script>
 </body>

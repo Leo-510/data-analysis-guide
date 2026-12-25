@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分類の評価指標：正解率・適合率・再現率・F1値・陰性的中率を使い分ける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、分類の予測の良さを測る指標を説明する解説ページです。会員1,000人の退会予測の仮のデータで、混同行列のどのマスを使うかを色で示しながら、正解率、適合率、再現率（感度）、特異度、陰性的中率（NPV）、F1値の計算と読み方、退会者の割合で値がどう変わるか、使い分け、3つ以上の区分での平均、論文での書き方、Python・R の例を説明します。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  #cm td, #cm th { text-align: center; } #cm td:first-child { text-align: left; } #cm td.n { font-size: 1.15rem; font-variant-numeric: tabular-nums; } #cm td small { display: block; color: var(--sub); font-size: .76rem; }
+  #cm td.up { background: #bfe3d6; outline: 2px solid #009E73; outline-offset: -2px; } #cm td.dn { background: #dcecf7; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 予測の評価</nav>
+<h1>分類の評価指標：正解率・適合率・再現率・F1値・陰性的中率を使い分ける</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>を読むと分かりやすくなります</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で見る：どのマスを使うか</a></li>
+  <li><a href="#s3">指標の一覧</a></li>
+  <li><a href="#s4">F1値：なぜ、ふつうの平均ではないのか</a></li>
+  <li><a href="#s5">どの指標を使うか</a></li>
+  <li><a href="#s6">区分が3つ以上あるとき</a></li>
+  <li><a href="#s7">注意点と論文での書き方</a></li>
+  <li><a href="#s8">分析ソフトでの書き方</a></li>
+  <li><a href="#s9">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p>「退会する・しない」のような区分を予測したときの良さは、<b>混同行列</b>（予測と本当の答えの組み合わせを数えた、2行2列の表）から計算します。</p>
+  <p><b>正解率</b>は全体のうち当たった割合、<b>適合率</b>は「退会する」と予測したうち本当に退会した割合、<b>再現率</b>は本当に退会した人のうち見つけられた割合です。</p>
+  <p>どの指標も、混同行列の<b>どのマスを、どのマスで割るか</b>が違うだけです。1つの指標だけでは、見落としが多いのか、空振りが多いのかが分かりません。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：どのマスを使うか</h2>
+<p>会員1,000人が翌月に退会するかを予測した、<b>作った仮の結果</b>です。調べたい側の「退会する」を<b>陽性</b>、「続ける」を<b>陰性</b>と呼びます。指標を選ぶと、分子に使うマスが濃い緑、分母だけに使うマスが青になります。</p>
+<div class="fig">
+  <div class="steps" id="mb"><span class="lab">指標：</span></div>
+  <div class="tablewrap"><table id="cm">
+    <thead><tr><th></th><th>「退会する」と予測</th><th>「続ける」と予測</th><th>計</th></tr></thead>
+    <tbody>
+      <tr><td>本当に退会した</td><td class="n" id="tp"></td><td class="n" id="fn"></td><td id="np"></td></tr>
+      <tr><td>続けた</td><td class="n" id="fp"></td><td class="n" id="tn"></td><td id="nn"></td></tr>
+    </tbody></table></div>
+  <div class="eq" id="fm"></div>
+  <div class="slider"><label for="pv">本当に退会した人の割合：<b id="pvv"></b></label><br><input type="range" id="pv" min="1" max="50" step="1" value="10"></div>
+  <div class="slider"><label for="se">退会する人を見つける割合（再現率）：<b id="sev"></b></label><br><input type="range" id="se" min="0" max="100" step="5" value="70"></div>
+  <div class="slider"><label for="sp">続ける人を「続ける」と当てる割合（特異度）：<b id="spv"></b></label><br><input type="range" id="sp" min="50" max="100" step="5" value="90"></div>
+  <div class="steps" style="margin-top:10px"><button type="button" data-ps="10,70,90">最初に戻す</button><button type="button" data-ps="10,0,100">全員「続ける」と予測</button><button type="button" data-ps="1,70,90">退会者が1%のとき</button><button type="button" data-ps="50,70,90">退会者が半分のとき</button></div>
+  <svg id="f1" viewBox="0 0 460 190" role="img" aria-label="6つの指標の棒グラフ"></svg>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>試してほしいのは次の2つです。</p>
+<ul>
+  <li><b>「全員『続ける』と予測」を押す</b>：何も見分けていないのに、正解率は90%です。退会者を1人も見つけていないことは、再現率（0%）で分かります。</li>
+  <li><b>退会した人の割合だけを動かす</b>：再現率と特異度を決めて動かしているので、この2つはほぼ同じ値のままです（人数を整数に丸めるので、少しだけ動くことがあります）。<b>適合率は、ふつう、退会者が少ないほど下がり</b>、陰性的中率は上がります（当たりが1人以上いて空振りが0人なら適合率は、見落としが0人なら陰性的中率は、100%のままです）。見分ける力が同じでも、相手にする集団で値が変わる指標です。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s3">3. 指標の一覧</h2>
+<p>マスの名前は、<b>TP</b>（真陽性：当たった「退会」）、<b>FP</b>（偽陽性：空振り）、<b>FN</b>（偽陰性：見落とし）、<b>TN</b>（真陰性：当たった「続ける」）です。</p>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>指標</th><th>式</th><th>答えている問い</th><th>別の呼び名</th></tr></thead>
+  <tbody>
+    <tr><td>正解率</td><td>(TP + TN) ÷ 全体</td><td>全体のうち、当たったのは何割か</td><td>accuracy、正確度</td></tr>
+    <tr><td>適合率</td><td>TP ÷ (TP + FP)</td><td>「退会する」と予測した人のうち、本当に退会したのは何割か</td><td>precision、陽性的中率（PPV）</td></tr>
+    <tr><td>再現率</td><td>TP ÷ (TP + FN)</td><td>本当に退会した人のうち、何割を見つけたか</td><td>recall、感度</td></tr>
+    <tr><td>特異度</td><td>TN ÷ (TN + FP)</td><td>続けた人のうち、何割を「続ける」と当てたか</td><td>specificity。1 − 特異度が偽陽性率</td></tr>
+    <tr><td>陰性的中率</td><td>TN ÷ (TN + FN)</td><td>「続ける」と予測した人のうち、本当に続けたのは何割か</td><td>NPV（negative predictive value）</td></tr>
+    <tr><td>F1値</td><td>2 × 適合率 × 再現率 ÷ (適合率 + 再現率)。人数で書くと 2TP ÷ (2TP + FP + FN)</td><td>適合率と再現率の、両方が高いか</td><td>F値、F-measure</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><b>分母を見れば区別できます。</b>適合率と陰性的中率の分母は<b>予測した人数</b>（表の縦の列）、再現率と特異度の分母は<b>本当の人数</b>（表の横の行）です。</li>
+  <li><b>陰性的中率は、「大丈夫」と言われたときに信じてよいか</b>の指標です。検査で陰性だった人が本当に病気でない割合、と考えると分かりやすくなります。陽性が少ない集団では、見分ける力がなくても高くなります。</li>
+  <li><b>指標の値は、どちらを陽性と呼ぶかで変わります</b>（正解率は変わりません）。「続ける」を陽性にすると、上の表の特異度が再現率に、陰性的中率が適合率になります。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">4. F1値：なぜ、ふつうの平均ではないのか</h2>
+<p>適合率と再現率は、多くの場合、片方を上げるともう片方が下がります。「退会する」と予測する人を絞れば空振りは減りますが、見落としが増えるからです。F1値は、この2つを1つの数にまとめます。</p>
+<p>極端な例で考えます。退会者100人のうち、一番確かな2人だけを「退会する」と予測して、2人とも当たったとします。</p>
+<div class="tablewrap"><table class="num"><thead><tr><th>適合率</th><th>再現率</th><th>ふつうの平均</th><th>F1値（調和平均）</th></tr></thead><tbody id="t2"></tbody></table></div>
+<p>98人を見落としているのに、ふつうの平均では51%です。F1値は、<b>低い方の値に引っぱられる平均</b>（調和平均）なので、片方だけが高い予測は高くなりません。</p>
+<ul>
+  <li><b>1人も当たらなければ（TP が0なら）、F1値は0です。</b>適合率が計算できないときも、人数の式で0になります（陽性の人も、陽性と予測した人も0人のときだけは、計算できません）。</li>
+  <li><b>F1値は、TN（当たった「続ける」）を使いません。</b>「続ける」を正しく当てることも大切な問題では、ほかの指標も示します。</li>
+  <li><b>F1値は、適合率と再現率を同じ重さで扱います。</b>見落としの方がずっと困るなら、再現率を重く見る F2値などを使うか、2つを別々に書きます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s5">5. どの指標を使うか</h2>
+<div class="tablewrap">
+<table class="wide pick">
+  <thead><tr><th>困ること</th><th>重く見る指標</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><td>見落とすと困る</td><td>再現率</td><td>病気の検査、不正な取引の検知</td></tr>
+    <tr><td>空振りが困る</td><td>適合率</td><td>高いクーポンを配る相手を選ぶ、普通のメールを迷惑メールに入れない</td></tr>
+    <tr><td>「大丈夫」という判定を信じて、次の確認を省く</td><td>陰性的中率と再現率</td><td>陰性の人には、精密検査をしない</td></tr>
+    <tr><td>空振りも見落としも減らしたい</td><td>F1値、または適合率と再現率を並べる</td><td>自由回答に「不満」のラベルを付ける</td></tr>
+    <tr><td>境目（しきい値）を決める前に、モデルどうしを比べたい</td><td><a href="../AUCとROC/index.html">AUC</a></td><td>陽性がとても少ないときは、適合率と再現率の曲線（PR 曲線）も見る</td></tr>
+  </tbody>
+</table>
+</div>
+<p>3節の6つの指標は、どれも<b>しきい値を決めた後</b>の値です。確率0.5を境目にするか、0.3にするかで変わります。しきい値は、テストデータではなく、学習データの中（検証データや交差検証）で決めます。</p>
+</section>
+
+<section>
+<h2 id="s6">6. 区分が3つ以上あるとき</h2>
+<p>「満足・普通・不満」のように3つ以上あるときは、<b>1つを陽性、残りを陰性</b>とみなした適合率・再現率・F1値を、区分ごとに計算します。まとめ方は3通りあります。</p>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>まとめ方</th><th>計算</th><th>性質</th></tr></thead>
+  <tbody>
+    <tr><td>マクロ平均</td><td>区分ごとの値を、同じ重さで平均する</td><td>件数の少ない区分も、同じ重さで効く</td></tr>
+    <tr><td>重み付き平均</td><td>区分ごとの値を、本当の件数で重みを付けて平均する</td><td>件数の多い区分の値に近くなる</td></tr>
+    <tr><td>マイクロ平均</td><td>全区分の TP・FP・FN を合計してから計算する</td><td>1件に必ず1つの区分を付け、全区分を合計すると、正解率と同じ値になる</td></tr>
+  </tbody>
+</table>
+</div>
+<p>どの平均かで値が変わるので、「F1値 0.72」とだけ書かず、<b>「マクロ平均の F1値」</b>のように書きます。区分ごとの値も表にすると、どの区分が苦手かが分かります。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>学習に使っていないデータで計算します</b>（<a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>）。</li>
+  <li><b>混同行列の4つの人数を載せます。</b>人数があれば、読み手がどの指標も計算し直せます。</li>
+  <li><b>何を陽性としたか、しきい値はいくつかを書きます。</b></li>
+  <li><b>陽性の割合を書き、簡単な予測と比べます。</b>「全員を多い方の区分と答える」予測の正解率が基準です（<a href="../機械学習の評価の基本/index.html#imbalance">クラスの不均衡</a>）。</li>
+  <li><b>人数が少ないと、割合は大きくぶれます。</b>退会者20人のうち14人を見つけて再現率70%でも、95%信頼区間は<span id="wci"></span>です（Wilson法。<a href="../信頼区間/index.html#s5">割合の信頼区間</a>）。</li>
+</ul>
+<div class="ng">モデルの精度は90%であった。（どの指標か、退会者が何割かが分からない）</div>
+<div class="ok">テストデータ1,000人（退会者100人）で評価した。退会を陽性とし、確率0.3以上を退会と予測した。適合率は44%、再現率は70%、F1値は0.54、陰性的中率は96%だった。正解率は88%で、全員を「続ける」と予測した場合の90%を下回った。</div>
+<p class="note">よい書き方の数値は、2節の図の最初の状態と同じ、仮の結果です。「精度」は、正解率の意味でも適合率の意味でも使われるので、指標の名前を書きます。</p>
+</section>
+
+<section>
+<h2 id="s8">8. 分析ソフトでの書き方</h2>
+<h3>Python（scikit-learn）</h3>
+<pre><code>from sklearn.metrics import confusion_matrix, classification_report
+# y：本当の答え（1 = 退会、0 = 続けた）、p：退会する確率の予測（どちらもテストデータ）
+pred = (p &gt;= 0.3).astype(int)
+tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
+print("適合率", tp / (tp + fp), "再現率", tp / (tp + fn))
+print("特異度", tn / (tn + fp), "陰性的中率", tn / (tn + fn))
+print(classification_report(y, pred, digits=3))   # 区分ごとの適合率・再現率・F1値と平均</code></pre>
+<p class="note"><code>classification_report</code> の 0 の行にある precision が陰性的中率、recall が特異度です。陽性と予測した人が0人だと適合率は計算できません。このとき、上の割り算の行では <code>nan</code>（計算できない）になり、<code>classification_report</code> は警告を出して0と表示します。</p>
+<h3>R（caret）</h3>
+<pre><code>library(caret)
+pred &lt;- factor(ifelse(p &gt;= 0.3, "退会", "継続"), levels = c("退会", "継続"))
+real &lt;- factor(ifelse(y == 1, "退会", "継続"), levels = c("退会", "継続"))
+confusionMatrix(data = pred, reference = real, positive = "退会", mode = "everything")</code></pre>
+<p class="note"><code>positive</code> を書かないと、<b>先頭の水準</b>が陽性になります。結果の Neg Pred Value が陰性的中率です。</p>
+</section>
+
+<section>
+<h2 id="s9">9. よくある質問</h2>
+<details>
+  <summary>正解率は、使ってはいけないのですか？</summary>
+  <p>使えます。区分の人数がだいたい同じで、どちらの間違いも同じくらい困るときは、分かりやすい指標です。片方の区分が多いときは、適合率や再現率、混同行列と一緒に示します。</p>
+</details>
+<details>
+  <summary>F1値は、いくつ以上なら良いのですか？</summary>
+  <p>決まった基準はありません。陽性の割合が変わると、見分ける力が同じでも F1値は変わります。同じデータで、簡単な予測やほかの手法と比べて判断します。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../機械学習の全体図/index.html">機械学習の全体図</a>
+  <a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>
+  <a href="../AUCとROC/index.html">AUC・ROC</a>
+  <a href="../数値の予測の精度指標/index.html">数値の予測の精度指標</a>
+  <a href="../信頼区間/index.html">信頼区間（割合の信頼区間）</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../判定の一致度/index.html">人の判定の一致度</a>
+  <a href="../第一種の過誤/index.html">第一種の過誤</a>
+</p>
+<ul class="note">
+  <li>Altman, D. G., &amp; Bland, J. M. (1994). Diagnostic tests 2: Predictive values. <i>BMJ</i>, 309(6947), 102.（的中率が、陽性の割合で変わること）</li>
+  <li>Fawcett, T. (2006). An introduction to ROC analysis. <i>Pattern Recognition Letters</i>, 27(8), 861–874.</li>
+  <li>Sokolova, M., &amp; Lapalme, G. (2009). A systematic analysis of performance measures for classification tasks. <i>Information Processing &amp; Management</i>, 45(4), 427–437.</li>
+  <li>Saito, T., &amp; Rehmsmeier, M. (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. <i>PLOS ONE</i>, 10(3), e0118432.</li>
+</ul>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-26：作成。退会予測の混同行列で、指標ごとに使うマスを示し、退会者の割合と見分ける力を動かせる図を作った。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  var N = 1000, S = { pv: 10, se: 70, sp: 90, m: "acc" };
+  var M = {
+    acc: { n: "正解率", up: ["tp", "tn"], dn: ["fp", "fn"], f: "正解率 = (TP + TN) ÷ 全体" },
+    ppv: { n: "適合率", up: ["tp"], dn: ["fp"], f: "適合率 = TP ÷ (TP + FP)" },
+    rec: { n: "再現率", up: ["tp"], dn: ["fn"], f: "再現率 = TP ÷ (TP + FN)" },
+    spe: { n: "特異度", up: ["tn"], dn: ["fp"], f: "特異度 = TN ÷ (TN + FP)" },
+    npv: { n: "陰性的中率", up: ["tn"], dn: ["fn"], f: "陰性的中率 = TN ÷ (TN + FN)" },
+    f1: { n: "F1値", up: ["tp"], dn: ["fp", "fn"], f: "F1値 = TP ÷ (TP + (FP + FN) ÷ 2)" }
+  };
+  function calc(s) {
+    var np = Math.round(N * s.pv / 100), nn = N - np, tp = Math.round(np * s.se / 100), tn = Math.round(nn * s.sp / 100), c = { tp: tp, fn: np - tp, fp: nn - tn, tn: tn };
+    function q(a, b) { return b ? a / b : null; }
+    return { c: c, np: np, nn: nn, acc: (tp + tn) / N, ppv: q(tp, tp + c.fp), rec: q(tp, np), spe: q(tn, nn), npv: q(tn, tn + c.fn), f1: q(2 * tp, 2 * tp + c.fp + c.fn) };
+  }
+  function show(v) { return v === null ? "計算できない" : pct(v, 1); }
+  function draw() {
+    var r = calc(S), m = M[S.m], NM = { tp: "TP 当たった「退会」", fn: "FN 見落とし", fp: "FP 空振り", tn: "TN 当たった「続ける」" };
+    $("pvv").textContent = S.pv + "%（" + r.np + "人）"; $("sev").textContent = S.se + "%"; $("spv").textContent = S.sp + "%";
+    $("pv").value = S.pv; $("se").value = S.se; $("sp").value = S.sp; press("data-mt", S.m);
+    ["tp", "fn", "fp", "tn"].forEach(function (k) {
+      var e = $(k); clear(e); e.appendChild(document.createTextNode(String(r.c[k]))); var s = document.createElement("small"); s.textContent = NM[k]; e.appendChild(s);
+      e.className = "n" + (m.up.indexOf(k) >= 0 ? " up" : m.dn.indexOf(k) >= 0 ? " dn" : "");
+    });
+    $("np").textContent = r.np; $("nn").textContent = r.nn;
+    $("fm").textContent = m.f + " = " + show(r[S.m]);
+    var s = $("f1"); clear(s);
+    Object.keys(M).forEach(function (k, i) {
+      var y = 8 + i * 30, v = r[k];
+      el(s, "text", { x: 92, y: y + 15, "text-anchor": "end", "font-size": 13, "font-weight": k === S.m ? 700 : 400 }, M[k].n);
+      el(s, "rect", { x: 100, y: y, width: 280, height: 20, fill: "#f0f2f4" });
+      if (v !== null) el(s, "rect", { x: 100, y: y, width: 280 * v, height: 20, fill: k === S.m ? "#009E73" : "#8fbfdc" });
+      el(s, "text", { x: 386, y: y + 15, "font-size": 13 }, v === null ? "−" : pct(v, 1));
+    });
+    var base = Math.max(r.np, r.nn) / N, t;
+    if (r.c.tp + r.c.fp === 0) t = "「退会する」と予測した人が1人もいないので、適合率は計算できません。それでも正解率は" + pct(r.acc, 1) + "です。" + (r.np ? "再現率は0%で、退会する" + r.np + "人を全員見落としています。" : "");
+    else {
+      t = "「退会する」と予測した" + (r.c.tp + r.c.fp) + "人のうち、本当に退会したのは" + r.c.tp + "人（適合率" + show(r.ppv) + "）です。退会した" + r.np + "人のうち、" + r.c.fn + "人を見落としました。";
+      t += r.acc < base - 1e-9 ? "正解率は、全員を多い方の区分と答えた場合（" + pct(base, 1) + "）より低くなっています。" : r.acc > base + 1e-9 ? "正解率は、全員を多い方の区分と答えた場合（" + pct(base, 1) + "）を上回っています。" : "正解率は、全員を多い方の区分と答えた場合と同じです。";
+    }
+    $("e1").textContent = t;
+  }
+  Object.keys(M).forEach(function (k) { var b = document.createElement("button"); b.type = "button"; b.textContent = M[k].n; b.setAttribute("data-mt", k); b.addEventListener("click", function () { S.m = k; draw(); }); $("mb").appendChild(b); });
+  ["pv", "se", "sp"].forEach(function (k) { $(k).addEventListener("input", function () { S[k] = Number(this.value); draw(); }); });
+  onAll("data-ps", function (v) { var a = v.split(",").map(Number); S.pv = a[0]; S.se = a[1]; S.sp = a[2]; draw(); });
+  row($("t2"), [pct(1, 0), pct(0.02, 0), pct(0.51, 0), pct(2 * 1 * 0.02 / 1.02, 1)]);
+  function wilson(x, n) { var z = 1.959964, p = x / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z / d * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [c - h, c + h]; }
+  var w = wilson(14, 20); $("wci").textContent = "約" + (w[0] * 100).toFixed(0) + "〜" + pct(w[1], 0);
+  draw();
+  window.__v = { calc: calc, wilson: wilson };
+})();
+</script>
+</body>
+</html>

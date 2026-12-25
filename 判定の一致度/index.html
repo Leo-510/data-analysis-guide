@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人の判定の一致度：カッパ係数で、偶然をこえて一致したかを測る</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、評価者間一致度とカッパ係数を説明する解説ページです。自由回答100件に2人が「不満あり・なし」のラベルを付けた仮の結果を動かして、一致率、偶然の一致率、カッパ係数の関係と、一致率が高いのにカッパ係数が低くなる場合を図で確かめられます。3人以上・順序のある区分での指標の選び方、ラベル付けの手順、生成AIが付けたラベルの確かめ方、論文での書き方、Python・R の例があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  #cm td, #cm th { text-align: center; } #cm td:first-child { text-align: left; } #cm td.hit { background: #bfe3d6; font-size: 1.15rem; } #cm td.miss { background: #fdf3e1; font-size: 1.15rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 測定・尺度</nav>
+<h1>人の判定の一致度：カッパ係数で、偶然をこえて一致したかを測る</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。評価者間一致度（評定者間信頼性）とも呼びます</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で見る：一致率が高くても、カッパ係数は低いことがある</a></li>
+  <li><a href="#s3">考え方：偶然の一致を差し引く</a></li>
+  <li><a href="#s4">値の読み方</a></li>
+  <li><a href="#s5">どの指標を使うか</a></li>
+  <li><a href="#s6">進め方</a></li>
+  <li><a href="#s7">生成AI が付けたラベルを確かめる</a></li>
+  <li><a href="#s8">論文での書き方</a></li>
+  <li><a href="#s9">分析ソフトでの書き方</a></li>
+  <li><a href="#s10">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p>自由回答を「不満あり・なし」に分けるような作業は、人によって判断が変わります。<b>評価者間一致度</b>は、同じものを別々に判定した人たちの答えが、どれくらい一致したかを表します。</p>
+  <p>ただの<b>一致率</b>には、でたらめに答えても偶然に一致する分が入っています。<b>カッパ係数</b>（κ）は、その<b>偶然の分を差し引いた</b>一致の度合いです。完全に一致すれば1、偶然と同じなら0になります（2人とも全部に同じラベルを付けたときは、計算できません）。</p>
+  <p>一致度が低いときは、判定した人が悪いとは限りません。「何を不満とみなすか」の決まりが、あいまいな場合が多くあります。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で見る：一致率が高くても、カッパ係数は低いことがある</h2>
+<p>商品の感想100件に、AさんとBさんが別々に「不満あり・なし」を付けました（<b>作った仮の結果</b>）。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-ps="50,50,46">不満が半分</button><button type="button" data-ps="6,6,2">不満がまれ</button><button type="button" data-ps="50,50,25">でたらめに付けた</button><button type="button" data-ps="60,30,28">Aさんだけ厳しい</button></div>
+  <div class="tablewrap"><table id="cm">
+    <thead><tr><th></th><th>B：不満あり</th><th>B：なし</th><th>計</th></tr></thead>
+    <tbody><tr><td>A：不満あり</td><td class="hit" id="ca"></td><td class="miss" id="cb"></td><td id="ra"></td></tr><tr><td>A：なし</td><td class="miss" id="cc"></td><td class="hit" id="cd"></td><td id="rb"></td></tr><tr><td>計</td><td id="sa"></td><td id="sb"></td><td>100</td></tr></tbody></table></div>
+  <div class="slider"><label for="na">Aさんが「不満あり」とした件数：<b id="nav"></b></label><br><input type="range" id="na" min="0" max="100" step="1"></div>
+  <div class="slider"><label for="nb">Bさんが「不満あり」とした件数：<b id="nbv"></b></label><br><input type="range" id="nb" min="0" max="100" step="1"></div>
+  <div class="slider"><label for="bo">2人とも「不満あり」とした件数：<b id="bov"></b></label><br><input type="range" id="bo" min="0" max="100" step="1"></div>
+  <svg id="f1" viewBox="0 0 460 120" role="img" aria-label="一致率と、偶然の一致率と、カッパ係数の関係"></svg>
+  <div class="readout"><span>一致率：<b id="r1"></b></span><span>偶然の一致率：<b id="r2"></b></span><span>カッパ係数：<b id="r3"></b></span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>「不満が半分」と「不満がまれ」は、一致率が同じ92%です。</b>カッパ係数は大きく違います。不満がまれだと、2人がほとんどの感想を「なし」とするので、偶然でも約89%が一致してしまうからです。</li>
+  <li>不満がまれな例では、どちらかが「不満あり」とした10件のうち、2人がそろったのは2件だけです。一致率92%だけを見ていると、<b>数の少ない区分で判定がそろっていない</b>ことに気づけません。カッパ係数が低いときは、判定の表に戻って、どの区分で食い違ったかを見ます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s3">3. 考え方：偶然の一致を差し引く</h2>
+<div class="eq">κ = ( 一致率 − 偶然の一致率 ) ÷ ( 1 − 偶然の一致率 )</div>
+<p><b>偶然の一致率</b>は、「2人が、自分の付けた件数の割合は変えずに、感想の中身と関係なくラベルを付けたとしたら、どれくらい一致するか」です。区分ごとに2人の割合を掛けて、足します。</p>
+<p>「不満がまれ」の例では、2人とも「あり」が6%、「なし」が94%なので、0.06 × 0.06 + 0.94 × 0.94 = 0.887 です。一致率は0.92なので、κ = (0.92 − 0.887) ÷ (1 − 0.887) = 0.29 となります（丸めない値で計算すると 0.291）。</p>
+<ul>
+  <li>κ は、偶然より一致しないときはマイナスになります。</li>
+  <li>2人とも全部に同じラベルを付けると、偶然の一致率が100%になり、κ は計算できません。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">4. 値の読み方</h2>
+<p>よく引用されるのは、Landis と Koch（1977）の目安です。</p>
+<div class="tablewrap"><table><thead><tr><th>κ</th><th>一致の度合い</th></tr></thead><tbody>
+<tr><td>0未満</td><td>偶然に期待されるより、一致が少ない（poor）</td></tr><tr><td>0.00〜0.20</td><td>わずか（slight）</td></tr><tr><td>0.21〜0.40</td><td>低め（fair）</td></tr><tr><td>0.41〜0.60</td><td>中くらい（moderate）</td></tr><tr><td>0.61〜0.80</td><td>かなり（substantial）</td></tr><tr><td>0.81〜1.00</td><td>ほぼ完全（almost perfect）</td></tr></tbody></table></div>
+<p>区切りの値は、著者たち自身が、恣意的な（決まった根拠のない）ものだと断っています。図で見たように、<b>κ は区分の割合によっても変わる</b>ので、割合の違うデータの κ をそのまま比べることはできません。κ だけでなく、<b>一致率と、2人の判定の表</b>も一緒に載せます。</p>
+</section>
+
+<section>
+<h2 id="s5">5. どの指標を使うか</h2>
+<div class="tablewrap">
+<table class="wide pick">
+  <thead><tr><th>判定のしかた</th><th>指標</th><th>補足</th></tr></thead>
+  <tbody>
+    <tr><td>2人、順番のない区分（不満の種類など）</td><td>コーエンのカッパ係数</td><td>このページの図。3つ以上の区分でも同じ式で計算できる</td></tr>
+    <tr><td>2人、順番のある区分（1〜5の評価など）</td><td>重み付きカッパ係数</td><td>「4と5」の違いを、「1と5」の違いより軽く数える。重みの種類（1次・2次）を書く。ソフトが区分を正しい順に並べているかも確かめる</td></tr>
+    <tr><td>3人以上、順番のない区分</td><td>フライスのカッパ係数</td><td>1件ごとの判定の数が同じとき。人が入れ替わってもよい</td></tr>
+    <tr><td>人数がそろわない、欠けがある</td><td>クリッペンドルフの α</td><td>順番のある区分や数値にも使える</td></tr>
+    <tr><td>数値（点数、長さ）</td><td>級内相関係数（ICC）</td><td>種類がいくつもある。点数そのものがそろうかを見るなら、<b>「絶対一致」の種類</b>を選び、どれを使ったかを書く（「一貫性」の種類では、いつも2点高い人がいても高い値になる）</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><b>相関係数では、一致は測れません。</b>Bさんがいつも Aさんより2点高く付けても、相関係数は1になります。</li>
+  <li><b><a href="../因子分析/index.html">クロンバックの α</a> とは別のものです。</b>あちらは、同じ人が答えた<b>複数の質問</b>の答えがそろっているかを見ます。クリッペンドルフの α は、同じものを<b>複数の人</b>が判定した結果を見ます。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s6">6. 進め方</h2>
+<ol>
+  <li><b>判定の決まり（コード表）を書きます。</b>区分の説明に、当てはまる例と、当てはまらない例を付けます。</li>
+  <li><b>一部のデータで練習し、食い違った例を話し合って、決まりを直します。</b></li>
+  <li><b>練習に使っていないデータを、相談せずに別々に判定します。</b>一致度は、この結果で計算します。</li>
+  <li><b>話し合いは、一致度を計算した後です。</b>話し合ってそろえた後の一致率は、必ず高くなるので、報告する値には使えません。</li>
+  <li><b>最後のラベルをどう決めたか</b>（話し合い、3人目の判定、多数決）を決めて、記録します。</li>
+</ol>
+<p>全部を2人で判定できないときは、<b>無作為に選んだ一部</b>を2人で判定し、残りを1人で判定する方法もあります。何件を2人で判定したかを書きます。まれな区分があると、一部だけでは件数が足りなくなるので、多めに選びます。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 生成AI が付けたラベルを確かめる</h2>
+<p>生成AI に、自由回答のラベル付けを頼むことが増えました。ネットで募った作業者（専門家ではない人）が付けたラベルより正確だったという報告もありますが（Gilardi ほか 2023。英語のツイートなどでの結果）、課題や言語によって変わります。<b>自分のデータで確かめる</b>必要があります。</p>
+<ol>
+  <li><b>無作為に選んだ回答を、まず人が2人で、AI の結果を見ずに判定します。</b>先に AI の答えを見ると、それに引きずられます。</li>
+  <li><b>人どうしの一致度を計算します。</b>人どうしでもそろわない課題では、AI の「正しさ」も決められません。</li>
+  <li><b>人が話し合って決めたラベルを正解とみなし、AI のラベルと比べます。</b>カッパ係数に加えて、区分ごとの適合率と再現率（<a href="../分類の評価指標/index.html">分類の評価指標</a>）を出すと、どの区分を見落とすかが分かります。</li>
+  <li><b>指示文（プロンプト）は、確かめるデータとは別の回答で直します。</b>確かめるデータを見ながら直すと、よく見えすぎます。</li>
+</ol>
+<ul>
+  <li><b>AI に2回やらせて一致しても、正しい証拠にはなりません。</b>同じ間違いをくり返しているだけかもしれません。分かるのは、結果が安定しているかどうかです。</li>
+  <li><b>モデルの名前と版、使った日、指示文、設定を記録します。</b></li>
+  <li><b>回答を外部のサービスに送ってよいか</b>を、先に確かめます（調査の説明文、個人情報、大学の決まり）。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s8">8. 論文での書き方</h2>
+<div class="ng">2名で分類し、一致率は95%で、信頼性は高かった。（話し合った後の値か、偶然の一致がどれくらいかが分からない）</div>
+<div class="ok">自由回答○件から無作為に選んだ100件を、著者と協力者の2名が、相談せずに別々に分類した。一致率は92%、コーエンのカッパ係数は0.84であった。食い違った8件は、2名で話し合って決めた。残りの○件は、著者が同じ基準で分類した。</div>
+<p class="note">数値は、2節の図の「不満が半分」と同じ、仮の結果です。件数が少ないとカッパ係数も大きくぶれるので、信頼区間も付けます（<a href="../ブートストラップ/index.html">ブートストラップ</a>でも求められます。2人の判定を組にしたまま、回答を取り直します）。</p>
+</section>
+
+<section>
+<h2 id="s9">9. 分析ソフトでの書き方</h2>
+<h3>Python（scikit-learn、statsmodels）</h3>
+<pre><code>import numpy as np
+from sklearn.metrics import cohen_kappa_score, confusion_matrix
+a = np.repeat([1, 1, 0, 0], [46, 4, 4, 46])          # Aさんの判定（1 = 不満あり）
+b = np.repeat([1, 0, 1, 0], [46, 4, 4, 46])          # Bさんの判定
+print(confusion_matrix(a, b, labels=[1, 0]))
+print("一致率", (a == b).mean(), "カッパ", cohen_kappa_score(a, b))
+# 順番のある区分なら：cohen_kappa_score(a, b, weights="quadratic")
+
+from statsmodels.stats.inter_rater import aggregate_raters, fleiss_kappa
+r = np.array([[1, 1, 1], [1, 0, 1], [0, 0, 0], [0, 0, 1], [2, 2, 2]])   # 行が回答、列が3人
+print("フライス", fleiss_kappa(aggregate_raters(r)[0]))</code></pre>
+<h3>R（irr）</h3>
+<pre><code>library(irr)
+a &lt;- rep(c(1, 1, 0, 0), c(46, 4, 4, 46)); b &lt;- rep(c(1, 0, 1, 0), c(46, 4, 4, 46))
+agree(cbind(a, b))                        # 一致率
+kappa2(cbind(a, b))                       # コーエンのカッパ。順番のある区分なら weight = "squared"
+r &lt;- rbind(c(1, 1, 1), c(1, 0, 1), c(0, 0, 0), c(0, 0, 1), c(2, 2, 2))
+kappam.fleiss(r)                          # 3人以上（行が回答、列が人）
+kripp.alpha(t(r), method = "nominal")     # クリッペンドルフの α（行が人、列が回答）</code></pre>
+<p class="note"><code>kripp.alpha</code> だけは、行と列の向きが逆です。</p>
+</section>
+
+<section>
+<h2 id="s10">10. よくある質問</h2>
+<details>
+  <summary>1人で分類した場合は、どうすればよいですか？</summary>
+  <p>日を空けて、同じ回答の一部をもう一度判定し、1回目と比べる方法があります（<b>評価者内一致度</b>）。同じ人の判断が安定しているかは分かりますが、ほかの人も同じ判断をするかは分かりません。できれば、一部だけでも、別の人に判定してもらいます。</p>
+</details>
+<details>
+  <summary>カッパ係数が低かったら、分析はやり直しですか？</summary>
+  <p>まず、食い違った例を読みます。1つの区分に集中しているなら、区分の説明を直すか、似た区分をまとめます。決まりを直したら、<b>別の回答で</b>もう一度、別々に判定して計算します。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>11. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../アンケート分析の基本/index.html">アンケート分析の基本</a>
+  <a href="../分類の評価指標/index.html">分類の評価指標</a>
+  <a href="../生成AIの仕組み/index.html">生成AIの仕組み</a>
+  <a href="../感情分析/index.html">辞書による感情分析</a>
+  <a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>
+  <a href="../因子分析/index.html">因子分析・クロンバックの α</a>
+  <a href="../ブートストラップ/index.html">ブートストラップ</a>
+  <a href="../相関分析の基本と種類/index.html">相関分析の基本と種類</a>
+</p>
+<ul class="note">
+  <li>Cohen, J. (1960). A coefficient of agreement for nominal scales. <i>Educational and Psychological Measurement</i>, 20(1), 37–46.</li>
+  <li>Cohen, J. (1968). Weighted kappa: Nominal scale agreement provision for scaled disagreement or partial credit. <i>Psychological Bulletin</i>, 70(4), 213–220.</li>
+  <li>Fleiss, J. L. (1971). Measuring nominal scale agreement among many raters. <i>Psychological Bulletin</i>, 76(5), 378–382.</li>
+  <li>Landis, J. R., &amp; Koch, G. G. (1977). The measurement of observer agreement for categorical data. <i>Biometrics</i>, 33(1), 159–174.（目安の表）</li>
+  <li>Feinstein, A. R., &amp; Cicchetti, D. V. (1990). High agreement but low kappa: I. The problems of two paradoxes. <i>Journal of Clinical Epidemiology</i>, 43(6), 543–549.</li>
+  <li>Hayes, A. F., &amp; Krippendorff, K. (2007). Answering the call for a standard reliability measure for coding data. <i>Communication Methods and Measures</i>, 1(1), 77–89.</li>
+  <li>Gilardi, F., Alizadeh, M., &amp; Kubli, M. (2023). ChatGPT outperforms crowd workers for text-annotation tasks. <i>Proceedings of the National Academy of Sciences</i>, 120(30), e2305016120.</li>
+</ul>
+</section>
+
+<section>
+<h2>12. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-26：作成。2人の判定の件数を動かして、一致率・偶然の一致率・カッパ係数を比べる図を作った。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  var S = { na: 50, nb: 50, bo: 46 };
+  function kap(na, nb, bo) { var N = 100, a = bo, b = na - bo, c = nb - bo, d = N - a - b - c, po = (a + d) / N, pe = (na * nb + (N - na) * (N - nb)) / (N * N); return { a: a, b: b, c: c, d: d, po: po, pe: pe, k: pe > 1 - 1e-12 ? null : (po - pe) / (1 - pe) }; }
+  function draw() {
+    var lo = Math.max(0, S.na + S.nb - 100), hi = Math.min(S.na, S.nb); S.bo = Math.max(lo, Math.min(hi, S.bo));
+    $("bo").min = lo; $("bo").max = hi; $("bo").disabled = lo === hi; ["na", "nb", "bo"].forEach(function (k) { $(k).value = S[k]; $(k + "v").textContent = S[k] + "件"; });
+    var r = kap(S.na, S.nb, S.bo), s = $("f1"); clear(s);
+    $("ca").textContent = r.a; $("cb").textContent = r.b; $("cc").textContent = r.c; $("cd").textContent = r.d; $("ra").textContent = S.na; $("rb").textContent = 100 - S.na; $("sa").textContent = S.nb; $("sb").textContent = 100 - S.nb;
+    $("r1").textContent = pct(r.po, 0); $("r2").textContent = pct(r.pe, 1); $("r3").textContent = r.k === null ? "計算できない" : mi(r.k, 2);
+    function px(v) { return 20 + v * 420; }
+    el(s, "rect", { x: 20, y: 34, width: 420, height: 30, fill: "#f0f2f4" }); el(s, "rect", { x: 20, y: 34, width: r.pe * 420, height: 30, fill: "#c9ced4" });
+    el(s, "rect", { x: px(Math.min(r.pe, r.po)), y: 34, width: Math.abs(r.po - r.pe) * 420, height: 30, fill: r.po >= r.pe ? "#009E73" : "#E69F00" });
+    el(s, "text", { x: 24, y: 54, "font-size": 12 }, r.pe > 0.3 ? "偶然の一致" : "");
+    el(s, "line", { x1: px(r.po), x2: px(r.po), y1: 26, y2: 72, stroke: "#1f2328", "stroke-width": 2 }); el(s, "text", { x: Math.max(50, Math.min(405, px(r.po))), y: 20, "text-anchor": "middle", "font-size": 12 }, "一致率 " + pct(r.po, 0));
+    el(s, "text", { x: 20, y: 80, "font-size": 11, fill: "#57606a" }, "0%"); el(s, "text", { x: 440, y: 80, "text-anchor": "end", "font-size": 11, fill: "#57606a" }, "100%");
+    if (r.k !== null) el(s, "text", { x: 230, y: 108, "text-anchor": "middle", "font-size": 13 }, "κ = 偶然をこえた分 " + mi((r.po - r.pe) * 100, 1) + " ÷ 完全な一致までの差 " + ((1 - r.pe) * 100).toFixed(1) + " = " + mi(r.k, 2));
+    var t;
+    if (r.k === null) t = "2人とも、100件すべてに同じラベルを付けました。偶然でも必ず一致するので、カッパ係数は計算できません。";
+    else {
+      t = "2人は" + (r.a + r.d) + "件で一致しました。偶然でも約" + pct(r.pe, 0) + "は一致するので、偶然をこえた分は" + mi((r.po - r.pe) * 100, 1) + "ポイントです。";
+      if (Math.abs(r.k) < 0.005) t += "偶然と同じくらいしか一致していません。"; else if (r.k < 0) t += "偶然より一致していません。"; else if (r.po >= 0.85 && r.k < 0.6) t += "一致率は高く見えますが、カッパ係数は" + r.k.toFixed(2) + "にとどまります。片方の区分にかたよっていて、偶然の一致率が高いからです。";
+      if (Math.abs(S.na - S.nb) >= 20) t += "「不満あり」とした件数が、2人で" + Math.abs(S.na - S.nb) + "件違います。不満とみなす基準が、2人で違うのかもしれません。";
+    }
+    $("e1").textContent = t;
+  }
+  ["na", "nb", "bo"].forEach(function (k) { $(k).addEventListener("input", function () { S[k] = Number(this.value); draw(); }); });
+  onAll("data-ps", function (v) { var a = v.split(",").map(Number); S = { na: a[0], nb: a[1], bo: a[2] }; draw(); });
+  draw();
+  window.__v = { kap: kap };
+})();
+</script>
+</body>
+</html>

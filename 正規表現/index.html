@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>正規表現：文字の並び方の決まりで、探す・直す・取り出す</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、正規表現を説明する解説ページです。文章とパターンを入力すると、一致した部分に色が付き、置き換えと取り出しの結果もその場で見られます。よく使う記号、「高い」を探して「高校生」まで拾ってしまう失敗例、拾いすぎと拾い漏れの確かめ方、Python・R・Excel での書き方の違い、論文での書き方があります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+  .rx label { display: block; font-size: .9rem; color: var(--sub); margin-top: 8px; } .rx input[type=text], .rx textarea { width: 100%; font: 1rem/1.6 Consolas, "Yu Gothic UI", Meiryo, monospace; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; } .hl { white-space: pre-wrap; background: var(--soft); border-radius: 6px; padding: 8px 12px; margin: 4px 0; overflow-wrap: anywhere; } .hl mark { background: #ffd98a; border-bottom: 2px solid #E69F00; padding: 0 1px; } .err { color: #a33a00; }
+  .sy td:first-child { font-family: Consolas, "Courier New", monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › データの加工</nav>
+<h1>正規表現：文字の並び方の決まりで、探す・直す・取り出す</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">図で試す：一致した部分に色が付く</a></li>
+  <li><a href="#s3">よく使う記号</a></li>
+  <li><a href="#s4">失敗の例：意図しない言葉まで拾う</a></li>
+  <li><a href="#s5">確かめ方と論文での書き方</a></li>
+  <li><a href="#s6">分析ソフトでの書き方</a></li>
+  <li><a href="#s7">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>正規表現</b>は、「数字が1つ以上続いて、その後に『円』」のような、<b>文字の並び方の決まり</b>を短い記号で書く方法です。ふつうの検索では「1,200円」しか探せませんが、正規表現なら「○○円」の形をまとめて探せます。</p>
+  <p>できることは3つです。当てはまる部分を<b>探す</b>、別の文字に<b>直す</b>（置き換える）、必要な部分だけを<b>取り出す</b>。アンケートの自由回答や、書き方のそろっていない表を整えるときに使います。</p>
+  <p>正規表現が見るのは、文字の形だけです。<b>意味は分かりません。</b>思った言葉だけを拾えているかを、必ず元の文で確かめます。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. 図で試す：一致した部分に色が付く</h2>
+<p>例を選ぶか、パターンや文章を自分で書き換えてください（文章は<b>作った仮のもの</b>です）。</p>
+<div class="fig rx">
+  <div class="steps" id="pb"></div>
+  <label for="pt">パターン（正規表現）</label><input type="text" id="pt" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="off">
+  <label for="rp">置き換える文字（空なら置き換えない。<code>$1</code> は1つ目の（ ）の中身）</label><input type="text" id="rp" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="off">
+  <label for="tx">文章</label><textarea id="tx" rows="5" maxlength="500" spellcheck="false"></textarea>
+  <div class="lab2">一致した部分</div><div class="hl" id="o1"></div>
+  <div id="rw"><div class="lab2">置き換えた結果</div><div class="hl" id="o2"></div></div>
+  <div class="readout"><span>一致した数：<b id="nn"></b></span><span>取り出した文字：<b id="gg"></b></span></div>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+</section>
+
+<section>
+<h2 id="s3">3. よく使う記号</h2>
+<div class="tablewrap">
+<table class="wide sy">
+  <thead><tr><th>記号</th><th>意味</th><th>例</th></tr></thead>
+  <tbody>
+    <tr><td>.</td><td>どれか1文字（ふつう、改行は除く）</td><td><code>東.</code> は「東京」「東北」に一致</td></tr>
+    <tr><td>[ ]</td><td>中のどれか1文字</td><td><code>高[いく]</code> は「高い」「高く」</td></tr>
+    <tr><td>[^ ]</td><td>中の文字以外の、1文字</td><td><code>[^0-9]</code> は数字以外</td></tr>
+    <tr><td>\d</td><td>数字1文字。<code>[0-9]</code> とほぼ同じ（6節）</td><td><code>\d\d</code> は「21」</td></tr>
+    <tr><td>+</td><td>直前のものが1回以上</td><td><code>[0-9]+</code> は「5」「120」</td></tr>
+    <tr><td>*</td><td>直前のものが0回以上</td><td><code>すごー*い</code> は「すごい」「すごーーい」</td></tr>
+    <tr><td>?</td><td>直前のものが0回か1回</td><td><code>問い?合わせ</code> は「問合わせ」「問い合わせ」</td></tr>
+    <tr><td>{ }</td><td>回数を決める</td><td><code>\d{4}</code> は数字4つ、<code>\d{1,2}</code> は1つか2つ</td></tr>
+    <tr><td>^ と $</td><td>文字列（設定によっては各行）の、先頭と末尾</td><td><code>^\d+$</code> は、数字だけの文字列</td></tr>
+    <tr><td>|</td><td>または</td><td><code>安い|高い</code></td></tr>
+    <tr><td>( )</td><td>ひとまとまりにする。中身を取り出せる</td><td><code>([0-9,]+)円</code> は、金額の数字だけを取り出せる</td></tr>
+    <tr><td>\</td><td>次の記号を、ただの文字として扱う</td><td><code>\.</code> は本物のピリオド、<code>\(</code> は本物の丸かっこ</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><b><code>+</code> と <code>*</code> は、できるだけ長く一致します。</b>「（学割）と（早割）」に <code>（.+）</code> を使うと、最初の「（」から最後の「）」までの全部に一致します。<code>（[^）]+）</code> のように「閉じかっこ以外」と書くと、1つずつ取れます。</li>
+  <li><b><code>[0-9,]+円</code> は、簡単にした例です。</b>「1,,200円」のような書き間違いや、「,円」にも一致します。取り出した後に、金額として変な値がないかを確かめます。</li>
+  <li>全部を覚える必要はありません。上の表の記号を組み合わせれば、卒業論文の作業の多くは足ります。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">4. 失敗の例：意図しない言葉まで拾う</h2>
+<p>「値段が高い」という不満を数えたくて「高」を探すと、「高校生」や「席の高さ」まで数えてしまいます。反対に「高い」だけを探すと、「高く感じる」を拾えません。2節の図の「高い」「高」「高[いく]」のボタンで比べてください。</p>
+<div class="tablewrap">
+<table class="wide pick">
+  <thead><tr><th>書いたパターン</th><th>困ること</th><th>直し方</th></tr></thead>
+  <tbody>
+    <tr><td><code>安</code> で「安い」を探す</td><td>「安心」「不安」「安全」も拾う</td><td><code>安[いくか]</code> のように、続く文字を決める</td></tr>
+    <tr><td><code>使いやすい</code> で良い評価を探す</td><td>「使いやすいとは思わない」も良い評価に数える</td><td>一致した文を読む。打ち消しの表現を別に数える</td></tr>
+    <tr><td><code>AI</code> を探す</td><td>「MAIL」の中の AI も拾う</td><td>前後が英字でないことを条件に加える</td></tr>
+    <tr><td><code>3.5</code> を探す</td><td><code>.</code> はどれか1文字なので、「315」も拾う</td><td><code>3\.5</code> と書く</td></tr>
+    <tr><td><code>[0-9]+円</code> で金額を探す</td><td>「1,200円」では「200円」だけが一致する</td><td><code>[0-9,]+円</code> と、桁区切りも入れる</td></tr>
+  </tbody>
+</table>
+</div>
+<p>日本語は、単語の間に空白がありません。<b>単語として数えたいとき</b>は、正規表現より、文を単語に区切る<a href="../自然言語処理の基本/index.html#s3">形態素解析</a>の方が向いています。正規表現が得意なのは、日付、金額、記号、決まった言い回しのように、<b>形で決まるもの</b>です。</p>
+</section>
+
+<section>
+<h2 id="s5">5. 確かめ方と論文での書き方</h2>
+<ol>
+  <li><b>先に、表記をそろえます。</b>全角と半角、空白の違いを直してからの方が、パターンが短くなります（<a href="../データの前処理の基本/index.html">データの前処理の基本</a>）。</li>
+  <li><b>一致した部分を、前後の文と一緒に一覧にして読みます。</b>拾いすぎが見つかります。</li>
+  <li><b>一致しなかった文も、無作為に選んで読みます。</b>拾い漏れは、一致した一覧を見ても分かりません。</li>
+  <li><b>人が読んで付けた答えと比べます。</b>拾った中で正しかった割合が適合率、拾うべきものを拾えた割合が再現率です（<a href="../分類の評価指標/index.html">分類の評価指標</a>）。</li>
+  <li><b>元の列は残し、直した結果は新しい列に入れます。</b></li>
+</ol>
+<div class="ok">自由回答から、正規表現「高[いくか]」に一致する回答を抽出し、価格への不満の候補とした。一致した○件をすべて読み、価格と関係のない○件を除いた。一致しなかった回答からも○件を無作為に選んで読み、拾い漏れは○件だった。</div>
+<p>使ったパターンは、短ければ本文に、多ければ付録の表に載せます。</p>
+</section>
+
+<section>
+<h2 id="s6">6. 分析ソフトでの書き方</h2>
+<h3>Python（pandas）</h3>
+<pre><code>import pandas as pd
+d = pd.DataFrame({"text": ["2026年4月3日 購入額 1,200円", "2026/4/15 購入額 980円", "少し高く感じる"]})
+d["高い"] = d["text"].str.contains(r"高[いくか]")                      # 探す
+yen = d["text"].str.extract(r"([0-9,]+)円")[0]                        # 取り出す
+d["金額"] = pd.to_numeric(yen.str.replace(",", ""))
+d["直した文"] = d["text"].str.replace(r"(\d{4})[年/](\d{1,2})[月/](\d{1,2})日?",
+                                      r"\1-\2-\3", regex=True)      # 直す
+print(d)</code></pre>
+<h3>R（stringr）</h3>
+<pre><code>library(stringr)
+x &lt;- c("2026年4月3日 購入額 1,200円", "2026/4/15 購入額 980円", "少し高く感じる")
+str_detect(x, "高[いくか]")                                           # 探す
+as.numeric(str_remove_all(str_match(x, "([0-9,]+)円")[, 2], ","))     # 取り出す
+str_replace_all(x, "(\\d{4})[年/](\\d{1,2})[月/](\\d{1,2})日?", "\\1-\\2-\\3")   # 直す</code></pre>
+<h3>ソフトによる違い</h3>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th></th><th>書き方の違い</th></tr></thead>
+  <tbody>
+    <tr><td>Python</td><td>パターンの前に <code>r</code> を付ける（<code>r"\d+"</code>）。<code>\d</code> は、<b>全角の数字にも一致する</b>。pandas の <code>str.replace</code> は、<code>regex=True</code> を書かないと、ただの文字として置き換える（pandas 2.0 以降）</td></tr>
+    <tr><td>R</td><td><code>\</code> を2つ重ねる（<code>"\\d+"</code>）。stringr の <code>\\d</code> も、全角の数字に一致する。<code>str_replace</code> は最初の1か所だけ、<code>str_replace_all</code> は全部を直す</td></tr>
+    <tr><td>Excel（Microsoft 365）</td><td>REGEXTEST（探す）、REGEXREPLACE（直す）、REGEXEXTRACT（取り出す）の関数がある。置き換えでは <code>$1</code> と書く。古い版では使えない</td></tr>
+    <tr><td>このページの図</td><td>ブラウザの正規表現。<code>\d</code> は<b>半角の数字だけ</b>に一致する。置き換えでは <code>$1</code> と書く（Python と R は <code>\1</code>）</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">全角の数字を確実に含めたいときは <code>[0-9０-９]</code> と書くと、どのソフトでも同じ意味になります。</p>
+</section>
+
+<section>
+<h2 id="s7">7. よくある質問</h2>
+<details>
+  <summary>正規表現を、生成AI に書いてもらってもよいですか？</summary>
+  <p>下書きとして便利です。ただし、書かれたパターンが正しいかは、自分のデータで確かめます。拾いたい例と、拾ってはいけない例を先に10個ずつほど用意しておき、2節の図のような道具で試します。公開していない回答の文を、そのまま外部のサービスに入力しないでください。</p>
+</details>
+<details>
+  <summary>「正規分布」と関係がありますか？</summary>
+  <p>関係ありません。正規表現は英語の regular expression の訳で、正規分布は normal distribution の訳です。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>8. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../データの前処理の基本/index.html">データの前処理の基本</a>
+  <a href="../自然言語処理の基本/index.html">自然言語処理の基本</a>
+  <a href="../頻度分析とTF-IDF/index.html">BoW・頻度分析・TF-IDF</a>
+  <a href="../分類の評価指標/index.html">分類の評価指標</a>
+  <a href="../感情分析/index.html">辞書による感情分析</a>
+  <a href="../判定の一致度/index.html">人の判定の一致度</a>
+</p>
+<ul class="note">
+  <li>Friedl, J. E. F. (2006). <i>Mastering Regular Expressions</i> (3rd ed.). O'Reilly Media.</li>
+  <li>Wickham, H., Çetinkaya-Rundel, M., &amp; Grolemund, G. (2023). <i>R for Data Science</i> (2nd ed.). O'Reilly Media.（15章が正規表現）</li>
+</ul>
+</section>
+
+<section>
+<h2>9. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-26：作成。文字を入れると一致した部分に色が付き、置き換えと取り出しの結果も出る図を作った。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  var TX = {
+    a: "2026年4月3日　来店2回目　購入額 1,200円\n2026/4/15　来店１０回目　購入額 980円\n2026年12月1日　来店3回目　購入額 12,500円（学割）",
+    b: "駅から近くて安い。\n値段が高い。でも雰囲気はよい。\n高校生の頃から通っている。\n席の高さがちょうどよい。\n少し高く感じる。"
+  };
+  var PS = [
+    ["探す：高い", "高い", "", "b", "「高い」には一致しますが、「少し高く感じる」を拾えません（拾い漏れ）。"],
+    ["探す：高", "高", "", "b", "「高く」も拾えましたが、「高校生」「席の高さ」まで拾いました（拾いすぎ）。"],
+    ["探す：高[いく]", "高[いく]", "", "b", "「高」の次の文字を「い」か「く」に決めたので、値段の話の2つだけに一致しました。"],
+    ["数字を探す", "[0-9]+", "", "a", "半角の数字が1つ以上続く部分に一致します。全角の「１０」には一致しません。「1,200」は、カンマの前後で2つに分かれています。"],
+    ["金額を取り出す", "([0-9,]+)円", "", "a", "「円」の前の、数字とカンマが続く部分を（ ）で囲んだので、金額だけを取り出せます。"],
+    ["日付をそろえる", "(\\d{4})[年/](\\d{1,2})[月/](\\d{1,2})日?", "$1-$2-$3", "a", "年・月・日を（ ）で囲んで取り出し、$1-$2-$3 の形に並べ直しました。2種類の書き方が、1つにそろいます。"]
+  ], note = null;
+  function run(p, t, rp) {
+    var re, out = []; try { re = new RegExp(p, "gu"); } catch (e) { return { err: true }; }
+    if (p) out = Array.from(t.matchAll(re)).map(function (m) { return { i: m.index, s: m[0], g: m.slice(1) }; });
+    return { m: out, r: rp && p ? t.replace(re, rp) : null };
+  }
+  function draw() {
+    var p = $("pt").value, t = $("tx").value, r = run(p, t, $("rp").value), o = $("o1"), at = 0; clear(o);
+    Array.prototype.forEach.call($("pb").children, function (b, i) { b.setAttribute("aria-pressed", String(note === i)); });
+    $("rw").style.display = r.r === null || r.err ? "none" : "";
+    if (r.err) { o.textContent = t; $("nn").textContent = "−"; $("gg").textContent = "−"; $("e1").textContent = "パターンの書き方が正しくありません。かっこの閉じ忘れや、記号の前の \\ を確かめてください。"; return; }
+    r.m.forEach(function (x) { o.appendChild(document.createTextNode(t.slice(at, x.i))); var k = document.createElement("mark"); k.textContent = x.s; if (!x.s) { k.style.borderLeft = "2px solid #D55E00"; k.style.padding = "0"; } o.appendChild(k); at = x.i + x.s.length; });
+    o.appendChild(document.createTextNode(t.slice(at)));
+    if (r.r !== null) $("o2").textContent = r.r;
+    $("nn").textContent = r.m.length;
+    var g = r.m.filter(function (x) { return x.g.length; }).map(function (x) { return x.g.map(function (v) { return v === undefined ? "" : v; }).join("・"); });
+    $("gg").textContent = g.length ? g.join("　") : r.m.length ? "（ ）がないので、なし" : "なし";
+    $("e1").textContent = note !== null ? PS[note][4] : !p ? "パターンを入力してください。" : r.m.length ? r.m.length + "か所に一致しました。" + (r.m.some(function (x) { return !x.s; }) ? "赤い縦線は、文字がない位置への一致です（^ や、0回でもよい * など）。" : "") + "拾いすぎや拾い漏れがないか、文章と見比べてください。" : "一致する部分はありません。全角と半角の違いも確かめてください。";
+  }
+  function preset(i) { note = i; $("pt").value = PS[i][1]; $("rp").value = PS[i][2]; $("tx").value = TX[PS[i][3]]; draw(); }
+  PS.forEach(function (p, i) { var b = document.createElement("button"); b.type = "button"; b.textContent = p[0]; b.addEventListener("click", function () { preset(i); }); $("pb").appendChild(b); });
+  ["pt", "rp", "tx"].forEach(function (k) { $(k).addEventListener("input", function () { note = null; draw(); }); });
+  preset(0);
+  window.__v = { run: run, PS: PS, TX: TX };
+})();
+</script>
+</body>
+</html>

@@ -155,7 +155,35 @@
 </section>
 
 <section>
-<h2>5. 似た用語との違い</h2>
+<h2 id="s5">5. 割合の信頼区間：人数が少ないとき、0%や100%に近いとき</h2>
+<p>「満足した人の割合」のような<b>割合</b>にも、信頼区間を付けます。よく教科書に載っているのは、次の式です（<b>Wald 法</b>と呼びます）。</p>
+<div class="eq"><i>p̂</i> ± 1.96 × √{ <i>p̂</i>(1 − <i>p̂</i>) ÷ <i>n</i> }　　（<i>p̂</i>：回答者の中の割合、<i>n</i>：人数）</div>
+<p>人数が多く、割合が0%や100%から離れていれば、この式で足ります。ところが、<b>20人中20人が「満足」</b>だと、√の中が0になり、区間は「100〜100%」です。20人に聞いただけで「全員が満足すると確実に言える」ことになり、おかしな答えです。</p>
+<p>このようなときに使うのが <b>Wilson 法</b>（ウィルソン法、スコア法）です。同じ20人中20人で、約84〜100%になります。人数を動かして比べてください。</p>
+<div class="fig">
+  <div class="slider"><label for="wn">調べた人数：<b id="wnv"></b></label><br><input type="range" id="wn" min="0" max="6" step="1" value="2"></div>
+  <div class="slider"><label for="wx">「満足」と答えた人数：<b id="wxv"></b></label><br><input type="range" id="wx" min="0" max="20" step="1" value="20"></div>
+  <svg id="wf" viewBox="0 0 640 170" role="img" aria-label="割合の95%信頼区間を、Wald法とWilson法で比べた図"></svg>
+  <div class="explain" id="we" aria-live="polite"></div>
+</div>
+<p>95%信頼区間は、くり返したときに約95%の区間が本当の割合を含むことを目標に作ります。実際に含む割合は、人数や方法によって変わります。二項分布から、実際に含む割合を計算すると、次のようになります。</p>
+<div class="tablewrap"><table><thead><tr><th>人数と、本当の割合</th><th>Wald 法</th><th>Wilson 法</th></tr></thead><tbody id="wt"></tbody></table></div>
+<ul>
+  <li><b>Wilson 法を使うとよいのは</b>、人数が少ないときと、割合が0%や100%に近いときです。人数が多く、割合が50%に近いときは、2つはほとんど同じになるので、いつも Wilson 法を使ってもかまいません。</li>
+  <li>Wilson 法の区間は、0%より下や100%より上に出ません。回答者の割合が50%でなければ、その割合を真ん中にした左右対称にはならず、50%の側に長くなります。</li>
+  <li>どちらの方法も、<b>回答者が無作為に、互いに関係なく選ばれた</b>ことを前提にしています。学校や店ごとにまとめて調べたときや、集まった人だけに聞いたときの問題は、式を変えても直りません。</li>
+  <li>どの方法で計算したかを書きます。ソフトによって、何も指定しないときの方法が違います。</li>
+</ul>
+<div class="ok">利用者20人の全員が「満足」と答えた（100%、95%信頼区間 84〜100%、Wilson 法）。</div>
+<details>
+  <summary>Wilson 法の式</summary>
+  <div class="eq">( <i>p̂</i> + <i>z</i><sup>2</sup>÷(2<i>n</i>) ± <i>z</i> √{ <i>p̂</i>(1 − <i>p̂</i>)÷<i>n</i> + <i>z</i><sup>2</sup>÷(4<i>n</i><sup>2</sup>) } ) ÷ ( 1 + <i>z</i><sup>2</sup>÷<i>n</i> )　　（95%なら <i>z</i> = 1.96）</div>
+  <p>Wald 法は、標準誤差を「標本の割合 <i>p̂</i>」で計算します。Wilson 法は、「本当の割合が <i>p</i> だったら」と考え、その <i>p</i> で計算した標準誤差を使って、<i>p̂</i> と矛盾しない <i>p</i> の範囲を求めます。だから、<i>p̂</i> が100%でも幅が0になりません。</p>
+</details>
+</section>
+
+<section>
+<h2>6. 似た用語との違い</h2>
 <div class="tablewrap">
 <table>
   <thead><tr><th>用語</th><th>何の幅か</th><th>人数を増やすと</th></tr></thead>
@@ -163,7 +191,7 @@
     <tr><td>信頼区間</td><td>平均や係数の推定の不確かさ</td><td>区間の幅が狭くなり、0に近づく</td></tr>
     <tr><td>平均 ± 標準偏差</td><td>一人ひとりの値の広がり</td><td>ほとんど変わらない（集団のばらつきに近づく）</td></tr>
     <tr><td>平均 ± 標準誤差</td><td>平均のぶれの目安。95%信頼区間のおよそ半分の幅</td><td>狭くなる</td></tr>
-    <tr><td><a href="../信頼区間と予測区間/index.html">予測区間</a></td><td>次の1人の値（使い分けは<a href="../信頼区間と予測区間/index.html">信頼区間と予測区間</a>のページ）</td><td>標準偏差が同じなら少し狭くなるが、一人ひとりのばらつきの分は残る</td></tr>
+    <tr><td><a href="../信頼区間と予測区間/index.html">予測区間</a></td><td>次の1人の値（使い分けも、リンク先のページにあります）</td><td>標準偏差が同じなら少し狭くなるが、一人ひとりのばらつきの分は残る</td></tr>
     <tr><td>信用区間（ベイズ統計）</td><td>前提を置いたうえで「本当の値がこの範囲にある確率」を直接表す区間</td><td>狭くなる</td></tr>
   </tbody>
 </table>
@@ -171,7 +199,7 @@
 </section>
 
 <section>
-<h2>6. 注意点</h2>
+<h2>7. 注意点</h2>
 <ul>
   <li><b>図のひげが何かを書きます。</b>棒グラフのひげ（誤差線）が標準偏差か、標準誤差か、95%信頼区間かで、意味がまったく違います。図の注に必ず書きます。</li>
   <li><b>信頼区間は、偶然のぶれだけを表します。</b>SNSで集めたアンケートのように、選び方に偏りがあると、区間は偏った値の周りにできます。人数を増やして区間が狭くなっても、偏りは消えません。</li>
@@ -183,36 +211,42 @@
   <summary>参考になる文献</summary>
   <p class="note">
   Cumming, G., &amp; Finch, S. (2005). Inference by eye: Confidence intervals and how to read pictures of data. <i>American Psychologist</i>, 60(2), 170–180.<br>
-  Hoekstra, R., Morey, R. D., Rouder, J. N., &amp; Wagenmakers, E.-J. (2014). Robust misinterpretation of confidence intervals. <i>Psychonomic Bulletin &amp; Review</i>, 21(5), 1157–1164.</p>
+  Hoekstra, R., Morey, R. D., Rouder, J. N., &amp; Wagenmakers, E.-J. (2014). Robust misinterpretation of confidence intervals. <i>Psychonomic Bulletin &amp; Review</i>, 21(5), 1157–1164.<br>
+  Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. <i>Journal of the American Statistical Association</i>, 22(158), 209–212.<br>
+  Brown, L. D., Cai, T. T., &amp; DasGupta, A. (2001). Interval estimation for a binomial proportion. <i>Statistical Science</i>, 16(2), 101–133.（方法ごとに、含む割合を比べたもの）</p>
 </details>
 </section>
 
 <section>
-<h2>7. 分析ソフトでの書き方</h2>
+<h2>8. 分析ソフトでの書き方</h2>
 <h3>R</h3>
 <pre><code>t.test(d$利用時間)$conf.int                       # 平均の95%信頼区間
 t.test(d$利用時間, conf.level = 0.99)$conf.int    # 99%にするとき
 m &lt;- lm(利用時間 ~ 学年, data = d)
-confint(m)                                        # 回帰の係数の95%信頼区間</code></pre>
+confint(m)                                        # 回帰の係数の95%信頼区間
+prop.test(20, 20, correct = FALSE)$conf.int       # 割合（20人中20人）の95%信頼区間、Wilson 法</code></pre>
 <h3>Python（scipy、statsmodels）</h3>
 <pre><code>from scipy import stats
 import statsmodels.formula.api as smf
 x = df["minutes"].dropna()                        # 欠測を除く（R の t.test と同じ扱い）
 print(stats.t.interval(0.95, len(x) - 1, loc=x.mean(), scale=stats.sem(x)))   # 平均の95%信頼区間
 res = smf.ols("minutes ~ grade", data=df).fit()
-print(res.conf_int(alpha=0.05))                   # 係数の95%信頼区間</code></pre>
+print(res.conf_int(alpha=0.05))                   # 係数の95%信頼区間
+from statsmodels.stats.proportion import proportion_confint
+print(proportion_confint(20, 20, method="wilson"))   # 割合の95%信頼区間。method を書かないと Wald 法（0〜1に収めた値）</code></pre>
 <p class="note">列の名前は、R の例では日本語、Python の例では英語にしています。<code>stats.sem</code> は標準誤差（<i>s</i> ÷ √<i>n</i>）を計算します。</p>
 </section>
 
 <section>
-<h2>8. よくある質問</h2>
+<h2>9. よくある質問</h2>
 <p class="note">質問を受けて、ここに書き足していきます。</p>
 </section>
 
 <section>
-<h2>9. 関連する用語</h2>
+<h2>10. 関連する用語</h2>
 <p class="related">
-  <a href="../信頼区間と予測区間/index.html">信頼区間と予測区間の違い</a>
+  <a href="../分類の評価指標/index.html">分類の評価指標</a>
+  <a href="../信頼区間と予測区間/index.html">予測区間</a>
   <a href="../はじめての頑健性の確認/index.html">はじめての頑健性の確認</a>
   <a href="../p値と統計的に有意/index.html">p値と統計的に有意</a>
   <a href="../自由度/index.html">自由度</a>
@@ -224,8 +258,9 @@ print(res.conf_int(alpha=0.05))                   # 係数の95%信頼区間</co
 </section>
 
 <section>
-<h2>10. 更新の記録</h2>
+<h2>11. 更新の記録</h2>
 <ul class="log">
+  <li>2026-12-26：5節「割合の信頼区間」を足し、人数が少ないときや、0%・100%に近いときに使う Wilson 法を、図で説明した。</li>
   <li>2026-12-23：予測区間の行から、新しいページ「信頼区間と予測区間」へのリンクを足した。</li>
   <li>2026-12-15：作成。標本を何度も取り直して区間が本当の平均を含む割合を数える図と、幅の目安の表を作った。「本当の値が95%の確率で区間にある」「データの95%が区間に入る」「区間の重なりで差を判断する」の3つの読み違いを説明した。</li>
 </ul>
@@ -407,6 +442,30 @@ print(res.conf_int(alpha=0.05))                   # 係数の95%信頼区間</co
       tb.appendChild(tr);
     });
   })();
+
+  // ---- 割合の信頼区間：Wald 法と Wilson 法 ----
+  var WN = [5, 10, 20, 30, 50, 100, 400], wn = 20, wx = 20, Z95 = 1.959964;
+  function wald(x, m) { var q = x / m, h = Z95 * Math.sqrt(q * (1 - q) / m); return [q - h, q + h]; }
+  function wilson(x, m) { var q = x / m, d = 1 + Z95 * Z95 / m, c = (q + Z95 * Z95 / (2 * m)) / d, h = Z95 / d * Math.sqrt(q * (1 - q) / m + Z95 * Z95 / (4 * m * m)); return [Math.max(0, c - h), Math.min(1, c + h)]; }
+  function covers(f, m, p) { var s = 0, b = Math.pow(1 - p, m); for (var x = 0; x <= m; x++) { var i = f(x, m); if (i[0] <= p + 1e-12 && p <= i[1] + 1e-12) s += b; b *= (m - x) / (x + 1) * p / (1 - p); } return s; }
+  function drawW() {
+    var s = $("wf"), NS2 = "http://www.w3.org/2000/svg"; while (s.firstChild) s.removeChild(s.firstChild);
+    function add(t, a, x) { var e = document.createElementNS(NS2, t); for (var k in a) e.setAttribute(k, a[k]); if (x !== undefined) e.textContent = x; s.appendChild(e); }
+    function px(v) { return 130 + (v + 0.2) / 1.4 * 490; } function pc(v) { return (v < -0.0005 ? "−" : "") + Math.abs(v * 100).toFixed(1) + "%"; }
+    add("rect", { x: px(-0.2), y: 10, width: px(0) - px(-0.2), height: 118, fill: "#eceff2" }); add("rect", { x: px(1), y: 10, width: px(1.2) - px(1), height: 118, fill: "#eceff2" });
+    [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (v) { add("line", { x1: px(v), x2: px(v), y1: 10, y2: 128, stroke: "#d0d7de" }); add("text", { x: px(v), y: 146, "text-anchor": "middle", "font-size": 13, fill: "#57606a" }, v * 100 + "%"); });
+    add("text", { x: 375, y: 166, "text-anchor": "middle", "font-size": 12, fill: "#57606a" }, "灰色は、割合としてありえない範囲");
+    var A = wald(wx, wn), B = wilson(wx, wn);
+    [["Wald 法", A, "#E69F00", 48], ["Wilson 法", B, "#0072B2", 98]].forEach(function (r) { add("text", { x: 120, y: r[3] + 5, "text-anchor": "end", "font-size": 15 }, r[0]); add("line", { x1: px(Math.max(-0.2, r[1][0])), x2: px(Math.min(1.2, r[1][1])), y1: r[3], y2: r[3], stroke: r[2], "stroke-width": 7 }); add("circle", { cx: px(wx / wn), cy: r[3], r: 7, fill: "#1f2328" }); });
+    $("wnv").textContent = wn + "人"; $("wxv").textContent = wx + "人（" + pc(wx / wn) + "）"; $("wx").max = wn; $("wx").value = wx;
+    var t = "Wald 法は " + pc(A[0]) + "〜" + pc(A[1]) + "、Wilson 法は " + pc(B[0]) + "〜" + pc(B[1]) + " です。";
+    t += wx === 0 || wx === wn ? "Wald 法は幅が0になり、不確かさがないように見えてしまいます。" : A[0] < 0 || A[1] > 1 ? "Wald 法は、ありえない範囲にはみ出しています。" : Math.max(Math.abs(A[0] - B[0]), Math.abs(A[1] - B[1])) < 0.015 ? "この人数と割合なら、どちらの方法でもほとんど同じです。" : "2つの方法で、端の位置が違います。";
+    $("we").textContent = t;
+  }
+  $("wn").addEventListener("input", function (e) { var q = wx / wn; wn = WN[Number(e.target.value)]; wx = Math.round(q * wn); drawW(); });
+  $("wx").addEventListener("input", function (e) { wx = Number(e.target.value); drawW(); });
+  [[20, 0.5], [20, 0.9], [20, 0.95], [100, 0.95]].forEach(function (a) { var tr = document.createElement("tr"); [a[0] + "人、" + Math.round(a[1] * 100) + "%", (covers(wald, a[0], a[1]) * 100).toFixed(1) + "%", (covers(wilson, a[0], a[1]) * 100).toFixed(1) + "%"].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); $("wt").appendChild(tr); });
+  drawW();
 })();
 </script>
 </body>

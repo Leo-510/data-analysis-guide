@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カーネル：近さを重みに変えて、分布を描く・曲がった境目で分ける</title>
+<meta name="description" content="統計に詳しくないゼミ生向けに、カーネルの2つの使い方を説明する解説ページです。通学時間の仮のデータで、ヒストグラムの区切りによる見え方の違いと、小さな山を足して分布をなめらかに描くカーネル密度推定（バンド幅、カーネルの種類）を図で確かめられます。円と輪のように直線では分けられないデータが、軸を足すと分けられる図（カーネルトリック）、2つの使い方の違い、カーネルを使う手法の一覧、Python・R の例もあります。">
+<style>
+  :root {
+    --ink: #1f2328; --sub: #57606a; --line: #d0d7de; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #0072B2; --c1: #0072B2; --c2: #E69F00; --c3: #009E73; --c4: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.85; font-size: 16px; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 20px 60px; }
+  nav.crumb { font-size: .88rem; color: var(--sub); margin-bottom: 10px; }
+  nav.crumb a { color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin: 0 0 6px; }
+  .lead-meta { color: var(--sub); font-size: .9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  .oneline { background: var(--soft); border-left: 5px solid var(--accent); padding: 14px 18px; border-radius: 4px; }
+  .oneline p { margin: 0 0 6px; }
+  .oneline p:last-child { margin: 0; }
+  .fig { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .steps .lab { font-size: .9rem; color: var(--sub); margin-right: 2px; }
+  .steps button { font: inherit; font-size: .92rem; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; cursor: pointer; }
+  .steps button.k { padding: 6px 10px; min-width: 2.4em; }
+  .steps button[aria-pressed="true"], .steps button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { min-height: 3.5em; background: var(--soft); border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: .95rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; margin-top: 8px; }
+  .readout b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: var(--sub); margin-top: 4px; }
+  .eq { font-family: "Times New Roman", "Yu Mincho", serif; font-size: 1.12rem; background: var(--soft);
+    padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: nowrap; margin: 8px 0; }
+  .eq i { font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table.wide { min-width: 620px; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f3f4f6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: .86rem; line-height: 1.5; }
+  code { font-family: Consolas, "Courier New", monospace; }
+  .note { color: var(--sub); font-size: .9rem; }
+  .ng, .ok { border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: .95rem; }
+  .ng { background: #fdf3e1; border-left: 4px solid #E69F00; }
+  .ok { background: #e6f4ef; border-left: 4px solid #009E73; }
+  .ng::before { content: "誤り："; font-weight: 600; }
+  .ok::before { content: "よい書き方："; font-weight: 600; }
+  ul.log { padding-left: 1.2em; font-size: .9rem; color: var(--sub); }
+  .related a { margin-right: 12px; white-space: nowrap; }
+  .twofig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .twofig { grid-template-columns: 1fr; } }
+  .figcap { font-size: .85rem; color: var(--sub); text-align: center; margin-top: 2px; }
+  .toc { font-size: .92rem; background: var(--soft); border-radius: 6px; padding: 8px 14px 8px 2em; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+  .slider { margin-top: 8px; font-size: .92rem; }
+  .slider input { width: 100%; max-width: 420px; vertical-align: middle; }
+  .steps select { font: inherit; padding: 4px 6px; margin: 0 10px 0 4px; }
+  .num td, .num th { text-align: right; } .num td:first-child, .num th:first-child { text-align: left; }
+  .fig td:first-child { white-space: normal; }
+  .cj td { padding: 4px 8px; } .cj select { font: inherit; padding: 2px 4px; }
+  .fig > svg { max-width: 600px; margin: 8px auto 0; }
+  @media (max-width: 640px) { .fig > svg text { font-size: 16px; } .tight { font-size: .82rem; } .tight td, .tight th { padding: 6px 5px; } }
+  table.w7 { min-width: 560px; } .w7 td:first-child { white-space: nowrap; } .cx th, .cx td { text-align: center; } .cx td:first-child { text-align: left; } .pick1 { font: inherit; padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; white-space: nowrap; } .pick1[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .steps label { margin-right: 10px; }
+  .bw td, .bw th { text-align: center; } .bw td:nth-child(2) { text-align: left; } .bw input { width: 20px; height: 20px; }
+  .steps button:disabled { opacity: .45; cursor: default; }
+  table.wide2 { min-width: 700px; } .pick td:first-child { white-space: normal; min-width: 150px; }
+  .lab2 { font-size: .9rem; margin: 10px 0 4px; color: var(--sub); }
+  .toks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tk { border: 1px solid var(--line); border-top: 4px solid #8c959f; border-radius: 4px; padding: 2px 8px 4px; background: #fff; text-align: center; line-height: 1.4; }
+  .tk b { display: block; } .tk small { color: var(--sub); font-size: .74rem; }
+  .tkb { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .tkb.c { background: var(--accent); color: #fff; border-color: var(--accent); } .tkb.n { background: #F8E3B5; border-color: #E69F00; }
+  .kwic, .slist { font-size: .92rem; padding-left: 1.6em; max-height: 260px; overflow-y: auto; }
+  .gen { font-size: 1.15rem; font-weight: 600; min-height: 2.2em; background: #e6f1f8; border-radius: 6px; padding: 8px 14px; margin: 12px 0; }
+  .hd td { background: #f6f8fa; } .spec { font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 全体の地図と共通の考え方</nav>
+<h1>カーネル：近さを重みに変えて、分布を描く・曲がった境目で分ける</h1>
+<div class="lead-meta">データ分析の解説資料（ゼミ生向け）。先に<a href="../記述統計の基本/index.html">記述統計の基本</a>を読むと分かりやすくなります</div>
+
+<ol class="toc">
+  <li><a href="#s1">ひとことで</a></li>
+  <li><a href="#s2">カーネル関数：近さを数値に変える</a></li>
+  <li><a href="#s3">ヒストグラムの弱点</a></li>
+  <li><a href="#s4">カーネル密度推定：小さな山を置いて足す</a></li>
+  <li><a href="#s5">カーネルトリック：軸を足すと、分けられる</a></li>
+  <li><a href="#s6">2つの使い方の違いと、使われる手法</a></li>
+  <li><a href="#s7">注意点と論文での書き方</a></li>
+  <li><a href="#s8">分析ソフトでの書き方</a></li>
+  <li><a href="#s9">よくある質問</a></li>
+</ol>
+
+<section>
+<h2 id="s1">1. ひとことで</h2>
+<div class="oneline">
+  <p><b>カーネル</b>（カーネル関数）は、2つの点の<b>近さや、似ている度合いを、数値に変える関数</b>です。代表的なものは、同じ場所なら一番大きく、離れるほど小さくなります。</p>
+  <p>使い方は、大きく2つあります。1つは、1件ごとに小さな山を置いて足し、<b>データの分布をなめらかに描く</b>こと（<b>カーネル密度推定</b>）。もう1つは、直線では分けられないデータを、<b>曲がった境目で分ける</b>こと（<b>カーネルトリック</b>）です。</p>
+  <p>名前は同じでも、目的も、カーネルに求める条件も違います。論文では、どちらの使い方かが分かるように書きます。</p>
+</div>
+</section>
+
+<section>
+<h2 id="s2">2. カーネル関数：近さを数値に変える</h2>
+<p>一番よく使われるのは、正規分布と同じ釣り鐘の形をした<b>ガウスカーネル</b>（RBF カーネル）です。</p>
+<div class="eq"><i>K</i>( <i>a</i>, <i>b</i> ) = exp( − ( <i>a</i> と <i>b</i> の距離 )<sup>2</sup> ÷ ( 2<i>h</i><sup>2</sup> ) )</div>
+<div class="tablewrap"><table class="num"><thead><tr><th><i>a</i> と <i>b</i> の距離</th><th>0</th><th><i>h</i> の半分</th><th><i>h</i></th><th><i>h</i> の2倍</th><th><i>h</i> の3倍</th></tr></thead><tbody id="t0"></tbody></table></div>
+<p><b><i>h</i></b> は、「どこまでを近いとみなすか」を決める幅です。<i>h</i> が小さいと、すぐ隣だけを近いとみなし、大きいと、遠くまで近いとみなします。どちらの使い方でも、この幅の決め方が結果を大きく変えます。分類のソフトでは、幅の代わりに <code>gamma</code>（= 1 ÷ (2<i>h</i><sup>2</sup>)）で指定することがあり、<b><code>gamma</code> は大きいほど幅が狭く</b>なります。</p>
+</section>
+
+<section>
+<h2 id="s3">3. ヒストグラムの弱点</h2>
+<p>学生40人の片道の通学時間です（<b>作った仮のデータ</b>）。棒の幅は15分のまま、<b>区切りの始まりだけ</b>をずらしてみてください。</p>
+<div class="fig">
+  <div class="slider"><label for="st">最初の区切りの位置：<b id="stv"></b></label><br><input type="range" id="st" min="-14" max="0" step="1" value="0"></div>
+  <svg id="f1" viewBox="0 0 460 210" role="img" aria-label="通学時間のヒストグラム"></svg>
+  <div class="explain" id="e1" aria-live="polite"></div>
+</div>
+<p>データは1人も変わっていないのに、棒の高さや山の形が変わります。区切りのすぐ左の人と、すぐ右の人が、別の棒に入るからです。<b>カーネル密度推定</b>には、この区切りの位置がありません。</p>
+</section>
+
+<section>
+<h2 id="s4">4. カーネル密度推定：小さな山を置いて足す</h2>
+<p>仕組みが見えるように、8人だけで描きます（<b>作った仮のデータ</b>）。1人に1つずつ、同じ形の小さな山を置きます。細い線は、1人分の山の高さを人数の8で割ったものです。8本の細い線の高さを足すと、太い線の<b>推定された分布</b>になります。</p>
+<div class="fig">
+  <div class="slider"><label for="bw">バンド幅 <i>h</i>：<b id="bwv"></b></label><br><input type="range" id="bw" min="2" max="30" step="1" value="7"></div>
+  <div class="steps" style="margin-top:10px"><span class="lab">山の形：</span><button type="button" data-k="g">ガウス</button><button type="button" data-k="e">エパネチニコフ</button><button type="button" data-k="t">三角</button><button type="button" data-k="u">四角</button></div>
+  <svg id="f2" viewBox="0 0 460 230" role="img" aria-label="8人のデータに置いた小さな山と、その合計"></svg>
+  <div class="legend"><span style="--c:#1f2328">1人ずつのデータ（下の印）</span><span style="--c:#8fbfdc">1人分の山</span><span style="--c:#D55E00">足し合わせた分布</span></div>
+  <div class="explain" id="e2" aria-live="polite"></div>
+</div>
+<ul>
+  <li><b>バンド幅を変える</b>：小さすぎると、1人ひとりの山が見えるだけです。大きすぎると、2つのまとまりが1つの山につぶれます。</li>
+  <li><b>山の形を変える</b>：四角では段ができますが、全体の姿は、バンド幅を変えたときほどは変わらないことが多いです。山の形より、<b>バンド幅の方が、ふつうは影響が大きく</b>なります。（この図では、形を変えても比べやすいように、山の標準偏差をどれも <i>h</i> にそろえています。縦の目盛りは、形が見やすいように自動で変わります）</li>
+</ul>
+<h3>バンド幅の決め方</h3>
+<p>ソフトは、データの数とばらつきから自動で決めます。よく使われる「シルバーマンの方法」などの簡単な決め方は、<b>1つの山の分布を想定している</b>ので、山が2つあるデータでは、なめらかにしすぎることがあります。自動の値の半分と2倍でも描いて、読み取ったこと（山の数など）が変わらないかを確かめます。</p>
+<h3>気をつけること</h3>
+<ul>
+  <li><b>ありえない範囲にも、分布がはみ出します。</b>通学時間や金額のように0より小さくならないデータでも、バンド幅が大きいと、山のすそが0より左に出ます。バンド幅を大きくして、図の左端を見てください。</li>
+  <li><b>縦軸は人数ではなく「密度」です。</b>線の下の面積の合計が1になるように描いています。</li>
+  <li><b>件数が少ないと、実際にはない山が見えます。</b>元のデータの点も一緒に描き、件数を書きます。</li>
+  <li><b>バイオリン図</b>の横幅も、この方法で描いています（<a href="../記述統計の基本/index.html#s4">図の選び方</a>）。</li>
+</ul>
+<h3>地図での使い方</h3>
+<p>店や事故の場所に、平面の上の山を置いて足すと、集まっている所が濃い地図（<b>カーネル密度の地図</b>、ヒートマップ）になります。ここでも、バンド幅（500m か 2km か、など）で見え方が大きく変わるので、必ず書きます。また、件数の多い所は、ただ<b>人口の多い所</b>かもしれません。「起こりやすい場所」と言うには、人口や交通量で割った値などと比べます。</p>
+</section>
+
+<section>
+<h2 id="s5">5. カーネルトリック：軸を足すと、分けられる</h2>
+<p>真ん中に集まる●と、それを囲む■を分けたいとします（<b>作った仮のデータ</b>）。ボタンを順に押してください。</p>
+<div class="fig">
+  <div class="steps"><button type="button" data-c="0">① もとの平面</button><button type="button" data-c="1">② 軸を足す</button><button type="button" data-c="2">③ もとの平面に戻す</button></div>
+  <svg id="f3" viewBox="0 0 460 310" role="img" aria-label="円と輪の形のデータ"></svg>
+  <div class="legend"><span style="--c:#0072B2">● 内側の50個</span><span style="--c:#E69F00">■ 外側の50個</span></div>
+  <div class="explain" id="e3" aria-live="polite"></div>
+</div>
+<p>新しい軸として「中心からの距離の2乗」（<i>x</i><sup>2</sup> + <i>y</i><sup>2</sup>）を足すと、まっすぐな線で分けられるようになりました。その線をもとの平面に戻すと、円の形の境目になります。</p>
+<p>ここまでは、新しい軸を実際に計算しました。次は、この計算を省く方法です。この例では、足すとよい軸がすぐに分かりました。実際のデータでは分かりません。たくさんの軸を足せば計算が大変です。そこで使うのが<b>カーネルトリック</b>です。「まっすぐ分ける」計算の多くは、軸の値そのものではなく、<b>2つの点の組ごとの内積</b>（かけ算の合計。似ている度合いにあたる）だけで進められます。<b>軸を足した後の内積を、カーネル関数で直接計算すれば、軸を実際に作らずに済みます。</b></p>
+<details>
+  <summary>小さな数で確かめる</summary>
+  <p>点 a = (1, 2) と b = (3, 1) で考えます。軸を足して (<i>x</i><sup>2</sup>, √2<i>xy</i>, <i>y</i><sup>2</sup>) の3つにすると、a は (1, 2√2, 4)、b は (9, 3√2, 1) になり、内積は 9 + 12 + 4 = <b>25</b> です。</p>
+  <p>一方、もとの内積は 1×3 + 2×1 = 5 で、その2乗も <b>25</b> です。つまり「もとの内積の2乗」というカーネルを使えば、3つの軸を作らなくても同じ答えが出ます。上の図の <i>x</i><sup>2</sup> + <i>y</i><sup>2</sup> は、この3つの軸の1つ目と3つ目の合計なので、この軸の中で円の境目が引けます。ガウスカーネルは、無限にたくさんの軸を足したことにあたります。</p>
+</details>
+<p>代表的な使い道が、<b>カーネル SVM</b> です。SVM は、区分の境目を、両側の点からなるべく離れるように引く方法で、カーネルを使うと曲がった境目を引けます。境目を細かく曲げすぎると<a href="../機械学習の評価の基本/index.html#s2">過学習</a>するので、幅を決める値（ソフトの <code>gamma</code>）などは、交差検証で選びます。</p>
+</section>
+
+<section>
+<h2 id="s6">6. 2つの使い方の違いと、使われる手法</h2>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th></th><th>カーネル密度推定</th><th>カーネルトリック</th></tr></thead>
+  <tbody>
+    <tr><td>目的</td><td>データの分布を、なめらかに描く</td><td>曲がった境目や曲がった関係を扱う</td></tr>
+    <tr><td>カーネルの役目</td><td>1件ごとに置く山の形</td><td>軸を足した後の、2点の内積（似ている度合い）</td></tr>
+    <tr><td>カーネルに求める条件</td><td>ふつうは、0以上で、面積が1になる左右対称の山</td><td>ある軸での内積として書けること（正定値と呼ぶ条件）</td></tr>
+    <tr><td>幅の決め方</td><td>自動の値を出発点に、変えて見比べる</td><td>予測が目的なら、交差検証で選ぶ</td></tr>
+  </tbody>
+</table>
+</div>
+<p>ガウスの形は、どちらにも使えます（密度推定では、面積が1になるように定数を掛けます）。四角やエパネチニコフの山は、密度推定では使えますが、カーネルトリックの条件は満たしません。</p>
+<div class="tablewrap">
+<table class="wide">
+  <thead><tr><th>カーネルを使う手法</th><th>何をするか</th></tr></thead>
+  <tbody>
+    <tr><td>カーネル SVM</td><td>曲がった境目で、区分を分ける</td></tr>
+    <tr><td>カーネル k-means</td><td>軸を足した先で k-means を行い、丸くないまとまりも見つける</td></tr>
+    <tr><td>スペクトラルクラスタリング</td><td>点どうしの近さのつながりから、まとまりを見つける。近さの計算に、ガウスカーネルがよく使われる</td></tr>
+    <tr><td>カーネル主成分分析</td><td>曲がった形に並ぶデータを、少ない軸にまとめる</td></tr>
+    <tr><td>カーネルリッジ回帰</td><td>曲がった関係で、数値を予測する</td></tr>
+    <tr><td>ガウス過程回帰</td><td>曲がった関係で数値を予測し、予測の不確かさも出す</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">ふつうの <a href="../k-means法/index.html">k-means 法</a>と<a href="../ウォード法/index.html">ウォード法</a>は、カーネルを使いません。</p>
+</section>
+
+<section>
+<h2 id="s7">7. 注意点と論文での書き方</h2>
+<ul>
+  <li><b>カーネルの種類と幅を、両方書きます。</b>自動で決めたときは、その方法の名前を書きます。</li>
+  <li><b>複数の変数を使うカーネル SVM などでは、先に<a href="../標準化/index.html">標準化</a>します。</b>距離で近さを測るので、単位の大きい変数だけで決まってしまうからです。平均と標準偏差は、学習データだけで計算します。</li>
+  <li><b>まず、直線で分ける方法と比べます。</b><a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰</a>と成績が変わらなければ、係数の意味が読める方が説明しやすくなります。</li>
+</ul>
+<div class="ok">通学時間の分布は、ガウスカーネルによる密度推定で描いた（バンド幅は Sheather–Jones の方法で○分）。バンド幅を半分と2倍にしても、2つの山が見られた。</div>
+<div class="ok">分類には、ガウスカーネル（RBF カーネル）の SVM を用いた。説明変数は標準化し、C と gamma は学習データの5分割交差検証で選んだ（C = ○、gamma = ○）。</div>
+</section>
+
+<section>
+<h2 id="s8">8. 分析ソフトでの書き方</h2>
+<h3>Python（scipy、scikit-learn）</h3>
+<pre><code>import numpy as np
+from scipy.stats import gaussian_kde
+x = np.array([12, 18, 22, 25, 30, 62, 70, 78])      # 通学時間（分）
+h = 7                                               # バンド幅（分）
+kde = gaussian_kde(x, bw_method=h / x.std(ddof=1))  # 割合で渡すので、標準偏差で割る
+print(kde(np.array([20, 45, 70])))                  # 20分・45分・70分での密度
+
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+from sklearn.model_selection import GridSearchCV
+# Xtr、ytr：学習データの説明変数と、正解の区分
+grid = GridSearchCV(make_pipeline(StandardScaler(), SVC(kernel="rbf")),
+                    {"svc__C": [0.1, 1, 10, 100], "svc__gamma": [0.01, 0.1, 1, 10]}, cv=5)
+grid.fit(Xtr, ytr)
+print(grid.best_params_)</code></pre>
+<h3>R</h3>
+<pre><code>x &lt;- c(12, 18, 22, 25, 30, 62, 70, 78)
+d &lt;- density(x, bw = 7)          # バンド幅7分のガウスカーネル
+plot(d); rug(x)                  # 元のデータも下に描く
+density(x, bw = "SJ")$bw         # Sheather–Jones の方法で決めた幅</code></pre>
+<p class="note">scipy の <code>bw_method</code> に数を渡すと、<b>データの標準偏差に掛ける倍率</b>になります。「7」と書くと7分にはなりません。R の <code>density</code> の <code>bw</code> は、元の単位の幅です。</p>
+</section>
+
+<section>
+<h2 id="s9">9. よくある質問</h2>
+<details>
+  <summary>ヒストグラムとカーネル密度推定は、どちらを使えばよいですか？</summary>
+  <p>人数をそのまま見せたいときはヒストグラム、いくつかのグループの形を重ねて比べたいときは密度推定が向いています。どちらも、棒の幅やバンド幅を変えて確かめます。</p>
+</details>
+<details>
+  <summary>画像認識の「カーネル」や、OS の「カーネル」と同じものですか？</summary>
+  <p>別のものです。画像を扱う深層学習では、画像の上を動かす小さな重みの表（フィルター）を「カーネル」と呼びます。コンピューターの OS の中心の部分も「カーネル」と呼びます。</p>
+</details>
+<p class="note">質問を受けて、ここに書き足していきます。</p>
+</section>
+
+<section>
+<h2>10. 関連するページと参考文献</h2>
+<p class="related">
+  <a href="../機械学習の全体図/index.html">機械学習の全体図</a>
+  <a href="../記述統計の基本/index.html">記述統計の基本</a>
+  <a href="../k-means法/index.html">k-means 法</a>
+  <a href="../標準化/index.html">標準化</a>
+  <a href="../主成分分析/index.html">主成分分析</a>
+  <a href="../ロジスティック回帰の基本/index.html">ロジスティック回帰の基本</a>
+  <a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>
+</p>
+<ul class="note">
+  <li>Silverman, B. W. (1986). <i>Density Estimation for Statistics and Data Analysis</i>. Chapman &amp; Hall.</li>
+  <li>Sheather, S. J., &amp; Jones, M. C. (1991). A reliable data-based bandwidth selection method for kernel density estimation. <i>Journal of the Royal Statistical Society: Series B</i>, 53(3), 683–690.</li>
+  <li>Boser, B. E., Guyon, I. M., &amp; Vapnik, V. N. (1992). A training algorithm for optimal margin classifiers. <i>Proceedings of the Fifth Annual Workshop on Computational Learning Theory</i>, 144–152.（カーネルを使った SVM）</li>
+  <li>Hofmann, T., Schölkopf, B., &amp; Smola, A. J. (2008). Kernel methods in machine learning. <i>The Annals of Statistics</i>, 36(3), 1171–1220.</li>
+</ul>
+</section>
+
+<section>
+<h2>11. 更新の記録</h2>
+<ul class="log">
+  <li>2026-12-26：作成。ヒストグラムの区切りをずらす図、小さな山を足して分布を描く図、円と輪のデータに軸を足す図を作った。</li>
+</ul>
+</section>
+
+<footer style="margin-top:40px;padding-top:12px;border-top:1px solid #d0d7de;color:#57606a;font-size:.9rem">この資料は、ゼミでの学習のために作成したものです。無断での転載・再配布はご遠慮ください。</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  function rng(seed) {                                   // 種を決めた乱数
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function randn(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(svg, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function $(id) { return document.getElementById(id); }
+  function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function row(tbody, cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tbody.appendChild(tr); return tr; }
+
+  // ---- 統計の計算（外部の部品を使わない） ----
+  function inv(M) {                                      // 逆行列（掃き出し法）
+    var n = M.length, A = M.map(function (r, i) { return r.concat(M.map(function (_, j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i, k, j; for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var d = A[i][i]; for (j = 0; j < 2 * n; j++) A[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = A[k][i]; if (f) for (j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function mv(M, v) { return M.map(function (r) { return r.reduce(function (s, x, j) { return s + x * v[j]; }, 0); }); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function ex(v) { return 1 / (1 + Math.exp(-v)); }
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+      t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function pz(z) { return Math.min(1, erfc(Math.abs(z) / Math.SQRT2)); }       // 正規分布の両側 p値
+  function fmtP(p) { if (p < 0.001) return "0.001未満"; var s = p.toFixed(3); return s === "0.050" ? p.toFixed(4) : s; }
+  function mi(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s; }
+  function sg(v, d) { var s = Math.abs(v).toFixed(d || 0); return (Number(s) === 0 ? "" : v > 0 ? "+" : "−") + s; }
+  function yen(v) { return (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+$)/g, ",") + "円"; }
+  function press(attr, v) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute(attr) === String(v))); }); }
+  function onAll(attr, f) { Array.prototype.forEach.call(document.querySelectorAll("[" + attr + "]"), function (x) { x.addEventListener("click", function () { f(x.getAttribute(attr)); }); }); }
+
+  function axis(s, x0, x1, y, ticks, px, unit) { el(s, "line", { x1: x0, x2: x1, y1: y, y2: y, stroke: "#8c959f" }); ticks.forEach(function (v) { el(s, "text", { x: px(v), y: y + 15, "text-anchor": "middle", "font-size": 11, fill: "#57606a" }, v); }); el(s, "text", { x: (x0 + x1) / 2, y: y + 30, "text-anchor": "middle", "font-size": 12, fill: "#57606a" }, unit); }
+  row($("t0"), ["カーネルの値"].concat([0, 0.5, 1, 2, 3].map(function (d) { return Math.exp(-d * d / 2).toFixed(2); })));
+  // ---- 図1：区切りの始まりをずらす ----
+  var H = (function () { var r = rng(4), a = []; for (var i = 0; i < 40; i++) a.push(Math.max(3, Math.min(100, Math.round(i < 24 ? 25 + 9 * randn(r) : 65 + 11 * randn(r))))); return a; })();
+  function hist(st) { var b = []; for (var a = st; a < 105; a += 15) b.push({ a: a, n: H.filter(function (v) { return v >= a && v < a + 15; }).length }); return b; }
+  function peaks(a) { var n = 0, up = true; for (var i = 1; i < a.length; i++) { if (a[i] > a[i - 1] + 1e-12) up = true; else if (a[i] < a[i - 1] - 1e-12) { if (up) n++; up = false; } } return n + (up && a[a.length - 1] > 0 ? 1 : 0); }
+  function draw1() {
+    var st = Number($("st").value), b = hist(st), s = $("f1"); clear(s);
+    function px(v) { return 40 + (v + 15) / 135 * 410; }
+    b.forEach(function (o) { if (!o.n) return; el(s, "rect", { x: px(o.a), y: 168 - o.n * 9, width: px(15) - px(0) - 1, height: o.n * 9, fill: "#8fbfdc" }); el(s, "text", { x: px(o.a + 7.5), y: 164 - o.n * 9, "text-anchor": "middle", "font-size": 12 }, o.n); });
+    H.forEach(function (v) { el(s, "line", { x1: px(v), x2: px(v), y1: 162, y2: 168, stroke: "#1f2328" }); });
+    axis(s, 40, 450, 168, [0, 20, 40, 60, 80, 100, 120], px, "片道の通学時間（分）。下の短い線が1人ずつ");
+    $("stv").textContent = (st < 0 ? "−" + -st : st) + "分";
+    var m = Math.max.apply(null, b.map(function (o) { return o.n; })), t = b.filter(function (o) { return o.n === m; })[0], k = b.map(function (o) { return o.n; });
+    var tie = k.filter(function (v) { return v === m; }).length; $("e1").textContent = (tie > 1 ? "一番高い棒は" + tie + "本あります。その1つは「" : "一番高い棒は「") + (t.a < 0 ? "−" + -t.a : t.a) + "分以上" + (t.a + 15) + "分未満」の" + m + "人です。棒の高さは、左から " + k.filter(function (v, i) { return v || (i && i < k.length - 1 && k.slice(i).some(Boolean) && k.slice(0, i).some(Boolean)); }).join("、") + " 人です。";
+  }
+  $("st").addEventListener("input", draw1);
+  // ---- 図2：カーネル密度推定（どの形も標準偏差を h にそろえる） ----
+  var X8 = [12, 18, 22, 25, 30, 62, 70, 78], ker = "g";
+  var K = {
+    g: function (u) { return Math.exp(-u * u / 2) / Math.sqrt(2 * Math.PI); },
+    e: function (u) { var c = Math.sqrt(5); return Math.abs(u) < c ? 0.75 / c * (1 - u * u / 5) : 0; },
+    t: function (u) { var c = Math.sqrt(6); return Math.abs(u) < c ? (1 - Math.abs(u) / c) / c : 0; },
+    u: function (u) { var c = Math.sqrt(3); return Math.abs(u) <= c ? 1 / (2 * c) : 0; }
+  };
+  function kde(x, h, k) { return sum(X8.map(function (v) { return K[k]((x - v) / h); })) / (X8.length * h); }
+  function curve(h, k) { var a = []; for (var x = -30; x <= 130; x += 0.5) a.push([x, kde(x, h, k)]); return a; }
+  function draw2() {
+    var h = Number($("bw").value), s = $("f2"), C = curve(h, ker), top = Math.max.apply(null, C.map(function (c) { return c[1]; })) * 1.08; clear(s);
+    function px(v) { return 20 + (v + 30) / 160 * 430; } function py(v) { return 185 - v / top * 170; }
+    function path(a) { return a.map(function (c, i) { return (i ? "L" : "M") + px(c[0]).toFixed(1) + " " + py(c[1]).toFixed(1); }).join(""); }
+    el(s, "rect", { x: 20, y: 10, width: px(0) - 20, height: 175, fill: "#f6f8fa" }); el(s, "text", { x: 24, y: 24, "font-size": 11, fill: "#57606a" }, "0分より左");
+    X8.forEach(function (v) { el(s, "path", { d: path(C.map(function (c) { return [c[0], K[ker]((c[0] - v) / h) / (8 * h)]; })), fill: "none", stroke: "#8fbfdc", "stroke-width": 1.5 }); el(s, "line", { x1: px(v), x2: px(v), y1: 178, y2: 185, stroke: "#1f2328", "stroke-width": 2 }); });
+    el(s, "path", { d: path(C), fill: "none", stroke: "#D55E00", "stroke-width": 3 });
+    axis(s, 20, 450, 185, [0, 20, 40, 60, 80, 100, 120], px, "片道の通学時間（分）");
+    press("data-k", ker); $("bwv").textContent = h + "分";
+    var left = 0; for (var q = -199.95; q < 0; q += 0.1) left += kde(q, h, ker) * 0.1;
+    var n = peaks(C.map(function (c) { return c[1]; }));
+    $("e2").textContent = (ker !== "g" ? "同じバンド幅でも、山の形によって、細かい角や段が出たり、一番高い場所が変わったりします。ガウスと切り替えて比べてください。" : "太い線の山は" + n + "つです。" + (n === 1 ? "20分台と70分台の2つのまとまりが、1つの山につぶれています。" : n === 2 ? "近くから通う人と、遠くから通う人の2つのまとまりが見えます。" : "バンド幅が小さく、1人や2人ごとの細かい山まで出ています。")) + (left >= 0.005 ? "ありえない「0分より短い」範囲に、全体の" + pct(left, 0) + "がはみ出しています。" : "");
+  }
+  $("bw").addEventListener("input", draw2); onAll("data-k", function (v) { ker = v; draw2(); });
+  // ---- 図3：円と輪 ----
+  var R = (function () { var r = rng(12), a = []; for (var i = 0; i < 100; i++) { var o = i >= 50, q = o ? 1.75 + 0.55 * r() : 1.05 * Math.sqrt(r()), th = 2 * Math.PI * (o ? (i + r()) / 50 : r()); a.push({ x: q * Math.cos(th), y: q * Math.sin(th), c: o ? 1 : 0 }); } return a; })();
+  var CUT = 1.96;
+  var best = (function () { var b = 0; for (var d = 0; d < 180; d++) { var c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180), v = R.map(function (p) { return [p.x * c + p.y * s, p.c]; }).sort(function (a, z) { return a[0] - z[0]; }), k = 50; v.forEach(function (o) { k += o[1] ? 1 : -1; b = Math.max(b, k, 100 - k); }); b = Math.max(b, 50); } return b; })();
+  function draw3(m) {
+    press("data-c", m); var s = $("f3"); clear(s);
+    function px(v) { return m === 1 ? 50 + (v + 2.5) / 5 * 390 : 230 + v * 55; } function py(p) { return m === 1 ? 265 - (p.x * p.x + p.y * p.y) / 5.6 * 250 : 140 - p.y * 55; }
+    if (m === 1) { el(s, "line", { x1: 50, x2: 440, y1: 265, y2: 265, stroke: "#8c959f" }); el(s, "line", { x1: 50, x2: 50, y1: 12, y2: 265, stroke: "#8c959f" }); var yy = 265 - CUT / 5.6 * 250; el(s, "line", { x1: 50, x2: 440, y1: yy, y2: yy, stroke: "#D55E00", "stroke-width": 3 }); el(s, "text", { x: 436, y: yy - 7, "text-anchor": "end", "font-size": 13, fill: "#b34700" }, "まっすぐな線で分けられる"); el(s, "text", { x: 56, y: 22, "font-size": 12, fill: "#57606a" }, "足した軸：x² + y²"); }
+    if (m === 2) el(s, "circle", { cx: 230, cy: 140, r: Math.sqrt(CUT) * 55, fill: "#fdeee6", stroke: "#D55E00", "stroke-width": 3 });
+    R.forEach(function (p) { if (p.c) el(s, "rect", { x: px(p.x) - 4, y: py(p) - 4, width: 8, height: 8, fill: "#E69F00", stroke: "#fff" }); else el(s, "circle", { cx: px(p.x), cy: py(p), r: 4.5, fill: "#0072B2", stroke: "#fff" }); });
+    el(s, "text", { x: 235, y: 298, "text-anchor": "middle", "font-size": 12, fill: "#57606a" }, m === 1 ? "x" : "横が x、縦が y");
+    $("e3").textContent = m === 0 ? "この平面では、どんな直線を引いても、●と■を分けきれません。1度ずつ向きを変えて調べると、一番よい直線でも、正しい側に入るのは100個のうち" + best + "個でした。"
+      : m === 1 ? "横軸は x のまま、縦軸を「中心からの距離の2乗」に替えました。●は下、■は上に分かれ、まっすぐな線1本で100個すべてを分けられます。"
+      : "②の線を、もとの平面で描くと円になります。軸を足した先ではまっすぐな境目が、もとの平面では曲がった境目になりました。";
+  }
+  onAll("data-c", function (v) { draw3(Number(v)); });
+  draw1(); draw2(); draw3(0);
+  window.__v = { kde: kde, curve: curve, peaks: peaks, H: H, hist: hist, R: R, best: best };
+})();
+</script>
+</body>
+</html>

@@ -72,7 +72,7 @@
 <body>
 <main>
 
-<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 機械学習・予測</nav>
+<nav class="crumb"><a href="../index.html">データ分析の解説集</a> › 予測の評価</nav>
 <h1>AUC・ROC：しきい値を決める前に、2つのグループをどれだけ見分けられるかを測る</h1>
 <div class="lead-meta">データ分析の解説資料（ゼミ生向け）</div>
 
@@ -217,6 +217,8 @@ print(confusion_matrix(y, (score &gt;= 50).astype(int), labels=[1, 0]))  # し�
 <section>
 <h2>8. 関連する用語</h2>
 <p class="related">
+  <a href="../分類の評価指標/index.html">分類の評価指標</a>
+  <a href="../機械学習の全体図/index.html">機械学習の全体図</a>
   <a href="../ランダムフォレスト/index.html">ランダムフォレスト</a>
   <a href="../ソフトの初期設定/index.html">ソフトの初期設定</a>
   <a href="../機械学習の評価の基本/index.html">機械学習の評価の基本</a>
@@ -232,6 +234,7 @@ print(confusion_matrix(y, (score &gt;= 50).astype(int), labels=[1, 0]))  # し�
 <section>
 <h2>9. 更新の記録</h2>
 <ul class="log">
+  <li>2026-12-26：分類の名前を「予測の評価」に変え、「分類の評価指標」「機械学習の全体図」へのリンクを足した。</li>
   <li>2026-12-20：「指定しないとどうなるか」（R と Python の初期設定と、論文に書く語）を足した。</li>
   <li>2026-12-15：作成。統計用語集の1語として、迷惑メールの点数の仮のデータでしきい値と見分ける力を動かし、混同行列・ROC曲線・AUC が変わる図を作った。</li>
 </ul>
