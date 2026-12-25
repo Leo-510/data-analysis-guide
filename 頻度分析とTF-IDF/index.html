@@ -126,7 +126,7 @@
   <thead><tr><th>名前</th><th>何をするか</th><th>上の表でいうと</th><th>答えたい問い</th></tr></thead>
   <tbody>
     <tr><td>BoW</td><td>文章を、言葉ごとの数の表にする</td><td>回数の表そのもの</td><td>それぞれの文書に、どの言葉が何回出たか</td></tr>
-    <tr><td>頻度分析<br>（3節）</td><td>回数を、全体やグループごとに集計する</td><td>列ごとに足した、一番下の「合計」の行</td><td>どの言葉がよく使われているか</td></tr>
+    <tr><td>頻度分析<br>（3節）</td><td>回数を、全体やグループごとに集計する</td><td>「回数（BoW）」を選んだときの、一番下の「合計」の行</td><td>どの言葉がよく使われているか</td></tr>
     <tr><td>TF-IDF<br>（5節）</td><td>それぞれの文書の回数に、言葉の珍しさを掛ける</td><td>1つ1つのマスの値を変えた表</td><td>その文書に特徴的な言葉の候補は何か</td></tr>
   </tbody>
 </table></div>
@@ -144,7 +144,7 @@
   <div class="explain" id="e1" aria-live="polite"></div>
 </div>
 <ul>
-  <li><b>何もしないと、上位は助詞と記号ばかり</b>です。日本語の文章では、「が」「の」「。」などが上に来やすくなります。</li>
+  <li><b>何もしないと、助詞や記号が上位の多くを占めます。</b>日本語の文章では、「が」「の」「。」などが上に来やすくなります。</li>
   <li><b>元の形にそろえる</b>と、「多く」と「多い」のように分かれていた言葉がまとまり、順位が変わります。</li>
   <li><b>延べ語数</b>は出た回数の合計、<b>異なり語数</b>は言葉の種類の数です。グループを比べるときは、文章の量が違うので、回数ではなく「1,000語あたり」や「出てきた回答の割合」で比べます。</li>
 </ul>
@@ -175,6 +175,7 @@
     <div><h4 class="lab2">回数の多い順</h4><div class="tablewrap"><table class="num tight"><thead><tr><th>言葉</th><th>回数</th><th>出た店の数</th></tr></thead><tbody id="t1"></tbody></table></div></div>
     <div><h4 class="lab2">TF-IDF の高い順</h4><div class="tablewrap"><table class="num tight"><thead><tr><th>言葉</th><th>回数</th><th>出た店の数</th><th>TF-IDF</th></tr></thead><tbody id="t2"></tbody></table></div></div>
   </div>
+  <p class="note" style="margin:6px 0 0">どちらの表も上位8語です。右の表は、8番目と同じ値の言葉があれば、それも載せています。</p>
   <div class="explain" id="e2" aria-live="polite"></div>
 </div>
 <h3>考え方</h3>
@@ -378,7 +379,7 @@ tok |&gt; count(shop, word) |&gt;
     T.forEach(function (r, i) { var y = 4 + i * 27; el(svg, "text", { x: 108, y: y + 17, "text-anchor": "end", "font-size": 14, fill: "#1f2328" }, r[0]); el(svg, "rect", { x: 114, y: y + 2, width: 300 * r[1] / mx, height: 19, fill: "#0072B2", "fill-opacity": 0.85 }); el(svg, "text", { x: 119 + 300 * r[1] / mx, y: y + 17, "font-size": 14, fill: "#1f2328" }, r[1]); });
     $("n1").textContent = L.length + "語"; $("n2").textContent = R.length + "語"; cloud(R);
     var a = $("c1").checked, b = $("c2").checked, c = $("c3").checked, top = T.slice(0, 3).map(function (r) { return "「" + r[0] + "」"; }).join("");
-    $("e1").textContent = "上位の3つは " + top + " です。" + (!a ? "助詞や記号が上位を占め、内容は分かりません。1つ目のチェックを付けてください。" : !b ? vary() + "2つ目のチェックを付けてください。" : !c ? "「する」「いる」のような、内容を表しにくい言葉がまだ残っています。3つ目のチェックを付けてください。" : "ようやく、回答の内容が見えてきました。「多い」のように、何が多いのかを元の文で確かめたい言葉もあります。");
+    $("e1").textContent = "上位の3つは " + top + " です。" + (!a ? "助詞や記号が上位の多くを占め、回答の内容をつかみにくくなっています。1つ目のチェックを付けてください。" : !b ? vary() + "2つ目のチェックを付けてください。" : !c ? "「する」「いる」のような、内容を表しにくい言葉がまだ残っています。3つ目のチェックを付けてください。" : "ようやく、回答の内容が見えてきました。「多い」のように、何が多いのかを元の文で確かめたい言葉もあります。");
   }
   [["全体", -1]].concat(CP.g.map(function (n, i) { return [n, i]; })).forEach(function (q) { var b = document.createElement("button"); b.type = "button"; b.textContent = q[0]; b.setAttribute("data-g", q[1]); $("gb").appendChild(b); });
   onAll("data-g", function (v) { g = +v; draw1(); }); ["c1", "c2", "c3"].forEach(function (i) { $(i).addEventListener("change", draw1); }); draw1();
@@ -388,7 +389,7 @@ tok |&gt; count(shop, word) |&gt;
   function tfidf(k) { return ranked(CT[k]).map(function (r) { return [r[0], r[1], df(r[0]), r[1] * Math.log(3 / df(r[0]))]; }); }
   function draw2() {
     press("data-t", gt); var A = tfidf(gt), B = A.slice().sort(function (a, b) { return b[3] - a[3] || b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }); clear($("t1")); clear($("t2"));
-    A.slice(0, 8).forEach(function (r) { row($("t1"), [r[0], r[1], r[2]]); }); B.slice(0, 8).forEach(function (r) { row($("t2"), [r[0], r[1], r[2], r[3].toFixed(2)]); });
+    A.slice(0, 8).forEach(function (r) { row($("t1"), [r[0], r[1], r[2]]); }); B.filter(function (r) { return r[3] >= B[7][3] - 1e-9; }).forEach(function (r) { row($("t2"), [r[0], r[1], r[2], r[3].toFixed(2)]); });
     var z = A.slice(0, 8).filter(function (r) { return r[2] === 3; });
     $("e2").textContent = CP.g[gt] + "で TF-IDF が高いのは " + B.filter(function (r) { return r[3] >= B[2][3] - 1e-9; }).map(function (r) { return "「" + r[0] + "」"; }).join("") + " です（3番目と同じ値の言葉まで）。" + (z.length ? "回数では上位の " + z.map(function (r) { return "「" + r[0] + "」"; }).join("") + " は、3つの店すべてに出るので0点になり、右の表から消えました。" : "回数の上位に、3つの店すべてに出る言葉はありません。");
   }
@@ -397,7 +398,7 @@ tok |&gt; count(shop, word) |&gt;
   (function () {
     var L = [], n = 0, by = [0, 0, 0]; CP.d.forEach(function (d) { var t = toks(d, true, true, true); L = L.concat(t); if (t.indexOf("席") >= 0) { n++; by[d[0]]++; } });
     var c = count(L), R = ranked(c), rk = R.filter(function (r) { return r[1] > c["席"]; }).length + 1;
-    $("okt").textContent = "名詞・動詞・形容詞・形状詞・副詞の原形を数えたところ、「席」は54件のうち" + n + "件の回答に出現し、回数では" + rk + "番目に多かった（中央食堂 " + by[0] + "件、北カフェ " + by[1] + "件、売店 " + by[2] + "件）。";
+    $("okt").textContent = "名詞・動詞・形容詞・形状詞・副詞を原形にそろえ、先に決めた「する」「いる」などの" + STOP.length + "語（表○）を除いて数えたところ、「席」は54件のうち" + n + "件の回答に出現し、回数では" + rk + "番目に多かった（中央食堂 " + by[0] + "件、北カフェ " + by[1] + "件、売店 " + by[2] + "件）。";
   })();
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   // ---- 2節：BoW の表 ----

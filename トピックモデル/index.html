@@ -128,7 +128,7 @@
 <ul>
   <li><b>語順は残りません。</b>「駅は近いが、駐車場は遠い」と「駐車場は近いが、駅は遠い」は、同じ行になります。LDA も、この2つを区別できません。</li>
   <li><b>TF-IDF に変える前の、回数を使います</b>（8節）。</li>
-  <li><b>前処理で表が変わり、話題も変わります。</b>どの品詞を残すか、何を除くか、「電車」と「駅」のような言葉をまとめるかを決めて、書いておきます（<a href="../自然言語処理の基本/index.html#s5">前処理の手順</a>）。</li>
+  <li><b>前処理で表が変わり、話題も変わります。</b>どの品詞を残すか、何を除くか、「パソコン」と「PC」のような同じ意味の言葉をまとめるかを決めて、書いておきます（<a href="../自然言語処理の基本/index.html#s5">前処理の手順</a>）。</li>
 </ul>
 </section>
 
@@ -162,7 +162,7 @@
   <div class="steps" style="margin-top:10px"><span class="lab">1件の長さ：</span><button type="button" data-l="4">4語</button><button type="button" data-l="15">15語</button><button type="button" data-l="40">40語</button></div>
   <div class="steps"><button type="button" class="primary" id="rs">乱数を変えて、計算し直す</button><span class="lab"><span id="sv"></span>回目</span></div>
   <div class="tps" id="tp"></div>
-  <p class="note" style="margin:0">棒は、その話題での言葉の出やすさ（φ）の上位6語です。点線の下は「答え合わせ」で、この話題の言葉が、もとはどの話題から作られたかの内訳です（1語ごとに、この話題から出た確率で重みを付けて集計）。その下の「一致した回答」は、作ったときに割合が一番大きかった話題と、推定で割合が一番大きい話題が対応する回答の数です。本物のデータでは、この答え合わせはできません。</p>
+  <p class="note" style="margin:0">棒は、その話題での言葉の出やすさ（φ）の上位6語です。点線の下は「答え合わせ」で、この話題の言葉が、もとはどの話題から作られたかの内訳です（1語ごとに、この話題から出た確率で重みを付けて集計）。その下の「一致した回答」は、作ったときに割合が一番大きかった話題と、推定で割合が一番大きい話題が対応する回答の数です。推定した話題は、内訳で一番多いもとの話題に対応させています（複数の話題が、同じもとの話題に対応することもあります）。一番大きい割合が同じ話題が2つ以上あり、対応する話題を1つに決められない回答は、一致に数えず、件数を別に示します。本物のデータでは、この答え合わせはできません。</p>
   <div class="readout"><span>一番多い話題が、作ったときと一致した回答：<b id="ht"></b></span></div>
   <div class="explain" id="e2" aria-live="polite"></div>
   <h4 class="lab2">1件の回答の中の話題（回答 <span id="dn"></span>）</h4>
@@ -266,6 +266,9 @@ from sklearn.decomposition import LatentDirichletAllocation
 vec = CountVectorizer(token_pattern=r"(?u)\S+", min_df=3, max_df=0.8)
 X = vec.fit_transform(docs)                          # BoW の表（行が文書、列が言葉）
 words = vec.get_feature_names_out()
+keep = X.getnnz(axis=1) &gt; 0                           # 言葉が1つも残らなかった文書は外す
+print("外した文書の数", (~keep).sum())
+X, docs = X[keep], [d for d, ok in zip(docs, keep) if ok]
 
 lda = LatentDirichletAllocation(n_components=3, doc_topic_prior=0.3, topic_word_prior=0.1,
                                 max_iter=100, random_state=1)
@@ -284,6 +287,7 @@ from gensim.models import LdaModel, CoherenceModel
 texts = [d.split() for d in docs]
 dic = Dictionary(texts)
 dic.filter_extremes(no_below=3, no_above=0.8)
+texts = [t for t in texts if dic.doc2bow(t)]           # 言葉が1つも残らなかった文書は外す
 bow = [dic.doc2bow(t) for t in texts]
 
 for k in range(2, 9):
@@ -293,7 +297,7 @@ for k in range(2, 9):
         c = CoherenceModel(model=m, texts=texts, dictionary=dic, coherence="c_v", topn=5, processes=1)
         vals.append(c.get_coherence())
     print(k, [round(v, 3) for v in vals])</code></pre>
-<p><code>c_v</code> は、5節の図の NPMI とは計算が違います。値の大きさも、一番高くなる K も、図と同じにはなりません。</p>
+<p><code>c_v</code> は、5節の図の NPMI とは計算が違います。値の大きさを図と直接比べることはできません。一番高くなる K も、図と違うことがあります。</p>
 <h3>R（topicmodels）</h3>
 <pre><code>library(dplyr); library(tidytext); library(topicmodels)
 # tokens：1行に1語の表。列は doc（文書の番号）と word（言葉）
@@ -466,7 +470,15 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
     D.forEach(function (doc, d) { doc.w.forEach(function (w, i) { resp(m, d, w).forEach(function (p, k) { C[k][doc.z[i]] += p; }); }); });
     return C.map(function (c) { var s = sum(c); return c.map(function (x) { return x / s; }); });
   }
-  function hit(D, m, O) { var o = O.map(amax); return D.filter(function (d, i) { return o[amax(m.th[i])] === amax(d.th); }).length; }
+  function judge(D, m, O) {                                // [一致した回答, 同じ割合で決められない回答]
+    var o = O.map(amax), ok = 0, tie = 0;
+    D.forEach(function (d, i) {
+      var mx = Math.max.apply(null, m.th[i]), c = [];
+      m.th[i].forEach(function (v, k) { if (v > mx - 1e-9 && c.indexOf(o[k]) < 0) c.push(o[k]); });
+      if (c.length > 1) tie++; else if (c[0] === amax(d.th)) ok++;
+    });
+    return [ok, tie];
+  }
   function coh(D, m, n) {                                  // 一貫性：上位 n 語の組の NPMI の平均を、話題で平均
     var N = D.length, has = V.map(function (_, i) { return D.map(function (d) { return d.w.indexOf(i) >= 0; }); });
     return sum(m.phi.map(function (ph) {
@@ -492,7 +504,7 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
     else if (miss.length) t += miss.map(q).join("と") + "の言葉が一番多い話題はありません。";
     else if (m.K === 3) t += "作ったときの3つの話題の言葉が、それぞれ別の話題で一番多くなりました。";
     if (many.length) t += many.map(function (k) { return q(k) + "の言葉が一番多い話題が" + n[k] + "つあります。"; }).join("");
-    var low = O.map(function (c, k) { return [Math.max.apply(null, c), k + 1]; }).filter(function (x) { return x[0] < 0.6; });
+    var low = O.map(function (c, k) { return [Number((Math.max.apply(null, c) * 100).toFixed(0)), k + 1]; }).filter(function (x) { return x[0] < 60; });
     if (low.length && m.K >= 3) t += "話題" + low.map(function (x) { return x[1]; }).join("、") + "は、一番多いもとの話題でも6割に届かず、混ざっています。";
     return t;
   }
@@ -513,7 +525,7 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
       c.appendChild(mk("div", "og", "もと：" + o.map(function (t) { return TN[t] + " " + pct(O[k][t], 0); }).join("、")));
       box.appendChild(c);
     });
-    var h = hit(D, m, O); $("ht").textContent = h + "／" + ND + "件（" + pct(h / ND, 0) + "）";
+    var h = judge(D, m, O); $("ht").textContent = h[0] + "／" + ND + "件（" + pct(h[0] / ND, 0) + "）" + (h[1] ? "。決められない回答：" + h[1] + "件" : "");
     $("e2").textContent = say(D, m, O);
     drawDoc();
   }
@@ -573,7 +585,7 @@ theta &lt;- posterior(m)$topics          # 文書ごとの話題の割合</code>
     var same = M.filter(function (m) { return key(m) === key(M[0]); }).length;
     $("okt").textContent = "自由回答" + ND + "件を形態素解析し、名詞・動詞・形容詞・形状詞の原形を数えた表（" + W + "語）に LDA を当てはめた（ギブスサンプリング、α = 0.3、β = 0.1、くり返し" + ITER + "回）。話題の数は2〜8で変え、それぞれ乱数を変えて5回計算し、一貫性（NPMI、上位5語）と、上位の言葉、割合の高い回答を読んだ結果から3とした。割合の一番大きい話題（平均" + pct(M[0].size[0], 0) + "）は、上位の言葉が「" + topw(M[0].phi[0], 5).map(function (w) { return V[w]; }).join("」「") + "」で、割合の高い回答○件を2人で読み、「" + TN[amax(O[0])] + "」と名付けた。乱数を変えた5回のうち、" + (same === 5 ? "5回とも" : same + "回で") + "、3つの話題の上位5語の組は同じだった。";
   })();
-  window.__lda = { corpus: corpus, lda: lda, coh: coh, hit: hit, origin: origin, say: say, V: V, KS: KS, cohAt: cohAt, topw: topw, data: data };
+  window.__lda = { corpus: corpus, lda: lda, coh: coh, judge: judge, origin: origin, say: say, V: V, KS: KS, cohAt: cohAt, topw: topw, data: data };
 })();
 </script>
 </body>
